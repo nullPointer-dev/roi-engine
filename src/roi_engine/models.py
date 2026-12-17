@@ -222,3 +222,4 @@ class Result:
     missing_signals: list[str] = field(default_factory=list)
     unknown_type: bool = False
     unknown_channel: bool = False
+    last_ts: datetime | None = None

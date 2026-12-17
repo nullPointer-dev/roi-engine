@@ -2,15 +2,22 @@
 
 For each transaction (events sharing a transaction_id):
   merge signals -> lifecycle -> derived signals (loops) -> derived dimensions
-  -> handling mode -> classify -> cost lines -> value -> ROI and waste.
+  -> handling mode -> classify (or a person's label) -> cost lines -> value
+  -> ROI and waste.
 If actuals are given, allocated pools are then re-costed per period from the real
 bills, estimated lines become allocated lines, and a reconciliation is produced.
+If only stored allocation rates are given (a period reconciled earlier), they are
+applied to the transactions in that period.
+
+`score()` prices everything under one config. `score_batch()` takes every
+industry's published versions and prices each transaction with its own
+industry's config, picking the version in effect at its first event.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -23,9 +30,10 @@ from roi_engine.allocation import (
     measured_line,
     reconciliation_line,
 )
-from roi_engine.classify import AbstainingClassifier, Classifier, classify
+from roi_engine.classify import AbstainingClassifier, Classifier, classify, human_classification
 from roi_engine.compiled import CompiledConfig, compile_config
 from roi_engine.config.resolve import ResolvedConfig
+from roi_engine.config.select import select_version
 from roi_engine.costs import cost_lines as build_cost_lines
 from roi_engine.costs import make_line, pool_units
 from roi_engine.derive import derive_dimensions, handling_mode
@@ -58,12 +66,46 @@ class ScoreReport:
 
 
 @dataclass(slots=True)
+class BatchReport:
+    results: list[Result]
+    reconciliation: dict[str, list[ReconciliationLine]] = field(default_factory=dict)
+    """Per industry."""
+    duplicates_ignored: int = 0
+    unscored: list[Unscored] = field(default_factory=list)
+
+
+@dataclass(slots=True, frozen=True)
+class Unscored:
+    tenant: str
+    transaction_id: str
+    industry: str
+    reason: str
+
+
+@dataclass(slots=True, frozen=True)
+class HumanLabel:
+    """An outcome a person decided (review, or a late outcome). Overrides classification."""
+
+    outcome: str
+    """A canonical outcome or one of the config's custom labels."""
+    reason: str = "decided by a person"
+
+
+TxnKey = tuple[str, str]
+"""(tenant, transaction_id)."""
+RateKey = tuple[str, str]
+"""(pool, period)."""
+
+
+@dataclass(slots=True)
 class _Scored:
     txn: Transaction
     ctx: dict[str, Any]
     classification: Classification
     loop_length: int
     lines: list[CostLine]
+    cc: CompiledConfig
+    period: str
 
 
 def _as_event(e: Event | Mapping[str, Any]) -> Event:
@@ -148,37 +190,85 @@ def period_of(ts: datetime, tz: str) -> str:
     return ts.astimezone(ZoneInfo(tz)).strftime("%Y-%m")
 
 
+def _pool_owner(cc: CompiledConfig, pool_name: str) -> tuple[Any, Any] | None:
+    pool = cc.pools.get(pool_name)
+    driver = cc.pool_driver.get(pool_name)
+    if pool is None or driver is None:
+        return None
+    return pool, driver
+
+
+def _allocated_line(
+    s: _Scored, pool_name: str, amount: float, units: float, rate: float | None
+) -> CostLine | None:
+    found = _pool_owner(s.cc, pool_name)
+    if found is None or not amount:
+        return None
+    pool, driver = found
+    return make_line(
+        s.cc,
+        driver=driver.name,
+        category=driver.category,
+        provenance=Provenance.ALLOCATED,
+        owner=driver.owner_team or pool.owner_team or s.txn.team,
+        amount=amount,
+        currency=None,
+        units=units,
+        rate=rate,
+        pool=pool_name,
+    )
+
+
+def _replace_pool_line(s: _Scored, pool_name: str, line: CostLine | None) -> None:
+    kept = [ln for ln in s.lines if ln.pool != pool_name]
+    if line is not None:
+        kept.append(line)
+    s.lines = kept
+
+
 def _apply_actuals(
-    scored: list[_Scored], cc: CompiledConfig, actuals: Sequence[Actual], true_up: bool
-) -> list[ReconciliationLine]:
-    cfg = cc.cfg
-    latest: dict[tuple[str, str], Actual] = {}
+    scored: Sequence[_Scored], actuals: Sequence[Actual], true_up: bool
+) -> tuple[list[ReconciliationLine], set[RateKey]]:
+    """Allocate each bill over every transaction of the industry in its period.
+
+    The transactions may have been priced by different config versions. The pool's
+    definition (method, capacity) comes from the newest version in the period, and
+    each transaction's driver units come from its own version.
+    """
+    latest: dict[RateKey, Actual] = {}
     for a in actuals:
         latest[(a.pool, a.period)] = a  # later uploads win
-    by_period: dict[str, list[int]] = defaultdict(list)
-    for i, s in enumerate(scored):
-        by_period[period_of(s.txn.first_ts, cfg.timezone)].append(i)
+    by_period: dict[str, list[_Scored]] = defaultdict(list)
+    for item in scored:
+        by_period[item.period].append(item)
 
     report: list[ReconciliationLine] = []
+    done: set[RateKey] = set()
     for (pool_name, period), actual in sorted(latest.items(), key=lambda kv: (kv[0][1], kv[0][0])):
-        pool = cc.pools.get(pool_name)
-        if pool is None:
+        members = by_period.get(period, [])
+        owners = [m.cc for m in members if pool_name in m.cc.pools]
+        if not owners:
             continue
+        cc = max(owners, key=lambda c: c.resolved.version)
+        pool = cc.pools[pool_name]
+        cfg = cc.cfg
         amount, _, _ = to_reporting(
             actual.amount, actual.currency or pool.currency, cfg.currency, cfg.fx
         )
-        members = by_period.get(period, [])
+        done.add((pool_name, period))
         if pool.method == "measured":
             measured = sum(
                 line.amount
-                for i in members
-                for line in scored[i].lines
-                if line.pool == pool.name and line.provenance is Provenance.MEASURED
+                for m in members
+                for line in m.lines
+                if line.pool == pool_name and line.provenance is Provenance.MEASURED
             )
             report.append(measured_line(pool, period, amount, measured))
             continue
-        driver = cc.pool_driver.get(pool.name)
-        units = {str(i): pool_units(pool, scored[i].ctx) for i in members}
+        units = {
+            str(i): pool_units(m.cc.pools[pool_name], m.ctx) if pool_name in m.cc.pools else 0.0
+            for i, m in enumerate(members)
+        }
         run = allocate(
             pool,
             amount,
@@ -188,29 +278,29 @@ def _apply_actuals(
             true_up=true_up,
         )
         report.append(reconciliation_line(pool, run))
-        if driver is None:
-            continue
-        for i in members:
-            s = scored[i]
-            kept = [ln for ln in s.lines if ln.pool != pool.name]
-            share = run.shares.get(str(i), 0.0)
-            if share:
-                kept.append(
-                    make_line(
-                        cc,
-                        driver=driver.name,
-                        category=driver.category,
-                        provenance=Provenance.ALLOCATED,
-                        owner=driver.owner_team or pool.owner_team or s.txn.team,
-                        amount=share,
-                        currency=None,
-                        units=units[str(i)],
-                        rate=run.rate,
-                        pool=pool.name,
-                    )
+        for i, m in enumerate(members):
+            if pool_name in m.cc.pool_driver:
+                line = _allocated_line(
+                    m, pool_name, run.shares.get(str(i), 0.0), units[str(i)], run.rate
                 )
-            s.lines = kept
-    return report
+                _replace_pool_line(m, pool_name, line)
+    return report, done
+
+
+def _apply_rates(
+    scored: Sequence[_Scored], rates: Mapping[RateKey, float], skip: set[RateKey]
+) -> None:
+    """Price allocated lines at a rate set when the period was reconciled earlier."""
+    for m in scored:
+        for pool_name in m.cc.pool_driver:
+            key = (pool_name, m.period)
+            if key in skip or key not in rates:
+                continue
+            units = pool_units(m.cc.pools[pool_name], m.ctx)
+            rate = rates[key]
+            _replace_pool_line(
+                m, pool_name, _allocated_line(m, pool_name, units * rate, units, rate)
+            )
 
 
 def _status(state: State, c: Classification, lines: Sequence[CostLine]) -> Status:
@@ -223,7 +313,8 @@ def _status(state: State, c: Classification, lines: Sequence[CostLine]) -> Statu
     return Status.FINAL
 
 
-def _result(s: _Scored, cc: CompiledConfig) -> Result:
+def _result(s: _Scored) -> Result:
+    cc = s.cc
     cfg = cc.cfg
     c = s.classification
     infra, labour = split_costs(s.lines)
@@ -274,6 +365,101 @@ def _result(s: _Scored, cc: CompiledConfig) -> Result:
         missing_signals=list(priced.missing),
         unknown_type=txn.unknown_type,
         unknown_channel=txn.unknown_channel,
+        last_ts=txn.last_ts,
+    )
+
+
+def _score_groups(
+    groups: Mapping[TxnKey, Sequence[Event]],
+    pick: Callable[[Event], ResolvedConfig | None],
+    *,
+    now: datetime | None,
+    classifier: Classifier | None,
+    similarity: Similarity,
+    labels: Mapping[TxnKey, HumanLabel],
+) -> tuple[list[_Scored], list[Unscored]]:
+    clf = classifier or AbstainingClassifier()
+    at = as_utc(now) if now else datetime.now(UTC)
+    scored: list[_Scored] = []
+    unscored: list[Unscored] = []
+    for key, group in groups.items():
+        head = min(group, key=lambda e: (e.timestamp, e.event_id))
+        config = pick(head)
+        if config is None:
+            unscored.append(
+                Unscored(key[0], key[1], head.industry, "no published config for this industry")
+            )
+            continue
+        cc = compile_config(config)
+        txn, ctx, loop_length = build_transaction(group, cc, at, similarity)
+        label = labels.get(key)
+        c = (
+            human_classification(label.outcome, label.reason, cc)
+            if label
+            else classify(ctx, cc, clf)
+        )
+        scored.append(
+            _Scored(
+                txn,
+                ctx,
+                c,
+                loop_length,
+                build_cost_lines(ctx, cc, txn.team),
+                cc,
+                period_of(txn.first_ts, cc.cfg.timezone),
+            )
+        )
+    return scored, unscored
+
+
+def score_batch(
+    events: Iterable[Event | Mapping[str, Any]],
+    versions: Mapping[str, Sequence[ResolvedConfig]],
+    *,
+    now: datetime | None = None,
+    actuals: Mapping[str, Sequence[Actual]] | None = None,
+    rates: Mapping[str, Mapping[RateKey, float]] | None = None,
+    labels: Mapping[TxnKey, HumanLabel] | None = None,
+    classifier: Classifier | None = None,
+    similarity: Similarity = difflib_similarity,
+    true_up: bool = False,
+) -> BatchReport:
+    """Score transactions from any number of industries.
+
+    Each transaction is priced by its own industry's config (from the first event),
+    in the version in effect at its first event. A transaction from before the first
+    version uses the earliest version. One with no config at all is returned in
+    `unscored`, never silently dropped.
+    """
+
+    def pick(head: Event) -> ResolvedConfig | None:
+        candidates = versions.get(head.industry)
+        if not candidates:
+            return None
+        chosen = select_version(candidates, head.timestamp)
+        return chosen or min(candidates, key=lambda v: (v.config.effective_from, v.version))
+
+    groups, duplicates = group_events(events)
+    scored, unscored = _score_groups(
+        groups, pick, now=now, classifier=classifier, similarity=similarity, labels=labels or {}
+    )
+    by_industry: dict[str, list[_Scored]] = defaultdict(list)
+    for item in scored:
+        by_industry[item.cc.resolved.name].append(item)
+    reconciliation: dict[str, list[ReconciliationLine]] = {}
+    for industry, items in by_industry.items():
+        done: set[RateKey] = set()
+        industry_actuals = (actuals or {}).get(industry, ())
+        if industry_actuals:
+            reconciliation[industry], done = _apply_actuals(items, industry_actuals, true_up)
+        industry_rates = (rates or {}).get(industry)
+        if industry_rates:
+            _apply_rates(items, industry_rates, done)
+    return BatchReport(
+        results=[_result(s) for s in scored],
+        reconciliation=reconciliation,
+        duplicates_ignored=duplicates,
+        unscored=unscored,
     )
 
 
@@ -286,19 +472,22 @@ def score_report(
     classifier: Classifier | None = None,
     similarity: Similarity = difflib_similarity,
     true_up: bool = False,
+    labels: Mapping[TxnKey, HumanLabel] | None = None,
 ) -> ScoreReport:
-    cc = compile_config(config)
-    clf = classifier or AbstainingClassifier()
-    at = as_utc(now) if now else datetime.now(UTC)
+    """Score every transaction in `events` under one config, whatever industry the
+    events name."""
     groups, duplicates = group_events(events)
-    scored: list[_Scored] = []
-    for group in groups.values():
-        txn, ctx, loop_length = build_transaction(group, cc, at, similarity)
-        c = classify(ctx, cc, clf)
-        scored.append(_Scored(txn, ctx, c, loop_length, build_cost_lines(ctx, cc, txn.team)))
-    report = _apply_actuals(scored, cc, actuals, true_up) if actuals else []
+    scored, _ = _score_groups(
+        groups,
+        lambda _head: config,
+        now=now,
+        classifier=classifier,
+        similarity=similarity,
+        labels=labels or {},
+    )
+    report, _ = _apply_actuals(scored, actuals, true_up) if actuals else ([], set())
     return ScoreReport(
-        results=[_result(s, cc) for s in scored],
+        results=[_result(s) for s in scored],
         reconciliation=report,
         duplicates_ignored=duplicates,
     )

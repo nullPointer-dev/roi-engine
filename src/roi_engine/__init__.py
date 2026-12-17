@@ -18,16 +18,25 @@ from roi_engine.models import (
     Result,
     Status,
 )
-from roi_engine.pipeline import ScoreReport, score, score_report
+from roi_engine.pipeline import (
+    BatchReport,
+    HumanLabel,
+    ScoreReport,
+    score,
+    score_batch,
+    score_report,
+)
 
 __all__ = [
     "AbstainingClassifier",
     "Actual",
+    "BatchReport",
     "Category",
     "Classifier",
     "ConfigError",
     "CostLine",
     "Event",
+    "HumanLabel",
     "Method",
     "Outcome",
     "Prediction",
@@ -44,6 +53,7 @@ __all__ = [
     "outcome_economics",
     "resolve",
     "score",
+    "score_batch",
     "score_report",
     "team_totals",
     "total",

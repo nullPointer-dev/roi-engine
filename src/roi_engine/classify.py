@@ -109,3 +109,19 @@ def classify(ctx: Mapping[str, Any], cc: CompiledConfig, classifier: Classifier)
         rule_id=None,
         reason=reason,
     )
+
+
+def human_classification(label: str, reason: str, cc: CompiledConfig) -> Classification:
+    """A person's decision (review or a late outcome). It overrides rules and the classifier."""
+    cfg = cc.cfg
+    custom = label if label in cfg.outcomes.custom_labels else None
+    return Classification(
+        outcome=cfg.outcome_of(label),
+        custom_label=custom,
+        method=Method.HUMAN,
+        confidence=1.0,
+        needs_review=False,
+        provisional=False,
+        rule_id=None,
+        reason=reason,
+    )
