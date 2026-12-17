@@ -160,6 +160,10 @@ If a phase misses its date, the cut order in Q13 is applied immediately, startin
 3. `/review` and `POST /review/{id}`; the Review page.
 4. Insights: ranked segments, config scenarios, rolling z-score anomalies; wire them into the Overview fixes list and trend mark.
 5. Config page: what the live version defines, versions with rollback, diff, value-rule slider with live preview, publish with a change note, New industry from YAML.
+   **The slider takes a fast path.** The full preview re-scores every stored transaction (about 1s a call), which is too slow to follow a slider. Changing one fixed value or penalty changes nothing else. Rule matching uses type, outcome, channel, journey and modality, never the value. Cost and outcome don't depend on it either. So moving rule *r* from *v* to *v′* shifts net return by exactly n(r) × (v′ − v), where n(r) is the number of current results in the period that *r* priced (`value_rule_id`). Value or penalties move by the same amount, cost to serve is unchanged, and ROI becomes (Σnet + Δ) ÷ Σcost.
+   - The page loads n(r) once per rule, from a SQL `GROUP BY value_rule_id` over current results with the shared filters. The slider then recomputes the draft statement in the browser on every move, with no request.
+   - The slider is offered only for rules whose value is a constant. Formula rules, and any edit other than one constant, go through the full preview.
+   - Publish still runs the full preview first and shows its numbers next to the change note. A test asserts that the fast-path figures equal the full preview's for a constant change.
 6. `professional_services` from YAML only; a made-up-industry end-to-end test through the API; the guard test extended to `roi_api` and `frontend/src`.
 
 *Runs at the end:* all tabs except Flows work. An industry pasted on Config appears in the top bar without a restart, and its CSV upload gets scored.
