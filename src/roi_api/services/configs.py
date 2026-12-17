@@ -144,12 +144,27 @@ def _row(doc: ConfigDocument, rc: ResolvedConfig | None, **meta: object) -> Conf
 def seed_from_dir(session: Session, root: Path) -> list[str]:
     """Insert every config file version not yet in the store, as published.
 
-    Validates the whole folder first: a bad file stops the seed with every problem listed."""
+    Validates the whole folder first: a bad file stops the seed with every problem listed.
+    A published version never changes: a file whose version is already stored with
+    different text fails the seed loudly. Any edit must be a new version."""
     files = load_dir(root)
     _, errors = validate_all(files)
     if errors:
         raise ConfigError(str(root), [p for e in errors for p in [e.where, *e.problems]])
-    existing = {(n, v) for n, v in session.execute(select(ConfigRow.name, ConfigRow.version))}
+    stored = {
+        (n, v): text
+        for n, v, text in session.execute(select(ConfigRow.name, ConfigRow.version, ConfigRow.yaml))
+    }
+    changed = [
+        f"{name}@v{version}: {files.get(name, version).path} differs from the stored version; "
+        "publish the change as a new version instead"
+        for name in files.names()
+        for version in files.versions(name)
+        if (name, version) in stored and stored[(name, version)] != files.get(name, version).text
+    ]
+    if changed:
+        raise ConfigError(str(root), ["published versions never change", *changed])
+    existing = set(stored)
     added = []
     for name in files.names():  # libraries sort first ("_"), so parents exist before children
         for version in files.versions(name):

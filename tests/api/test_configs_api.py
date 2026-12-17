@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from roi_api.services.configs import seed_from_dir
+from roi_engine.config import ConfigError
 from tests.conftest import ROOT
 
 NEW_INDUSTRY = """
@@ -111,3 +116,15 @@ def test_rollback_publishes_a_new_version(client: TestClient):
 
 def test_seeding_is_idempotent(db: Session):
     assert seed_from_dir(db, ROOT / "configs") == []
+
+
+def test_a_published_version_never_changes(db: Session, tmp_path: Path):
+    configs = tmp_path / "configs"
+    shutil.copytree(ROOT / "configs", configs)
+    path = configs / "chatbot" / "v3.yaml"
+    path.write_text(path.read_text().replace("value: -90}", "value: -95}"))
+    with pytest.raises(ConfigError) as err:
+        seed_from_dir(db, configs)
+    problems = err.value.problems
+    assert problems[0] == "published versions never change"
+    assert any(p.startswith("chatbot@v3:") and "new version" in p for p in problems)
