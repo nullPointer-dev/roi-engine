@@ -6,8 +6,9 @@ fixed        a flat amount per transaction          measured
 allocated    a share of a cost pool                 estimated until actuals arrive,
                                                     then allocated (see allocation.py)
 
-Every line carries an owner team: the driver's, else the pool's, else the
-transaction's own team. Amounts are converted into the reporting currency, and
+A missing, zero or negative driver signal produces no line: negative units are bad
+data, never a negative cost. Every line carries an owner team: the driver's, else
+the pool's, else the transaction's own team. Amounts are converted into the reporting currency, and
 the original amount is kept when a conversion happened.
 """
 
@@ -38,7 +39,7 @@ def pool_units(pool: CostPool, ctx: Mapping[str, Any]) -> float:
     """How much of a pool's driver this transaction consumed."""
     if pool.method in ("capacity", "by_driver"):
         assert pool.driver_signal is not None
-        return _number(ctx.get(pool.driver_signal)) or 0.0
+        return max(_number(ctx.get(pool.driver_signal)) or 0.0, 0.0)
     if pool.method == "weighted":
         return pool.weights.get(str(ctx.get("transaction_type")), pool.default_weight)
     return 1.0
@@ -95,7 +96,7 @@ def cost_lines(ctx: Mapping[str, Any], cc: CompiledConfig, team: str | None) -> 
     for d in cc.drivers:
         if isinstance(d, PerUnitDriver):
             units = _number(ctx.get(d.signal))
-            if not units:
+            if units is None or units <= 0:
                 continue
             rate = d.rate / d.per
             lines.append(
@@ -114,7 +115,7 @@ def cost_lines(ctx: Mapping[str, Any], cc: CompiledConfig, team: str | None) -> 
             )
         elif isinstance(d, RateByKeyDriver):
             units = _number(ctx.get(d.signal))
-            if not units:
+            if units is None or units <= 0:
                 continue
             key_rate = d.rates.get(str(ctx.get(d.key)), d.default_rate)
             if key_rate is None:
