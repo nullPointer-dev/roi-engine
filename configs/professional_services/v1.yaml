@@ -1,0 +1,152 @@
+# Professional services (a legal and accounting practice), reported in INR. Added with
+# this one file and no code change: the engine, API and dashboard pick it up from here.
+# A matter moves through stages over days; AI drafts first, an associate reviews, a
+# partner signs off. A draft sent back to a stage it already passed is a revision
+# loop (sequence loop detection on `step`). Rework found after delivery is wrong.
+version: 1
+effective_from: 2026-09-01
+extends: [_shared/llm_pricing@v7]
+label: Professional services
+labels:
+  contracts: Contracts
+  tax: Tax
+  advisory: Advisory
+  associates: Associates
+  partners: Partners
+  ai_platform: AI platform
+  platform: Platform
+  ai_only: AI only
+  ai_then_human: "AI, then a person"
+  human_only: A person only
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {step: last, stage: last, ai_draft: last}
+  loop_detection: {method: sequence, source: step}
+lifecycle:
+  terminal_when: {field: stage, op: in, value: [delivered, closed]}
+  close_after_idle: 10d
+derive:
+  journey:
+    - {value: contracts, when: {field: transaction_type, op: eq, value: contract_review}}
+    - {value: tax, when: {field: transaction_type, op: eq, value: tax_return}}
+    - {value: advisory, when: {field: transaction_type, op: eq, value: advisory_call}}
+  team:
+    - {value: partners, when: {field: partner_minutes, op: gt, value: 0}}
+    - {value: associates, when: {field: associate_minutes, op: gt, value: 0}}
+    - {value: ai_platform, when: {field: ai_draft, op: eq, value: true}}
+handling_mode:
+  - {mode: human_only, when: {field: ai_draft, op: eq, value: false}}
+  - {mode: ai_only, when: {all: [{field: ai_draft, op: eq, value: true}, {not: {field: associate_minutes, op: gt, value: 0}}]}}
+  - {mode: ai_then_human, when: {field: ai_draft, op: eq, value: true}}
+transaction_types: [contract_review, tax_return, advisory_call]
+channels: [portal, email, phone]
+outcomes:
+  custom_labels: {rework: wrong, revision_loop: looped}
+classification:
+  rules:
+    - {id: system_error, outcome: errored, when: {field: system_error, op: eq, value: true}}
+    - {id: revisions, outcome: revision_loop, when: {field: step_repeats, op: gte, value: 2}, reason: "sent back to a stage it had already passed"}
+    - {id: went_quiet, outcome: no_answer, when: {any: [{field: idle_closed, op: eq, value: true}, {field: stage, op: eq, value: closed}]}}
+    - {id: rework, outcome: rework, when: {field: rework_found, op: eq, value: true}}
+    - {id: delivered, outcome: success, when: {field: stage, op: eq, value: delivered}}
+  fallback: {outcome: no_answer}
+cost_drivers:
+  - {name: partner_review, label: Partner review, category: labour, type: per_unit, signal: partner_minutes, rate: 32, owner_team: partners}
+  - {name: practice_platform, label: Practice platform, category: infra, type: allocated, pool: practice_platform, owner_team: platform}
+  - {name: associate_time, label: Associate time, category: labour, type: allocated, pool: associate_payroll, owner_team: associates}
+cost_pools:
+  - {name: practice_platform, label: Practice platform, category: infra, method: equal_split, estimate_monthly: 120000, expected_volume: 4000, owner_team: platform}
+  - {name: associate_payroll, label: Associate payroll, category: labour, method: capacity, driver_signal: associate_minutes,
+     capacity_units: 200000, estimate_monthly: 2400000, owner_team: associates}
+value_rules:
+  - {id: contract_delivered, type: contract_review, outcome: success, value: 3600}
+  - {id: tax_delivered, type: tax_return, outcome: success, value: 1900}
+  - {id: advice_delivered, type: advisory_call, outcome: success, value: 1100}
+  - {id: rework, outcome: rework, value: -3000}
+  - {id: revisions, outcome: revision_loop, value: -1400}
+  - {id: errored, outcome: errored, value: -500}
+  - {id: went_quiet, outcome: no_answer, value: -1000}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}
+simulation:
+  daily_volume: 165
+  weekend_factor: 0.3
+  hours: [9, 20]
+  gap_minutes: [60, 1800]
+  channels: {portal: 0.5, email: 0.35, phone: 0.15}
+  terminal_signals: {stage: delivered}
+  types:
+    contract_review:
+      share: 0.4
+      recipes:
+        ai_drafted:
+          outcome: success
+          weight: 50
+          steps: [intake, ai_draft, associate_review, partner_signoff]
+          each_event: &ai {tokens_in: {normal: [14000, 3000], round: 0}, tokens_out: {normal: [2500, 600], round: 0}}
+          signals: {ai_draft: true, associate_minutes: {normal: [70, 18], round: 0, min: 20}, partner_minutes: {normal: [18, 6], round: 0, min: 5}}
+        ai_rework:
+          outcome: rework
+          weight: 5
+          steps: [intake, ai_draft, associate_review, partner_signoff]
+          each_event: *ai
+          signals: {ai_draft: true, associate_minutes: {normal: [55, 12], round: 0, min: 20}, partner_minutes: 10, rework_found: true}
+        ai_revisions:
+          outcome: revision_loop
+          weight: 9
+          steps: [intake, ai_draft, associate_review, ai_draft, associate_review, partner_signoff]
+          each_event: *ai
+          signals: {ai_draft: true, associate_minutes: {normal: [120, 25], round: 0}, partner_minutes: {normal: [25, 8], round: 0, min: 5}}
+        by_hand:
+          outcome: success
+          weight: 30
+          steps: [intake, drafting, associate_review, partner_signoff]
+          signals: {ai_draft: false, associate_minutes: {normal: [190, 40], round: 0, min: 60}, partner_minutes: {normal: [22, 6], round: 0, min: 5}}
+        went_quiet: {outcome: no_answer, weight: 4, steps: [intake, drafting], terminal: false, signals: {ai_draft: false, associate_minutes: 20}}
+        error: {outcome: errored, weight: 2, steps: [intake], signals: {system_error: true, ai_draft: true}}
+    tax_return:
+      share: 0.35
+      recipes:
+        ai_prepared:
+          outcome: success
+          weight: 60
+          steps: [intake, ai_draft, associate_review]
+          each_event: *ai
+          signals: {ai_draft: true, associate_minutes: {normal: [40, 10], round: 0, min: 10}}
+        ai_rework:
+          outcome: rework
+          weight: 6
+          steps: [intake, ai_draft, associate_review]
+          each_event: *ai
+          signals: {ai_draft: true, associate_minutes: {normal: [35, 8], round: 0, min: 10}, rework_found: true}
+        ai_only:
+          outcome: success
+          weight: 12
+          steps: [intake, ai_draft]
+          each_event: *ai
+          signals: {ai_draft: true}
+        by_hand:
+          outcome: success
+          weight: 18
+          steps: [intake, preparation, associate_review]
+          signals: {ai_draft: false, associate_minutes: {normal: [110, 25], round: 0, min: 40}}
+        went_quiet: {outcome: no_answer, weight: 4, steps: [intake], terminal: false, signals: {ai_draft: false}}
+    advisory_call:
+      share: 0.25
+      recipes:
+        call:
+          outcome: success
+          weight: 80
+          steps: [booked, call, notes]
+          signals: {ai_draft: false, associate_minutes: {normal: [45, 12], round: 0, min: 15}, partner_minutes: {normal: [8, 4], round: 0, min: 0}}
+        follow_ups:
+          outcome: revision_loop
+          weight: 10
+          steps: [booked, call, notes, call, notes]
+          signals: {ai_draft: false, associate_minutes: {normal: [90, 20], round: 0}, partner_minutes: {normal: [15, 5], round: 0, min: 0}}
+        no_show: {outcome: no_answer, weight: 10, steps: [booked], signals: {ai_draft: false, stage: closed}}
+  actuals:
+    utilisation: {associate_payroll: 0.85}

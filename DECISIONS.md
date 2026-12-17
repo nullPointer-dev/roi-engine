@@ -394,3 +394,12 @@ Trade-off: the saving assumes the triggered transactions would perform like the 
 - **New industry from YAML:** paste or upload, validate into a draft (every problem listed), then publish. The industry joins the top-bar select without a restart.
 
 Trade-off: the browser edits one value in YAML text, so it only works for a rule written on one line with an `id`, as every shipped config writes them. Anything else asks the person to edit the YAML. Each check also leaves a draft in the append-only history.
+
+**The agnosticism proofs.**
+1. **YAML only:** `professional_services` (a legal and accounting practice) was added as `configs/professional_services/v1.yaml` and nothing else.
+   - **What it defines:** transaction types, two custom outcomes (`rework` as wrong, `revision_loop` as looped), sequence loops on a `step` field, partner time per minute, an associate payroll by capacity, values and penalties, and a simulation block, so it is seeded and billed like the others.
+   - **Its test** checks that the folder holds one YAML file, that no source file names it, and that it seeds, scores and bills through the API's own seed.
+2. **A made-up industry through the API:** a test writes a beekeeping config to a temp folder, creates it through `POST /configs`, publishes it, uploads a CSV of events, then reads the summary, a receipt with its custom outcome, the team split and a drill-down. No restart, no code.
+3. **Guard test:** it scans engine, API, CLI, SDK and frontend source, and every industry folder name joins the banned words, `professional_services` included.
+
+Trade-off: the new industry's numbers are as invented as the others'. The proof is that nothing outside `configs/` had to change, not that the values are right for a real practice.
