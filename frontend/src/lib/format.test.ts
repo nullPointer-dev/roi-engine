@@ -54,3 +54,13 @@ describe("percent and counts", () => {
     expect(times(3.2, "en-IN")).toBe("3.2×");
   });
 });
+
+describe("empty dimensions", () => {
+  it("read as not set, never None", async () => {
+    const { label } = await import("./labels");
+    const { valueLabel } = await import("./compare");
+    expect(label(null)).toBe("Not set");
+    expect(label("")).toBe("Not set");
+    expect(valueLabel("team", null, {}, "en-IN")).toBe("Not set");
+  });
+});

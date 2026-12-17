@@ -17,7 +17,7 @@ import { UploadBills } from "../components/UploadBills";
 import { monthLabel, monthName, monthRange } from "../lib/dates";
 import { amount, count, money, percent, scaleFor, unitName } from "../lib/format";
 import { useGlobal } from "../lib/global";
-import { humanise, label } from "../lib/labels";
+import { humanise, label, NOT_SET } from "../lib/labels";
 
 type Period = S["PeriodReconciliationOut"];
 type Pool = S["PoolReconciliation"];
@@ -432,7 +432,7 @@ function Teams() {
                             {label(r.team, g.labels)}
                           </Link>
                         ) : (
-                          "No team"
+                          NOT_SET
                         )}
                       </th>
                       <td className="r fig">{fmt(r.totals.cost)}</td>

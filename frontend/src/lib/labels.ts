@@ -7,6 +7,9 @@
 
 export type Labels = Record<string, string>;
 
+/** What an empty dimension (no team, no handling mode) reads as. */
+export const NOT_SET = "Not set";
+
 type ValueRuleLike = {
   type: string;
   outcome: string;
@@ -22,7 +25,7 @@ export function humanise(value: string): string {
 }
 
 export function label(value: string | null | undefined, labels: Labels = {}): string {
-  if (value == null || value === "") return "None";
+  if (value == null || value === "") return NOT_SET;
   return labels[value] ?? humanise(value);
 }
 

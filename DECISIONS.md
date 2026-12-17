@@ -322,3 +322,7 @@ Trade-off: an estimate inherits last month's capacity use, so a month that is bu
 - **Month to date:** `/dimensions` reports the last day with data, so the shell labels that month "December to date" and ends its range there. A month to date compares with the same days of the previous month (1 to 15 December against 1 to 15 November).
 
 Trade-off: live mode's new transactions are dated by the wall clock, after the seeded window, so they will sit in a month the seed never reached.
+
+**URL params are validated, and the app has an error page.** Dates in the URL (`from`, `to`, `week`) are checked like industry and period. A malformed one, such as `from=2026-13-45`, is dropped from the URL and ignored, so it never reaches a date formatter. Anything else that escapes a page lands on an error page in the Coral style, with a plain message, a link to the overview and a reload, never a stack trace.
+
+**Empty dimensions read "Not set".** A transaction with no primary team or handling mode shows "Not set" everywhere (receipt, filters, pivot keys, team table), not "None". "None" stays only for figures that have no value, such as ROI at zero cost.
