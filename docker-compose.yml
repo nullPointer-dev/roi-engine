@@ -1,0 +1,14 @@
+# Phase 1: the API only. Phase 2 adds Postgres and seeding; phase 3 adds the web app.
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "roi config validate configs &&
+             uvicorn roi_api.main:app --host 0.0.0.0 --port 8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
