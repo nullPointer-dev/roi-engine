@@ -319,7 +319,8 @@ def _transaction(
                         "template": template,
                     }
             if recipe.terminal and not still_open:
-                signals.update(sim.terminal_signals)
+                for key, value in sim.terminal_signals.items():
+                    signals.setdefault(key, value)
         events.append(
             {
                 "event_id": f"{txn_id}-{i + 1}",
