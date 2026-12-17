@@ -7,6 +7,7 @@
 - A phase is done only when `make lint` and `make test` pass (backend and frontend) and `docker compose up` starts cleanly.
 - After each module, add 3–4 lines to DECISIONS.md: what it does, why, and the trade-off.
 - Don't add features beyond SPEC.md without asking.
+- Work in small steps, one module or endpoint group at a time. After each step, run its tests and make one commit with a clear message (for example `feat(engine): add condition DSL`), with the code and its tests in the same commit. Never push; I push. Never commit .env or API keys.
 
 # Never
 - Never weaken, skip or delete a test to make it pass. Fix the code or tell me.
@@ -14,7 +15,6 @@
 - Never put an industry name or domain word (claim, cart, patient, shipment) in engine, API or frontend code. The guard test checks this.
 - Never use eval() or exec(), and never read a signal by a hardcoded name.
 - Never call a currency amount ROI. ROI is net return ÷ cost to serve, shown as a %.
-- Never commit .env or API keys.
 
 # Commands (create these in phase 1)
 make run, make seed, make test, make lint, make bench
