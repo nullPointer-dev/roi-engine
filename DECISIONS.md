@@ -1,0 +1,97 @@
+# Decisions
+
+A running log. Each entry: what it does, why, and the trade-off.
+
+## Phase 0: plan
+
+**Plan approved with changes (17 Dec 2026).** See `docs/PLAN.md`. Phase 5 must finish by 22 Dec; if a phase slips, the Q13 cut order applies at once.
+
+**Classification before the ML classifier exists (P1 to P3).** A rule with `verify_with_ml` keeps its own outcome as provisional when the classifier abstains. Text that no rule matches gets the fallback outcome with `needs_review`, method `fallback`. Why: nothing can read the text yet, and every transaction must still get a result. Trade-off: some transactions sit in review until Phase 4, which then re-scores every fallback result.
+
+## Phase 1: engine core
+
+**Tooling: Python 3.12 with uv, one distribution with three packages.** `roi_engine` depends only on pydantic, pyyaml and tzdata. FastAPI is in the `api` extra and Typer is in the `cli` extra. Why: anyone can `pip install` the framework without a web stack, and the lockfile makes CI and Docker reproducible. Trade-off: one repo-wide version, so the engine can't be released on its own schedule.
+
+**`models.py`: Pydantic for input, dataclasses for output.** Events are validated Pydantic models, so a bad payload fails with a readable message. Results and cost lines are slotted dataclasses, because the engine builds 100k of them per run. Trade-off: two modelling styles. The API will need response schemas anyway.
+
+**`dsl.py`: the condition DSL is compiled to closures.** A condition is validated as a Pydantic tree (exactly one form per node, `in` needs a list, ordering ops need a number or a string), then compiled once into Python closures. Why: no `eval`, no per-transaction parsing, and errors surface at config load. A missing field makes the comparison false instead of raising, because rules routinely refer to signals that only some transactions carry. Trade-off: `eq` follows Python equality, so `true == 1`.
+
+**`formula.py`: whitelisted `ast` formulas.** Allowed: numbers, names, `+ - * /`, unary minus, `min`/`max` with two or more arguments. Formulas are also capped at 500 characters and 32 levels deep. Everything is checked when the config loads and compiled to closures. A missing or non-numeric signal raises `MissingSignal`. The value step then prices the transaction at 0 and records the signal in `missing_signals` for data quality. Trade-off: no `**`, `%` or conditionals; the spec doesn't need them, and a smaller surface is easier to defend.
+
+**`config/schema.py`: one strict Pydantic model for a resolved config.** Every model forbids unknown keys, so a typo fails loudly. Cross-references are checked after inheritance:
+- a driver's pool exists, has the same category and is allocated by only one driver;
+- `reconcile_pool` names a `measured` pool;
+- every currency used has an `fx` rate;
+- rule and value-rule outcomes are canonical or custom labels;
+- custom labels don't shadow canonical names;
+- rule ids are unique.
+
+Rule ids default to `rule_N` and `value_N`. Trade-off: the schema adds `channels` (known channels, for data quality), `label`/`labels` (display names, approved Q3) and the `measured` pool method with `reconcile_pool` (approved Q2).
+
+**`config/loader.py` + `resolve.py`: pinned inheritance, deep merge, content hash.** The loader discovers folders, and no industry list exists anywhere. Every `extends` entry must be pinned (`@vN`), and an unpinned parent is an error. Merge rules:
+- mappings merge recursively, and the child wins;
+- lists of named items (`cost_drivers`, `cost_pools`) merge by `name`, so a child can override a shared driver's rate or add `reconcile_pool` without copying it;
+- ordered lists (rules, value rules) are replaced whole, because splicing ordered rules across files would make their order unreadable.
+
+The hash is SHA-256 over canonical JSON of the resolved content. `version`, `effective_from` and `extends` are never inherited. Trade-off: to change one classification rule, a child must restate the whole list.
+
+**`config/select.py`: version selection and rollback.** The selected version is the highest whose `effective_from` (midnight in the config's own timezone) is at or before the transaction's first event. A higher version wins a tie on date. Rollback republishes an earlier version's text as a new version number, rewriting only the `version` and `effective_from` lines so comments survive. By default it takes the live version's effective date, so it replaces the bad version wholesale, including on re-score. Trade-off: that default rewrites history on re-score. An explicit `effective_from` gives the "from today" behaviour instead.
+
+**`config/diff.py`: two diffs.** A unified text diff shows what a person wrote. A resolved diff shows leaf paths after inheritance (`cost_drivers[llm_input].rate`), which reveals changes that came in through a moved pin. Named lists diff by name, not position.
+
+**`merge.py`: signal merge with type defaults.** Unlisted signals default by type: numbers sum, lists concatenate, everything else keeps the last value. Events merge in timestamp order with `event_id` as the tie-break, so arrival order never changes a result. A `sum` over a non-number keeps the latest value instead of failing. Trade-off: a numeric status code must be listed as `last`, as the shipped configs do.
+
+**`lifecycle.py`: terminal condition per event, idle timeout against `now`.** `terminal_when` is tested on each event's own signals, not on the merged view, so a late out-of-order event can't un-close a transaction. Idle closure compares the last event with an explicit `now`, which keeps scoring deterministic and testable. Trade-off: callers must pass `now`; the CLI and API default to the wall clock.
+
+**`derive.py`: derived dimensions and handling modes.** Both are ordered first-match rule lists in the same DSL. A value the source sent always beats a derived one. Unknown transaction types and channels are flagged on the result, never dropped.
+
+**`signals.py` + `loops/`: derived signals and loop detection.** The engine computes `duration_s`, `event_count`, `idle_closed`, `step_repeats`, `loop_score` and `loop_start`; these names are reserved and override sent values. `sequence` counts steps that repeat an earlier one: `loop_score` is the share of repeats, and `loop_start` is the first repeat. `embedding` takes the max pairwise similarity between turns. Phase 1 ships its difflib fallback (normalised text, cached), which the spec requires anyway. The similarity function is pluggable, so Phase 4 adds sentence-transformers without touching the pipeline. Trade-off: difflib catches near-verbatim repeats, not paraphrases, until Phase 4.
+
+**`classify.py`: rules, then the classifier, then the fallback.** The behaviour is described under Phase 0. The `Classifier` protocol returns a prediction or `None` (abstain). The stub always abstains. Below `review_threshold`, the ML guess stands with `needs_review`. Confidence is 1.0 for a deterministic rule and 0.0 for the fallback. Trade-off: "provisional" mixes two causes, an unverified rule and estimated cost. The reason line tells them apart.
+
+**`costs.py` + `fx.py`: four driver types, owner teams, conversion.** `per_unit`, `rate_by_key` and `fixed` are measured. `allocated` is estimated from `estimate_monthly` until actuals arrive:
+- capacity pools charge the capacity rate;
+- `by_driver` charges `expected_units` if set, else a flat per-transaction share;
+- `equal_split` and `weighted` charge per transaction, with weights relative to an average transaction of 1.0.
+
+The owner team is the driver's, else the pool's, else the transaction's own team. Amounts are converted into the reporting currency, and the original amount and currency are kept. Zero-amount lines are skipped. Trade-off: money is a float, rounded only at display. 100k-row sums stay well within a cent, and `Decimal` would be several times slower.
+
+**`allocation.py`: activity-based costing and reconciliation.**
+- `capacity`: the rate is the bill ÷ max(capacity, usage). When usage exceeds capacity, the bill is spread over actual usage, so idle is never negative and nothing is over-attributed.
+- `by_driver`, `equal_split` and `weighted` spread the whole bill, so they have no idle line.
+- `measured` pools are never allocated. Their per-unit lines are compared with the invoice, and the gap shows as unattributed.
+
+`attributed + idle = actual` holds by construction, and a hypothesis test checks it. True-up scales the lines to the bill. A transaction's period is the month of its first event in the config's timezone. The latest upload per pool and period wins. Trade-off: pools are scoped to one industry, so a team shared across industries needs a pool in each config.
+
+**`value.py`: most specific rule wins, with a documented tie-break.** Rules are ranked:
+1. by how many narrowing fields they set (custom label, type, journey, channel, modality);
+2. then by fixed precedence: custom label > type > journey > channel > modality;
+3. then by config order.
+
+The order is computed once at compile time. A custom label counts as a narrowing field, so `partial_success` beats a plain `success` rule. Trade-off: the precedence is a judgement call (a type-specific rule beats a channel-specific one). It is written down and tested.
+
+**`roi.py`: one definition of the money.** `cost_to_serve = infra + labour`, `net = value − cost`, and `roi = net ÷ cost`, which is `None` when cost is 0. Waste exists only for loops: it is the cost share from `loop_start` on. With per-turn tokens the share is weighted by tokens; without them it is the share of steps. **Change from SPEC §9 (approved 17 Dec):** §9 defines waste as "the cost of turns after `loop_start`", priced by per-turn tokens. We use the per-turn tokens only to find the share, and apply that share to the whole cost to serve, labour included, which matches the design's receipt. Trade-off: waste is larger than the token cost alone, on the view that a person stuck in a loop is wasted too.
+
+**`aggregate.py`: ratio of sums and team split.**
+- ROI is Σnet ÷ Σcost, never the mean of ratios. One cent of cost at +5000% would otherwise drown out everything, and a test shows it.
+- Teams: cost groups by each line's owner. With `cost_share`, value splits by cost share, so team totals add up exactly (property test) and team ROI is the cost-weighted ROI of the work the team touches (property test). A zero-cost transaction has no ROI to weight, so its value goes to the primary team. Counts use the primary team.
+- Outcome economics returns both multiples: net (shown in the UI, as in the design) and value or penalty (the golden test's 5×), as approved in Q1.
+- Weeks start on Monday and are labelled by their start date.
+
+**`pipeline.py`: `score(events, config) -> results`.** Steps: dedupe by `event_id` → group by (tenant, transaction_id) → build the transaction → classify → cost. If actuals are given, the allocated pools are re-costed per period and a reconciliation is produced. The steps then finish with value, ROI and waste. Conditions and formulas are compiled once per config hash. Status: `open` while the transaction is open; else `needs_review`; else `provisional` (unverified rule or estimated cost); else `final`. Benchmark: about 20k transactions a second on one core, engine only (`make bench`). Trade-off: `score()` takes one config. Picking a version per transaction is the caller's job (`select_version`), which the API does in Phase 2.
+
+**Phase 1 review answers (17 Dec).** Approved: the rollback default (the live version's effective date); transaction time = first event; the schema additions; payroll figures in YAML (the design-numbers rule is about code). The team-ROI property test covers only transactions with a cost, because a zero-cost transaction has no ROI; the totals-add-up property still includes zero-cost transactions, and a separate test pins the zero-cost rule. `score()` doesn't check that events belong to the config's industry; Phase 2 adds a test that each event is scored with its own industry's config.
+
+**Golden fixture: `tests/fixtures/problem_statement/`.** It is a standalone USD config: $0.40 of API calls plus $0.60 of agent time = $1.00 to serve an add-to-cart. A wrong item is −$5, a looped chat question −$10, and errored and unanswered are −$2 each. That gives 5× each baseline. Penalties sit on top of the cost to serve, so the wrong add-to-cart's net return is −$6.
+
+**Shipped configs.**
+- `_shared/llm_pricing` v6 and v7: a price cut.
+- `_modalities/chat` v1 and v2, and `_modalities/voice` v1.
+- `ecommerce` v1 and v2, in USD. The loop penalty goes from −$6 to −$10, and the pins move.
+- `chatbot` v1 to v3, in INR: capacity-priced L1 and L2 payroll and compute, with LLM and speech measured against invoices.
+
+Simulation blocks come in Phase 2. Why both stories: the approved Q7.
+
+**Guard test: whole words, identifiers split.** Identifiers are split on `_` and camelCase before matching, so `cart_value` is caught but `cartography` and "inheritance chain" are not. Industry folder names come from `configs/` automatically, and multi-word entries match as phrases. "order" and "policy" are not banned. Phase 1 scans `roi_engine`, `roi_api` and `roi_cli`; Phase 4 adds `frontend/src`. The test caught one slip during the build: an example in a docstring.
+
+**Docker in Phase 1.** CLAUDE.md requires `docker compose up` to start cleanly at the end of every phase. In Phase 1 it runs only the API container: it validates every config on boot, then serves `/health` and `/docs`. Postgres and seeding come in Phase 2. `make seed` says so instead of pretending.
