@@ -131,3 +131,79 @@ export function shellHandlers(
     http.get(`${API}/reconciliation`, () => HttpResponse.json(opts.recon ?? reconciliation())),
   ];
 }
+
+export function summary(over: Partial<S["SummaryOut"]> = {}): S["SummaryOut"] {
+  return {
+    industry: "alpha_ops",
+    currency: "INR",
+    group_by: [],
+    period: "day",
+    total: totals({
+      count: 48210,
+      successes: 38279,
+      gains: 1891000,
+      penalties: -571000,
+      value: 1320000,
+      infra: 198000,
+      labour: 444000,
+    }),
+    previous: totals({ count: 47000, value: 1416000, infra: 198000, labour: 444000 }),
+    rows: [],
+    ...over,
+  };
+}
+
+export function outcomes(): S["OutcomesOut"] {
+  const row = (outcome: string, count: number, share: number, total_net: number) => ({
+    outcome,
+    count,
+    share,
+    avg_cost: 10,
+    avg_value: total_net / count + 10,
+    avg_net: total_net / count,
+    total_cost: count * 10,
+    total_net,
+    net_multiple: null,
+    value_multiple: null,
+  });
+  return {
+    industry: "alpha_ops",
+    currency: "INR",
+    baseline: "errored",
+    rows: [
+      row("looped", 3760, 0.078, -464000),
+      row("success", 38279, 0.794, 1473000),
+      row("errored", 1398, 0.029, -54000),
+    ],
+  };
+}
+
+export function timeseries(): S["TimeseriesOut"] {
+  const nets = [22000, 23000, 9600, 21000, 22500];
+  return {
+    industry: "alpha_ops",
+    currency: "INR",
+    period: "day",
+    points: nets.map((net, i) => ({
+      bucket: `2026-11-2${i}`,
+      totals: totals({ value: net + 4000, infra: 1000, labour: 3000 }),
+      loop_rate: 0.07,
+      cost_per_transaction: 13,
+    })),
+  };
+}
+
+export function dataQuality(over: Partial<S["DataQualityOut"]> = {}): S["DataQualityOut"] {
+  return {
+    transactions: 48210,
+    cost_by_provenance: { measured: 136000, allocated: 506000, estimated: 0 },
+    missing_signals: 385,
+    open: 3,
+    fallback: 12,
+    needs_review: 96,
+    unknown_types: {},
+    unknown_channels: { fax: 1 },
+    duplicates_ignored: 1204,
+    ...over,
+  };
+}

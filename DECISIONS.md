@@ -236,3 +236,13 @@ Trade-off: two copies of the design CSS live in the repo, but they are verbatim,
 - **Tabs:** only the built pages are shown (Overview, Compare, Transactions, Costs). Flows, Config and Review join with their phases, and the Live toggle with Phase 5.
 
 Trade-off: rendering waits for `/configs`, `/dimensions` and `/reconciliation` before any page draws, which costs one round trip but means no page ever renders without its currency, locale or period.
+
+**Overview.** The period's statement (value created, less infra, labour and penalties, down to net return), ROI leading the stat row, how transactions ended, and the trend.
+- **Titles from the data:** the trend names the bucket that sits far below the rest ("Net return fell to ₹9.6K on 22 November"), and otherwise gives the average. Net return's change compares with the previous calendar month.
+- **Settled stamp:** "Reconciled to invoices" shows only when the period's cost holds no estimated lines.
+- **Drill-down:** every count links to Transactions with the same filters, and each point on the trend opens its own day, week or month.
+- **Chart:** an ECharts line in the main token colour, with the low point marked in the signal colour. A hidden table carries the same numbers for screen readers.
+- **Monthly trend:** it shows every month, because one month inside the period would be a single point.
+- **Not yet:** the ranked fixes and the anomaly z-score come with insights in Phase 4. Until then the outcome table takes the fixes' column and the trend runs full width.
+
+Trade-off: the low point is a heuristic (more than 40% below the average) standing in for Phase 4's anomaly detection, which will replace it.

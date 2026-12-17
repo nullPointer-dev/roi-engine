@@ -1,9 +1,448 @@
+/**
+ * Overview (design/Coral-Overview.dc.html): the period's statement down to net
+ * return with ROI leading the stat row, how transactions ended, and the trend.
+ * The ranked fixes and the anomaly mark arrive with insights in Phase 4.
+ */
+import type { EChartsOption } from "echarts";
+import { Link, useNavigate, useSearchParams } from "react-router";
+
+import type { S } from "../api/client";
+import {
+  useDataQuality,
+  useDimensions,
+  useOutcomes,
+  useSummary,
+  useTimeseries,
+} from "../api/queries";
+import { Chart } from "../components/Chart";
+import { Seg } from "../components/controls";
+import { Mix, Settled, StatRow, Swatch } from "../components/marks";
 import { PageHead } from "../components/PageHead";
+import { Panel } from "../components/Panel";
+import { Statement } from "../components/Statement";
+import { EmptyState, Region, SkeletonBlock } from "../components/states";
+import { UploadEvents } from "../components/UploadEvents";
+import { bucketLabel, monthName, previousMonth, rangeLabel } from "../lib/dates";
+import { amount, count, money, percent, scaleFor, unitName } from "../lib/format";
+import { type Bucket, BUCKETS, useGlobal } from "../lib/global";
+import { changePhrase, trendHeadline } from "../lib/headlines";
+import { humanise, label, OUTCOMES, outcomeMark } from "../lib/labels";
+import { viz } from "../lib/viz";
 
 export function OverviewPage() {
+  const g = useGlobal();
+  const [params, setParams] = useSearchParams();
+
+  if (!g.period || !g.range) return <NoDataYet />;
+  const month = monthName(g.period, g.money.locale);
+  const before = monthName(previousMonth(g.period), g.money.locale);
+
+  const setBucket = (b: Bucket) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (b === "day") next.delete("bucket");
+      else next.set("bucket", b);
+      return next;
+    });
+
+  return (
+    <main className="page">
+      <PageHead
+        title="Overview"
+        sub={`${g.config.label} transactions from ${rangeLabel(g.range.from, g.range.to, g.money.locale)}, compared with ${before}.`}
+        tools={
+          <Seg
+            label="Time bucket"
+            options={BUCKETS.map((b) => ({ value: b, label: humanise(b) }))}
+            value={g.bucket}
+            onChange={setBucket}
+          />
+        }
+      />
+      <div className="grid">
+        <StatementPanel month={month} before={before} />
+        <OutcomesPanel month={month} />
+        <TrendPanel month={month} key={params.get("bucket") ?? "day"} />
+      </div>
+    </main>
+  );
+}
+
+function NoDataYet() {
+  const g = useGlobal();
   return (
     <main className="page">
       <PageHead title="Overview" />
+      <section className="panel" aria-labelledby="nodata">
+        <h2 id="nodata" className="visually-hidden">
+          No data
+        </h2>
+        <EmptyState
+          title="No transactions scored yet"
+          action={<UploadEvents locale={g.money.locale} />}
+        >
+          {`${g.industry} v${g.config.live_version ?? g.config.latest_version} is loaded. Send events to the ingest endpoint or upload a CSV, and the first scores appear here within a minute.`}
+        </EmptyState>
+      </section>
     </main>
   );
+}
+
+function versionsPhrase(industry: string, versions: number[] | undefined): string | null {
+  if (!versions?.length) return null;
+  const vs = versions.map((v) => `v${v}`);
+  const list = vs.length > 1 ? `${vs.slice(0, -1).join(", ")} and ${vs.at(-1)}` : vs[0];
+  return `Scored with ${industry} config ${list}`;
+}
+
+function StatementPanel({ month, before }: { month: string; before: string }) {
+  const g = useGlobal();
+  const summary = useSummary(g.scope());
+  const dims = useDimensions(g.scope());
+  const dq = useDataQuality(g.scope());
+  const provenance = dq.data?.cost_by_provenance ?? {};
+  const settled = (provenance.estimated ?? 0) === 0 && (provenance.allocated ?? 0) > 0;
+
+  return (
+    <Panel
+      id="statement"
+      className="span-7"
+      title={`${month} statement`}
+      note={versionsPhrase(g.industry, dims.data?.config_versions)}
+      tools={
+        dq.data &&
+        (settled ? (
+          <Settled>Reconciled to invoices</Settled>
+        ) : (
+          <span className="note">Estimated until the bills arrive</span>
+        ))
+      }
+    >
+      <Region query={summary} what="The statement" skeleton={<SkeletonBlock lines={6} />}>
+        {(s) => <StatementBody s={s} before={before} />}
+      </Region>
+    </Panel>
+  );
+}
+
+function StatementBody({ s, before }: { s: S["SummaryOut"]; before: string }) {
+  const g = useGlobal();
+  const t = s.total;
+  const scale = scaleFor([t.gains, t.infra, t.labour, t.penalties, t.net], g.money.locale);
+  const fmt = (v: number) => money(v, g.money, { scale });
+  const top = Math.max(t.gains, t.infra, t.labour, Math.abs(t.penalties), Math.abs(t.net), 1);
+  const failed = t.count - t.successes;
+  const share = (v: number) => (t.cost ? percent(v / t.cost, g.money.locale) : null);
+
+  return (
+    <>
+      <Statement
+        lines={[
+          {
+            key: "value",
+            label: "Value created",
+            detail: `${count(t.successes, g.money.locale)} successful transactions`,
+            figure: fmt(t.gains),
+            share: t.gains / top,
+            mark: "m-main",
+          },
+          {
+            key: "infra",
+            label: "Infra",
+            detail: share(t.infra) && `${share(t.infra)} of the cost to serve`,
+            figure: fmt(-t.infra),
+            share: t.infra / top,
+            mark: "m-ctx",
+          },
+          {
+            key: "labour",
+            label: "Labour",
+            detail: share(t.labour) && `${share(t.labour)} of the cost to serve`,
+            figure: fmt(-t.labour),
+            share: t.labour / top,
+            mark: "m-ctx",
+          },
+          {
+            key: "penalties",
+            label: "Penalties",
+            detail: `${count(failed, g.money.locale)} transactions that failed`,
+            figure: fmt(t.penalties),
+            share: Math.abs(t.penalties) / top,
+            mark: "m-hi",
+          },
+        ]}
+        total={{
+          key: "net",
+          label: "Net return",
+          detail: changePhrase(
+            t.net,
+            s.previous?.count ? s.previous.net : null,
+            g.money.locale,
+            before,
+          ),
+          figure: fmt(t.net),
+          share: Math.abs(t.net) / top,
+          mark: t.net < 0 ? "m-hi" : "m-main",
+        }}
+      />
+      <StatRow
+        items={[
+          { label: "ROI", value: percent(t.roi, g.money.locale) || "None" },
+          { label: "Cost to serve", value: money(t.cost, g.money) },
+          { label: "Cost per success", value: money(t.cost_per_success, g.money) || "None" },
+          {
+            label: "Transactions",
+            value: <Link to={g.linkTo("/transactions")}>{count(t.count, g.money.locale)}</Link>,
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+function OutcomesPanel({ month }: { month: string }) {
+  const g = useGlobal();
+  const outcomes = useOutcomes(g.scope());
+  return (
+    <Panel
+      id="ended"
+      className="span-5"
+      title={`How ${month}’s transactions ended`}
+      note="Net impact is the value or penalty, less the cost to serve"
+    >
+      <Region
+        query={outcomes}
+        what="Outcomes"
+        skeleton={<SkeletonBlock lines={6} />}
+        isEmpty={(o) => o.rows.length === 0}
+      >
+        {(o) => {
+          const rows = [...o.rows].sort(
+            (a, b) =>
+              OUTCOMES.indexOf(a.outcome as (typeof OUTCOMES)[number]) -
+              OUTCOMES.indexOf(b.outcome as (typeof OUTCOMES)[number]),
+          );
+          const scale = scaleFor(
+            rows.map((r) => r.total_net),
+            g.money.locale,
+          );
+          const name = (outcome: string) => label(outcome, g.labels);
+          return (
+            <>
+              <Mix
+                label={rows
+                  .map(
+                    (r) => `${name(r.outcome)} ${percent(r.share, g.money.locale, { digits: 1 })}`,
+                  )
+                  .join(", ")}
+                parts={rows.map((r) => ({
+                  key: r.outcome,
+                  mark: outcomeMark(r.outcome),
+                  share: r.share,
+                }))}
+              />
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th scope="col" style={{ width: "34%" }}>
+                      Outcome
+                    </th>
+                    <th scope="col" className="r" style={{ width: "24%" }}>
+                      Transactions
+                    </th>
+                    <th scope="col" className="r" style={{ width: "16%" }}>
+                      Share
+                    </th>
+                    <th scope="col" className="r" style={{ width: "26%" }}>
+                      Net impact
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.outcome}>
+                      <th scope="row">
+                        <Swatch mark={outcomeMark(r.outcome)} />
+                        {name(r.outcome)}
+                      </th>
+                      <td className="r fig">
+                        <Link to={g.linkTo("/transactions", { outcome: r.outcome })}>
+                          {count(r.count, g.money.locale)}
+                        </Link>
+                      </td>
+                      <td className="r fig">{percent(r.share, g.money.locale, { digits: 1 })}</td>
+                      <td className="r fig">
+                        {money(r.total_net, g.money, { scale, sign: true })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          );
+        }}
+      </Region>
+    </Panel>
+  );
+}
+
+function TrendPanel({ month }: { month: string }) {
+  const g = useGlobal();
+  const navigate = useNavigate();
+  // Days and weeks within the period; months across all the data, since one month is one point.
+  const monthly = g.bucket === "month";
+  const series = useTimeseries({
+    ...(monthly ? { industry: g.industry } : g.scope()),
+    period: g.bucket,
+  });
+  const points = (series.data?.points ?? []).map((p) => ({
+    bucket: p.bucket,
+    net: p.totals.net,
+  }));
+  const head = trendHeadline(points, g.money, g.bucket);
+  const scale = scaleFor(
+    points.map((p) => p.net),
+    g.money.locale,
+  );
+
+  // Each point opens its transactions: a day or week as its own filter, a month as the period.
+  const open = (i: number) => {
+    const p = points[i];
+    if (!p) return;
+    if (g.bucket === "day") navigate(g.linkTo("/transactions", { from: p.bucket, to: p.bucket }));
+    else if (g.bucket === "week") navigate(g.linkTo("/transactions", { week: p.bucket }));
+    else navigate(g.linkTo("/transactions", { period: p.bucket }));
+  };
+
+  return (
+    <Panel
+      id="trend"
+      className="span-12"
+      title={series.data ? head.title : "Net return over time"}
+      note={`${humanise(g.bucket === "day" ? "daily" : `${g.bucket}ly`)} net return in ${unitName(scale, g.money)}. The flat rule is ${monthly ? "the" : `${month}’s`} average. Choose a point to see its transactions.`}
+    >
+      <Region
+        query={series}
+        what="The trend"
+        skeleton={<SkeletonBlock lines={8} />}
+        isEmpty={(s) => s.points.length === 0}
+      >
+        {() => (
+          <>
+            <Chart
+              height={240}
+              label={`${head.title}. ${points.length} points.`}
+              option={trendOption(points, head, g.money.locale, scale, (v) => money(v, g.money))}
+              onClick={({ dataIndex }) => open(dataIndex)}
+            />
+            <table className="visually-hidden">
+              <caption>Net return by {g.bucket}</caption>
+              <tbody>
+                {points.map((p) => (
+                  <tr key={p.bucket}>
+                    <th scope="row">{bucketLabel(p.bucket, g.money.locale)}</th>
+                    <td>{money(p.net, g.money)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </Region>
+    </Panel>
+  );
+}
+
+function trendOption(
+  points: { bucket: string; net: number }[],
+  head: { low: number | null; average: number | null },
+  locale: string,
+  scale: ReturnType<typeof scaleFor>,
+  fmt: (v: number) => string,
+): EChartsOption {
+  const v = viz();
+  const text = { color: v.label, fontFamily: v.font, fontSize: 13 };
+  const low = head.low !== null ? points[head.low] : undefined;
+  // Whole units on the axis, unless the largest figure is under 10 of them.
+  const top = Math.max(...points.map((p) => Math.abs(p.net)), 0) / scale.divisor;
+  const axisDigits = top < 10 ? 1 : 0;
+  return {
+    animation: false,
+    grid: { left: 8, right: 24, top: 28, bottom: 8, containLabel: true },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "line", lineStyle: { color: v.base } },
+      backgroundColor: v.halo,
+      borderColor: v.grid,
+      textStyle: { color: v.ink, fontFamily: v.font },
+      formatter: (items) => {
+        const first = Array.isArray(items) ? items[0] : items;
+        const p = first ? points[first.dataIndex] : undefined;
+        return p ? `${bucketLabel(p.bucket, locale)}<br/>Net return ${fmt(p.net)}` : "";
+      },
+    },
+    xAxis: {
+      type: "category",
+      data: points.map((p) => bucketLabel(p.bucket, locale)),
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: v.base } },
+      axisTick: { show: false },
+      axisLabel: { ...text, hideOverlap: true },
+    },
+    yAxis: {
+      type: "value",
+      splitLine: { lineStyle: { color: v.grid, type: "solid" } },
+      axisLabel: {
+        ...text,
+        formatter: (n: number) => amount(n, locale, scale, { digits: axisDigits }),
+      },
+    },
+    series: [
+      {
+        type: "line",
+        name: "Net return",
+        data: points.map((p) => p.net),
+        showSymbol: false,
+        symbolSize: 10,
+        lineStyle: { color: v.main, width: 2 },
+        itemStyle: { color: v.main },
+        markLine:
+          head.average === null
+            ? undefined
+            : {
+                silent: true,
+                symbol: "none",
+                lineStyle: { color: v.ctx, type: "solid", width: 1 },
+                label: {
+                  ...text,
+                  position: "insideEndTop",
+                  textBorderColor: v.halo,
+                  textBorderWidth: 4,
+                  formatter: `average ${amount(head.average, locale, scale, { digits: 1 })}`,
+                },
+                data: [{ yAxis: head.average }],
+              },
+        markPoint: low
+          ? {
+              symbol: "circle",
+              symbolSize: 10,
+              itemStyle: { color: v.halo, borderColor: v.hi, borderWidth: 2.5 },
+              label: {
+                show: true,
+                position: "right",
+                color: v.ink,
+                fontFamily: v.font,
+                fontWeight: 600,
+                fontSize: 13,
+                textBorderColor: v.halo,
+                textBorderWidth: 4,
+                formatter: `${amount(low.net, locale, scale, { digits: 1 })} on ${bucketLabel(low.bucket, locale)}`,
+              },
+              data: [{ name: "lowest", coord: [head.low ?? 0, low.net] }],
+            }
+          : undefined,
+      },
+    ],
+    textStyle: { fontFamily: v.font },
+  };
 }

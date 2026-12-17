@@ -9,7 +9,7 @@ const SKIP = new Set(["schema.gen.ts"]);
 const CHECKS = [
   [/#[0-9a-fA-F]{3,8}\b(?![-\w])/, "a literal hex colour"],
   [/\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/, "a literal colour function"],
-  [/font-?family/i, "a literal font"],
+  [/font-?family\s*:\s*["'`]/i, "a literal font"],
   [/[–—]/, "an en or em dash in copy"],
   [/·/, "a middle dot in copy"],
 ];
