@@ -260,3 +260,14 @@ Trade-off: the low point is a heuristic (more than 40% below the average) standi
 - **Figures:** one transaction's figures are always exact, never in a compact unit.
 
 Trade-off: paging uses the API's offset cursor, with the cursors seen kept client-side for Previous, so a page number isn't in the URL.
+
+**Compare.**
+- **Pivot:** any two of journey, channel, owner team, week, transaction type, handled by and modality. Four metrics: net per transaction, ROI, net total, cost per success.
+  - **Requests:** three summary calls, one per pair of dimensions and one for each dimension alone, so the "All" row and column are the API's own ratio of sums, never averages of cells.
+  - **Links:** every cell and total links to Transactions with both filters.
+  - **Picking dimensions:** choosing the same dimension for rows and columns swaps them.
+- **Titles from the cells:** a row that loses on every column is named first, then the worst cell. Cost per success names the dearest cell. On the seeded chatbot, team by week reads "Support L1 and Support L2 lose money on every week".
+- **Outcome economics:** compared with errored or no answer, the two the problem statement names. The design's net multiple is shown, and the costliest outcome is bold and named in the title.
+- **Handling modes:** they default to the journey that loses the most, where routing matters.
+
+Trade-off: Coral's heat fills are transparent by design (the in-cell diverging bar carries the value), so the design's colour-ramp legend would be invisible. A sentence explains the bars instead.

@@ -324,3 +324,10 @@ export function receipt(id: string): S["Receipt"] {
     ],
   };
 }
+
+export function group(
+  keys: Record<string, string | null>,
+  t: Partial<S["TotalsOut"]>,
+): S["GroupRow"] {
+  return { key: keys, totals: totals(t), previous: null };
+}
