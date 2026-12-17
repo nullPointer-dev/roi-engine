@@ -1,14 +1,41 @@
-# Phase 1: the API only. Phase 2 adds Postgres and seeding; phase 3 adds the web app.
+# docker compose up: Postgres, then the API, which migrates, seeds demo data on the
+# first start (about a minute at SEED_SCALE=0.25) and serves http://localhost:8000/docs.
+# Phase 3 adds the web app.
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: roi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roi}   # local demo database only
+      POSTGRES_DB: roi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roi -d roi"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   api:
     build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://roi:${POSTGRES_PASSWORD:-roi}@db:5432/roi
+      SEED_SCALE: ${SEED_SCALE:-0.25}
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "8000:8000"
     command: >
-      sh -c "roi config validate configs &&
+      sh -c "roi db upgrade &&
+             roi seed --if-empty &&
              uvicorn roi_api.main:app --host 0.0.0.0 --port 8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 3s
-      retries: 5
+      retries: 30
+      start_period: 120s
+
+volumes:
+  pgdata:

@@ -199,3 +199,9 @@ Bills scale with SEED_SCALE and are prorated for the partial first month, so per
 At SEED_SCALE=0.25 it seeds about 52k transactions and 117k events in about 25 seconds on SQLite. Trade-off: each completed month is scored twice, the price of deriving realistic bills from the generated usage.
 
 **Benchmark on generated traffic.** `make bench` uses the chatbot simulation: multi-turn conversations with text loop detection, the heaviest industry. It measures the engine alone (100k transactions: about 10k a second on one core) and the API ingest path (10k transactions stored idempotently, re-scored and persisted with history into a fresh SQLite database: about 2k a second in 2,000-event batches). Trade-off: SQLite and one process. Postgres with parallel workers would be the production number, but this one is reproducible on any laptop.
+
+**Docker Compose with Postgres, and bulk writes.** `docker compose up` starts Postgres, then the API container runs `roi db upgrade`, `roi seed --if-empty` and uvicorn. The first start serves in about a minute with about 52k transactions; later starts skip seeding.
+- **Bulk writes:** profiling showed SQLAlchemy's ORM bulk inserts taking a per-row path on Postgres. Bulk writes now use the Core table, and on Postgres they use `COPY`, with result ids reserved from the sequence so the cost lines can be written without RETURNING. That took the first start from 94s to 64s.
+- **Tests on both databases:** the API tests run on SQLite by default and on Postgres when `TEST_DATABASE_URL` is set. CI runs both, and all 41 pass on Postgres locally.
+
+Trade-off: the COPY path is Postgres-only code, but the same tests cover it on both databases.

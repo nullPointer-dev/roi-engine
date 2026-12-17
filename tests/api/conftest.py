@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,7 +17,11 @@ from tests.conftest import ROOT
 
 @pytest.fixture
 def db(tmp_path: Path) -> Iterator[Session]:
-    engine = make_engine(f"sqlite:///{tmp_path / 'api.db'}")
+    """A fresh database per test: SQLite, or Postgres when TEST_DATABASE_URL is set."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    engine = make_engine(url or f"sqlite:///{tmp_path / 'api.db'}")
+    if url:
+        Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     factory = session_factory(engine)
     with factory() as session:

@@ -10,7 +10,7 @@ GROUP BY on one table (plus cost_lines for teams and provenance).
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import (
     JSON,
@@ -23,6 +23,7 @@ from sqlalchemy import (
     Integer,
     MetaData,
     String,
+    Table,
     Text,
     UniqueConstraint,
     text,
@@ -273,3 +274,9 @@ class IngestCounterRow(Base):
     industry: Mapped[str] = mapped_column(String(200), primary_key=True)
     day: Mapped[str] = mapped_column(String(10), primary_key=True)
     duplicates: Mapped[int] = mapped_column(Integer, default=0)
+
+
+def table(model: type[Base]) -> Table:
+    """The Core table behind a model: bulk inserts through it batch rows into
+    multi-row VALUES statements instead of the ORM's per-row path."""
+    return cast(Table, model.__table__)

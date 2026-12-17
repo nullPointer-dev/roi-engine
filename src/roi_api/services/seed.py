@@ -19,10 +19,11 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import exists, insert, select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from roi_api.db.tables import ActualRow, AllocationRow, EventRow
+from roi_api.db.bulk import bulk_insert
+from roi_api.db.tables import ActualRow, AllocationRow, EventRow, table
 from roi_api.services.configs import DbSource, seed_from_dir
 from roi_api.services.scoring import persist
 from roi_engine.config.resolve import ResolvedConfig
@@ -50,8 +51,9 @@ def has_data(session: Session) -> bool:
 
 def insert_events(session: Session, events: Sequence[dict[str, Any]]) -> None:
     for i in range(0, len(events), CHUNK):
-        session.execute(
-            insert(EventRow),
+        bulk_insert(
+            session,
+            table(EventRow),
             [
                 {
                     "event_id": e["event_id"],

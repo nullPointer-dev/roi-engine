@@ -21,6 +21,7 @@ from typing import Any
 from sqlalchemy import delete, func, insert, select, tuple_, update
 from sqlalchemy.orm import Session
 
+from roi_api.db.bulk import bulk_insert, is_postgres, next_ids
 from roi_api.db.tables import (
     AllocationRow,
     CostLineRow,
@@ -29,6 +30,7 @@ from roi_api.db.tables import (
     LabelRow,
     ResultRow,
     TransactionRow,
+    table,
 )
 from roi_api.services.configs import DbSource
 from roi_engine.aggregate import bucket
@@ -234,10 +236,21 @@ def persist(session: Session, results: Sequence[Result], versions: Versions, tri
                 tuple_(TransactionRow.tenant, TransactionRow.transaction_id).in_(part)
             )
         )
-    session.execute(insert(TransactionRow), txn_rows)
-    ids = session.scalars(
-        insert(ResultRow).returning(ResultRow.id, sort_by_parameter_order=True), result_rows
-    ).all()
+    bulk_insert(session, table(TransactionRow), txn_rows)
+    if is_postgres(session):
+        ids = next_ids(session, table(ResultRow), len(result_rows))
+        for rid, row in zip(ids, result_rows, strict=True):
+            row["id"] = rid
+        bulk_insert(session, table(ResultRow), result_rows)
+    else:
+        ids = list(
+            session.scalars(
+                insert(table(ResultRow)).returning(
+                    table(ResultRow).c.id, sort_by_parameter_order=True
+                ),
+                result_rows,
+            )
+        )
     line_rows = [
         {
             "result_id": rid,
@@ -255,8 +268,7 @@ def persist(session: Session, results: Sequence[Result], versions: Versions, tri
         for rid, r in zip(ids, results, strict=True)
         for ln in r.cost_lines
     ]
-    if line_rows:
-        session.execute(insert(CostLineRow), line_rows)
+    bulk_insert(session, table(CostLineRow), line_rows)
 
 
 def _json_safe(signals: Mapping[str, Any]) -> dict[str, Any]:
@@ -322,8 +334,9 @@ def ingest(
     summary.duplicates = sum(dup_by_day.values())
     _count_duplicates(session, dup_by_day)
     if fresh:
-        session.execute(
-            insert(EventRow),
+        bulk_insert(
+            session,
+            table(EventRow),
             [
                 {
                     "event_id": e.event_id,
