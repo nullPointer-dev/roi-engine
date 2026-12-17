@@ -1,7 +1,7 @@
-"""Guard test: no industry name or domain word in engine, API, CLI or SDK source.
+"""Guard test: no industry name or domain word in engine, API, CLI, SDK or frontend source.
 
-Phase 4 extends the scan to frontend/src. The examples folder is exempt: an
-instrumented example is about one industry by design.
+The examples folder is exempt: an instrumented example is about one industry by
+design. Frontend tests and their fixtures are exempt like the backend's tests.
 """
 
 from __future__ import annotations
@@ -16,7 +16,9 @@ SCANNED = [
     ROOT / "src" / "roi_api",
     ROOT / "src" / "roi_cli",
     ROOT / "sdk",
+    ROOT / "frontend" / "src",
 ]
+SOURCE = ("*.py", "*.ts", "*.tsx", "*.css", "*.html")
 _CAMEL = re.compile(r"(?<=[a-z])(?=[A-Z])")
 _WORD = re.compile(r"[A-Za-z]+")
 
@@ -54,12 +56,14 @@ def test_matching_is_whole_word():
     assert find("ORDER BY ordered rules, merge policy", {("x",)}) == set()
 
 
-def test_engine_api_cli_and_sdk_hold_no_domain_words():
+def test_engine_api_cli_sdk_and_frontend_hold_no_domain_words():
     phrases = banned_phrases()
     assert ("chatbot",) in phrases and ("ecommerce",) in phrases
     offenders = {}
     for base in SCANNED:
-        for path in base.rglob("*.py"):
+        for path in (p for pattern in SOURCE for p in base.rglob(pattern)):
+            if ".test." in path.name or "test" in path.relative_to(base).parts[:-1]:
+                continue
             hits = find(path.read_text(), phrases)
             if hits:
                 offenders[str(path.relative_to(ROOT))] = sorted(hits)

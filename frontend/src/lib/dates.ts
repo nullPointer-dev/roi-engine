@@ -1,0 +1,93 @@
+/** Periods and dates, in the industry's locale and timezone. */
+
+/** "2026-11" -> the first and last day, as the API's from and to. */
+export function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+}
+
+function utcDate(day: string): Date {
+  return new Date(`${day.length === 7 ? `${day}-01` : day}T00:00:00Z`);
+}
+
+/** "2026-11" -> "November 2026". */
+export function monthLabel(month: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(utcDate(month));
+}
+
+/** "2026-11" -> "November". */
+export function monthName(month: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(utcDate(month));
+}
+
+/** "2026-10" for "2026-11". */
+export function previousMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, m - 2, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** "2026-11-22" -> "22 Nov". A month bucket gives "Nov 2026". */
+export function bucketLabel(bucket: string, locale: string): string {
+  if (bucket.length === 7) {
+    return new Intl.DateTimeFormat(locale, {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(utcDate(bucket));
+  }
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(utcDate(bucket));
+}
+
+/** "2026-11-22" -> "22 November". */
+export function dayLabel(day: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", timeZone: "UTC" }).format(
+    utcDate(day),
+  );
+}
+
+/** "1 to 30 November 2026". */
+export function rangeLabel(from: string, to: string, locale: string): string {
+  const a = utcDate(from);
+  const b = utcDate(to);
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  const end = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(b);
+  const start = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    ...(sameMonth ? {} : { month: "long" }),
+    timeZone: "UTC",
+  }).format(a);
+  return `${start} to ${end}`;
+}
+
+/** An instant in the industry's timezone: "30 November 2026 at 18:42". */
+export function instantLabel(iso: string, locale: string, timeZone: string): string {
+  const d = new Date(iso);
+  const day = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone,
+  }).format(d);
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(d);
+  return `${day} at ${time}`;
+}

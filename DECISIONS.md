@@ -218,3 +218,14 @@ Trade-off: the COPY path is Postgres-only code, but the same tests cover it on b
 - **Pool drivers:** each reconciliation line names its driver signals, so Costs can say what a pool is shared by.
 
 Trade-off: these are small read-only additions to existing endpoints, not new ones, so the API surface in SPEC §13 is unchanged.
+
+**Frontend scaffold.** React 19, TypeScript, Vite 8, Tailwind 4, TanStack Query and ECharts, on Node 24 (`frontend/.nvmrc`).
+- **Pinned versions:** TypeScript stays on 5.9 and ESLint on 9. typescript-eslint and openapi-typescript don't support TypeScript 7 yet, and jsx-a11y doesn't support ESLint 10.
+- **Styles:** the main stylesheet starts with the Coral theme's Hallmark stamp, then `design/coral.css` and `design/app.css`, copied verbatim. The only change is two texture tokens dropped, because they point at images the export doesn't include. Tailwind's utilities are mapped onto the same tokens with `@theme inline reference`. Its default theme and preflight are left out, so no utility can reach a colour, space or font that isn't a token. `app.css` is the component layer, and utilities only fill layout gaps.
+- **Checks:** `scripts/check-tokens.mjs` fails the lint on a literal colour or font in components, pages or lib, and on an em dash, en dash or middle dot in copy.
+- **Types:** they are generated from the API's own OpenAPI document. `make openapi` exports `frontend/openapi.json`, a backend test fails when it is stale, and the frontend lint fails when the generated types don't match it.
+- **Guard test:** it now scans `frontend/src` as well, test files excepted.
+- **Fonts:** General Sans is loaded from Fontshare's CDN rather than self-hosted, because its licence doesn't clearly allow redistributing the font files in a public repo. Geist Mono (OFL) is bundled from `@fontsource`. Without the network, General Sans falls back to the system sans.
+- **Formatting:** `lib/format.ts` takes the currency and locale from config and picks one compact unit per table from its largest figure, using the locale's own suffix (L or Cr for en-IN; K, M or B for en-US). So a column never mixes ₹54K with ₹1.12L. Negatives use the minus sign.
+
+Trade-off: two copies of the design CSS live in the repo, but they are verbatim, so a design change is a file copy.

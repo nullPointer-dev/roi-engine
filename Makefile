@@ -1,13 +1,19 @@
-# Commands for the Transaction ROI Engine. Frontend steps run once frontend/ exists (phase 3).
-.PHONY: install run seed test lint bench schema validate up down
+# Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
+.PHONY: install run web seed test lint bench schema openapi validate up down
 
 FRONTEND := $(wildcard frontend/package.json)
 
 install:
 	uv sync --all-extras
+ifneq ($(FRONTEND),)
+	cd frontend && npm ci
+endif
 
 run:
 	uv run uvicorn roi_api.main:app --reload --port 8000
+
+web:
+	cd frontend && npm run dev
 
 seed:
 	uv run roi db upgrade
@@ -33,6 +39,10 @@ bench:
 
 schema:
 	uv run python scripts/export_schema.py
+
+openapi:
+	uv run python scripts/export_openapi.py
+	cd frontend && npm run gen:api
 
 validate:
 	uv run roi config validate configs

@@ -1,0 +1,6 @@
+dist
+node_modules
+src/api/schema.gen.ts
+openapi.json
+src/styles/coral.css
+src/styles/app.css
