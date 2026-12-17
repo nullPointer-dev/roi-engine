@@ -59,3 +59,15 @@ export function trendHeadline(
 export function headlineMoney(value: number, m: Money): string {
   return money(value, m, Math.abs(value) >= 100 ? { digits: Math.abs(value) >= 1000 ? 2 : 0 } : {});
 }
+
+/**
+ * The series index a click on the trend means. A click on the marked point reports
+ * the mark's own index (always 0), so it maps to the marked bucket instead.
+ */
+export function clickedIndex(
+  params: { componentType?: string; dataIndex: number },
+  marked: number | null,
+): number | null {
+  if (params.componentType === "markPoint") return marked;
+  return params.dataIndex;
+}

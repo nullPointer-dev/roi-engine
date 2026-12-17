@@ -25,7 +25,7 @@ import { UploadEvents } from "../components/UploadEvents";
 import { bucketLabel, monthName, previousMonth, rangeLabel } from "../lib/dates";
 import { amount, count, money, percent, scaleFor, unitName } from "../lib/format";
 import { type Bucket, BUCKETS, useGlobal } from "../lib/global";
-import { changePhrase, trendHeadline } from "../lib/headlines";
+import { changePhrase, clickedIndex, trendHeadline } from "../lib/headlines";
 import { humanise, label, OUTCOMES, outcomeMark } from "../lib/labels";
 import { viz } from "../lib/viz";
 
@@ -333,7 +333,10 @@ function TrendPanel({ month }: { month: string }) {
               height={240}
               label={`${head.title}. ${points.length} points.`}
               option={trendOption(points, head, g.money.locale, scale, (v) => money(v, g.money))}
-              onClick={({ dataIndex }) => open(dataIndex)}
+              onClick={(params) => {
+                const i = clickedIndex(params, head.low);
+                if (i !== null) open(i);
+              }}
             />
             <table className="visually-hidden">
               <caption>Net return by {g.bucket}</caption>

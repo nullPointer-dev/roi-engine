@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -11,7 +12,7 @@ import {
   summary,
   timeseries,
 } from "../test/fixtures";
-import { renderApp } from "../test/render";
+import { renderApp, search } from "../test/render";
 import { server } from "../test/server";
 import { MINUS } from "../lib/format";
 
@@ -72,6 +73,19 @@ describe("overview", () => {
     expect(
       await screen.findByRole("heading", { name: "Net return fell to ₹9.6K on 22 November" }),
     ).toBeInTheDocument();
+  });
+
+  it("opens the marked low point's own day, and an ordinary point's day", async () => {
+    serve();
+    const { router } = renderApp("/?industry=alpha_ops&period=2026-11");
+    await screen.findByRole("heading", { name: "Net return fell to ₹9.6K on 22 November" });
+    await userEvent.click(screen.getByRole("button", { name: "Click the marked point" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/transactions"));
+    expect(search(router).get("from")).toBe("2026-11-22");
+    expect(search(router).get("to")).toBe("2026-11-22");
+    await router.navigate("/?industry=alpha_ops&period=2026-11");
+    await userEvent.click(await screen.findByRole("button", { name: "Click the first point" }));
+    await waitFor(() => expect(search(router).get("from")).toBe("2026-11-20"));
   });
 
   it("asks for data when the industry has none yet", async () => {

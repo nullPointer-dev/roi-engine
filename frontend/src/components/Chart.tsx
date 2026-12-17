@@ -21,6 +21,9 @@ echarts.use([
   CanvasRenderer,
 ]);
 
+/** What ECharts reports on a click: a mark point's dataIndex counts within the mark's own data. */
+export type ChartClick = { componentType?: string; dataIndex: number };
+
 export function Chart({
   option,
   height,
@@ -31,7 +34,7 @@ export function Chart({
   height: number;
   /** What the chart shows, for screen readers; the page also carries a table view. */
   label: string;
-  onClick?: (params: { dataIndex: number }) => void;
+  onClick?: (params: ChartClick) => void;
 }) {
   return (
     <div role="img" aria-label={label}>
