@@ -30,9 +30,20 @@ class Prediction:
 
 
 class Classifier(Protocol):
-    """Decides success vs wrong from text. Returns None to abstain."""
+    """Decides success vs wrong from text. Returns None to abstain.
+
+    A classifier may also have `prepare(items)`, taking (text, ctx) pairs: the
+    pipeline calls it once per batch, before any `predict`, so a model can score
+    every text in one call instead of one at a time."""
 
     def predict(self, text: str, ctx: Mapping[str, Any]) -> Prediction | None: ...
+
+
+def ml_text_of(ctx: Mapping[str, Any], cc: CompiledConfig) -> str | None:
+    """The text the classifier reads, from the field named in `signals.ml_text`."""
+    field = cc.cfg.signals.ml_text
+    raw = ctx.get(field) if field else None
+    return raw if isinstance(raw, str) and raw.strip() else None
 
 
 class AbstainingClassifier:
@@ -58,9 +69,7 @@ def _from_prediction(p: Prediction, threshold: float, rule_id: str | None) -> Cl
 
 def classify(ctx: Mapping[str, Any], cc: CompiledConfig, classifier: Classifier) -> Classification:
     cfg = cc.cfg
-    text_field = cfg.signals.ml_text
-    raw_text = ctx.get(text_field) if text_field else None
-    text = raw_text if isinstance(raw_text, str) and raw_text.strip() else None
+    text = ml_text_of(ctx, cc)
     threshold = cfg.classification.ml.review_threshold
 
     for cr in cc.rules:

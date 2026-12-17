@@ -30,7 +30,13 @@ from roi_engine.allocation import (
     measured_line,
     reconciliation_line,
 )
-from roi_engine.classify import AbstainingClassifier, Classifier, classify, human_classification
+from roi_engine.classify import (
+    AbstainingClassifier,
+    Classifier,
+    classify,
+    human_classification,
+    ml_text_of,
+)
 from roi_engine.compiled import CompiledConfig, compile_config
 from roi_engine.config.resolve import ResolvedConfig
 from roi_engine.config.select import select_version
@@ -412,7 +418,7 @@ def _score_groups(
 ) -> tuple[list[_Scored], list[Unscored]]:
     clf = classifier or AbstainingClassifier()
     at = as_utc(now) if now else datetime.now(UTC)
-    scored: list[_Scored] = []
+    built = []
     unscored: list[Unscored] = []
     for key, group in groups.items():
         head = min(group, key=lambda e: (e.timestamp, e.event_id))
@@ -423,7 +429,16 @@ def _score_groups(
             )
             continue
         cc = compile_config(config)
-        txn, ctx, loop_length = build_transaction(group, cc, at, similarity)
+        built.append((key, cc, *build_transaction(group, cc, at, similarity)))
+
+    prepare = getattr(clf, "prepare", None)
+    if prepare is not None:
+        texts = [(t, ctx) for key, cc, _, ctx, _ in built if (t := ml_text_of(ctx, cc))]
+        if texts:
+            prepare(texts)
+
+    scored: list[_Scored] = []
+    for key, cc, txn, ctx, loop_length in built:
         label = labels.get(key)
         c = (
             human_classification(label.outcome, label.reason, cc)

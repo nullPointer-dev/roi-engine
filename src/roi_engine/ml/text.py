@@ -57,15 +57,36 @@ class TextClassifier:
 
     def __init__(self, models: Mapping[str, Any]) -> None:
         self.models = dict(models)
+        self._p_wrong: dict[tuple[str, str], float] = {}
+
+    def _usable(self, industry: str) -> Any:
+        model = self.models.get(industry)
+        if model is None or not {"wrong", "success"} <= set(model.classes_):
+            return None
+        return model
+
+    def prepare(self, items: Sequence[tuple[str, Mapping[str, Any]]]) -> None:
+        """Score every new text in one call per industry (sklearn's per-call overhead
+        dominates one-at-a-time prediction), and keep the answers by text."""
+        todo: dict[str, set[str]] = {}
+        for text, ctx in items:
+            industry = str(ctx.get("industry"))
+            if (industry, text) not in self._p_wrong and self._usable(industry) is not None:
+                todo.setdefault(industry, set()).add(text)
+        for industry, texts in todo.items():
+            model = self._usable(industry)
+            ordered = sorted(texts)
+            column = list(model.classes_).index("wrong")
+            for text, row in zip(ordered, model.predict_proba(ordered), strict=True):
+                self._p_wrong[(industry, text)] = float(row[column])
 
     def predict(self, text: str, ctx: Mapping[str, Any]) -> Prediction | None:
-        model = self.models.get(str(ctx.get("industry")))
-        if model is None:
+        industry = str(ctx.get("industry"))
+        if self._usable(industry) is None:
             return None
-        classes = list(model.classes_)
-        if "wrong" not in classes or "success" not in classes:
-            return None
-        p_wrong = float(model.predict_proba([text])[0][classes.index("wrong")])
+        if (industry, text) not in self._p_wrong:
+            self.prepare([(text, ctx)])
+        p_wrong = self._p_wrong[(industry, text)]
         confidence = max(p_wrong, 1 - p_wrong)
         reason = f"({confidence:.2f})"
         if p_wrong >= 0.5:

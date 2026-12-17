@@ -80,6 +80,51 @@ def test_a_verified_rule_hands_the_decision_to_the_classifier(classifier):
     assert r.status is Status.FINAL and r.confidence >= 0.6
 
 
+def test_prepare_scores_a_batch_in_one_call_with_the_same_answers(classifier):
+    texts = ["Order 5 is out for delivery today", "we are unable to help with that", "ok then"]
+    one_by_one = [classifier.predict(t, {"industry": "alpha"}) for t in texts]
+
+    fresh = TextClassifier(classifier.models)
+    model = fresh.models["alpha"]
+    calls: list[int] = []
+    real = model.predict_proba
+
+    def counting(xs):
+        calls.append(len(xs))
+        return real(xs)
+
+    model.predict_proba = counting
+    try:
+        fresh.prepare([(t, {"industry": "alpha"}) for t in texts] + [("x", {"industry": "beta"})])
+        batched = [fresh.predict(t, {"industry": "alpha"}) for t in texts]
+    finally:
+        del model.predict_proba
+    assert calls == [3]  # one call for the whole batch; the model-less industry is skipped
+    assert batched == one_by_one
+
+
+def test_the_pipeline_prepares_the_classifier_once_before_predicting():
+    cfg = config_from_yaml(CONFIG, "alpha")
+    log: list[tuple[str, object]] = []
+
+    class Recording:
+        def prepare(self, items):
+            log.append(("prepare", sorted(t for t, _ in items)))
+
+        def predict(self, text, ctx):
+            log.append(("predict", text))
+            return
+
+    events = [
+        {**event("a", calls=1, reply="first reply", status="done"), "industry": "alpha"},
+        {**event("b", calls=1, reply="second reply", status="done"), "industry": "alpha"},
+        {**event("c", calls=1, status="done"), "industry": "alpha"},  # no text to read
+    ]
+    score(events, cfg, now=T0, classifier=Recording())
+    assert log[0] == ("prepare", ["first reply", "second reply"])
+    assert sorted(log[1:]) == [("predict", "first reply"), ("predict", "second reply")]
+
+
 def test_evaluation_metrics_and_confusion():
     truth = {"a": "success", "b": "success", "c": "wrong", "d": "looped", "e": "wrong"}
     decided = {"a": "success", "b": "wrong", "c": "wrong", "d": "looped", "e": "success"}
