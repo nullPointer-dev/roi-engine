@@ -1,0 +1,30 @@
+# Domain words that must never appear in engine, API or frontend source.
+# Matched as whole words: identifiers are split on _ and camelCase first, so
+# `basket_value` is checked as "basket" and "value". Industry folder names from
+# configs/ are added automatically. "order" and "policy" are deliberately absent:
+# they collide with ORDER BY, "ordered rules" and "merge policy".
+claim
+claims
+cart
+carts
+patient
+patients
+shipment
+shipments
+refund
+refunds
+insurance
+insurer
+hospital
+admission
+appointment
+diagnosis
+warehouse
+freight
+parcel
+checkout
+basket
+customer support
+e commerce
+supply chain
+voice agent
