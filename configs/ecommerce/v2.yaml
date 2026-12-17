@@ -1,0 +1,66 @@
+# E-commerce, reported in USD with the problem statement's own numbers:
+# about $1 of infra and labour to serve an add-to-cart, a $5 penalty for a wrong
+# outcome and a $10 penalty for a looped chat question.
+# v2: the loop penalty rises from $6 to $10, and the pins move to llm_pricing v7 and chat v2.
+version: 2
+effective_from: 2026-11-01
+extends: [_shared/llm_pricing@v7, _modalities/chat@v2]   # pinned versions
+label: E-commerce
+labels: {after_sale: After sale}
+currency: USD
+locale: en-US
+timezone: Asia/Kolkata
+fx: {INR: 0.0119}                     # support payroll is in INR
+derive:
+  journey:                            # first match wins
+    - {value: purchase, when: {field: transaction_type, op: in, value: [add_to_cart, checkout]}}
+    - {value: after_sale, when: {field: transaction_type, op: eq, value: order_status}}
+transaction_types: [add_to_cart, checkout, order_status]
+channels: [web, app, chat, voice]
+outcomes:
+  custom_labels: {partial_success: success}
+classification:
+  rules:                              # ordered, first match wins
+    - id: server_error
+      outcome: errored
+      when: {any: [{field: http_status, op: gte, value: 500}, {field: timeout, op: eq, value: true}]}
+    - id: repeated_question
+      outcome: looped
+      when: {field: loop_score, op: gte, value: 0.85}
+    - id: unanswered
+      outcome: no_answer
+      when: {any: [{field: abandoned, op: eq, value: true}, {field: idle_closed, op: eq, value: true}]}
+    - id: item_mismatch
+      outcome: wrong
+      when: {field: item_mismatch, op: eq, value: true}
+    - id: partly_done
+      outcome: partial_success
+      when: {all: [{field: cart_updated, op: eq, value: true}, {field: items_dropped, op: gt, value: 0}]}
+    - id: cart_updated
+      outcome: success
+      when: {field: cart_updated, op: eq, value: true}
+    - id: answered
+      outcome: success
+      when: {field: response_text, op: exists}
+      verify_with_ml: true            # the classifier decides success vs wrong
+  ml: {wrong_classifier: sklearn, review_threshold: 0.6}
+  fallback: {outcome: no_answer, status: needs_review}
+cost_drivers:
+  - {name: platform, label: Platform, category: infra, type: allocated, pool: platform_monthly, owner_team: platform}
+  - {name: agent_time, label: Agent time, category: labour, type: allocated, pool: support_payroll, owner_team: support}
+cost_pools:
+  - {name: platform_monthly, label: Platform, category: infra, method: by_driver, driver_signal: compute_ms,
+     estimate_monthly: 3000, expected_volume: 120000, currency: USD}
+  - {name: support_payroll, label: Support payroll, category: labour, method: capacity, driver_signal: agent_minutes,
+     capacity_units: 52000, estimate_monthly: 410000, currency: INR}   # rate = bill / capacity; the rest is idle
+value_rules:                          # most specific match wins; "*" = any type
+  - {id: cart_margin, type: add_to_cart, outcome: success, value: "cart_value * 0.03"}
+  - {id: checkout_margin, type: checkout, outcome: success, value: "order_value * 0.05"}
+  - {id: status_answered, type: order_status, outcome: success, value: 0.5}
+  - {id: wrong, outcome: wrong, value: -5}          # the statement's $5
+  - {id: loop, outcome: looped, value: -10}         # the statement's $10
+  - {id: loop_voice, outcome: looped, channel: voice, value: -15}
+  - {id: errored, outcome: errored, value: -2}
+  - {id: unanswered, outcome: no_answer, value: -2}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}

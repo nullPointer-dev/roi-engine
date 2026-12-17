@@ -1,0 +1,15 @@
+# The chat modality: how conversations merge, end, loop and get handled.
+version: 1
+signals:
+  merge: {tokens_in: sum, tokens_out: sum, turns: concat, turn_tokens: concat,
+          http_status: last, status: last, response_text: last}
+  loop_detection: {method: embedding, source: turns, threshold: 0.85}
+  ml_text: response_text
+  turn_tokens: turn_tokens
+lifecycle:
+  terminal_when: {field: status, op: in, value: [completed, cancelled, failed]}
+  close_after_idle: 15m
+handling_mode:
+  - {mode: human_only, when: {field: ai_turns, op: eq, value: 0}}
+  - {mode: ai_then_human, when: {field: escalated, op: eq, value: true}}
+  - {mode: ai_only, when: {field: ai_turns, op: gt, value: 0}}

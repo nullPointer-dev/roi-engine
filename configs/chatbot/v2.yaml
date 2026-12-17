@@ -1,0 +1,79 @@
+# Customer-support chatbot, reported in INR. Chat and voice channels, two human
+# support tiers behind the bot. Labour and compute are allocated from real monthly
+# bills by capacity; LLM and speech are measured per transaction and reconciled
+# against their invoices.
+# v2: moves to llm_pricing v7 and chat v2; adds the voice loop penalty.
+version: 2
+effective_from: 2026-10-01
+extends: [_shared/llm_pricing@v7, _modalities/chat@v2]
+label: Support chatbot
+labels:
+  refunds: Refunds
+  orders: Orders
+  account: Account
+  product: Product questions
+  support_l1: Support L1
+  support_l2: Support L2
+  ai_platform: AI platform
+  platform: Platform
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {stt_minutes: sum, l1_minutes: sum, l2_minutes: sum}
+derive:
+  journey:
+    - {value: refunds, when: {field: transaction_type, op: in, value: [refund_status, payment_issue]}}
+    - {value: orders, when: {field: transaction_type, op: eq, value: order_tracking}}
+    - {value: account, when: {field: transaction_type, op: eq, value: account_change}}
+    - {value: product, when: {field: transaction_type, op: eq, value: product_question}}
+  team:
+    - {value: support_l2, when: {field: l2_minutes, op: gt, value: 0}}
+    - {value: support_l1, when: {field: l1_minutes, op: gt, value: 0}}
+    - {value: ai_platform, when: {field: ai_turns, op: gt, value: 0}}
+transaction_types: [refund_status, payment_issue, order_tracking, account_change, product_question]
+channels: [web_chat, app_chat, whatsapp, voice]
+outcomes:
+  custom_labels: {resolved_by_agent: success, transferred_wrong: wrong}
+classification:
+  rules:
+    - {id: bot_error, outcome: errored, when: {any: [{field: http_status, op: gte, value: 500}, {field: timeout, op: eq, value: true}]}}
+    - {id: repeated_question, outcome: looped, when: {field: loop_score, op: gte, value: 0.85}}
+    - {id: unanswered, outcome: no_answer, when: {any: [{field: abandoned, op: eq, value: true}, {field: idle_closed, op: eq, value: true}]}}
+    - {id: misrouted, outcome: transferred_wrong, when: {field: misrouted, op: eq, value: true}}
+    - {id: agent_resolved, outcome: resolved_by_agent, when: {all: [{field: escalated, op: eq, value: true}, {field: resolved, op: eq, value: true}]}}
+    - {id: bot_answered, outcome: success, when: {field: response_text, op: exists}, verify_with_ml: true}
+  ml: {wrong_classifier: sklearn, review_threshold: 0.6}
+  fallback: {outcome: no_answer, status: needs_review}
+cost_drivers:
+  - {name: llm_input, reconcile_pool: llm_invoice}       # merged by name into the shared driver
+  - {name: llm_output, reconcile_pool: llm_invoice}
+  - {name: speech_to_text, label: Speech to text, category: infra, type: per_unit, signal: stt_minutes,
+     rate: 0.024, currency: USD, owner_team: ai_platform, reconcile_pool: speech_invoice}
+  - {name: compute, label: Cloud compute, category: infra, type: allocated, pool: cloud_compute, owner_team: platform}
+  - {name: l1_time, label: Support L1 time, category: labour, type: allocated, pool: support_l1_payroll, owner_team: support_l1}
+  - {name: l2_time, label: Support L2 time, category: labour, type: allocated, pool: support_l2_payroll, owner_team: support_l2}
+cost_pools:
+  - {name: llm_invoice, label: LLM provider invoice, category: infra, method: measured, currency: USD}
+  - {name: speech_invoice, label: Speech provider invoice, category: infra, method: measured, currency: USD}
+  - {name: cloud_compute, label: Cloud compute, category: infra, method: capacity, driver_signal: compute_ms,
+     capacity_units: 2.5e9, estimate_monthly: 71000, owner_team: platform}
+  - {name: support_l1_payroll, label: Support L1 payroll, category: labour, method: capacity,
+     driver_signal: l1_minutes, capacity_units: 36900, estimate_monthly: 310000, owner_team: support_l1}
+  - {name: support_l2_payroll, label: Support L2 payroll, category: labour, method: capacity,
+     driver_signal: l2_minutes, capacity_units: 14000, estimate_monthly: 214000, owner_team: support_l2}
+value_rules:
+  - {id: refund_answered, type: refund_status, outcome: success, value: 140}
+  - {id: payment_answered, type: payment_issue, outcome: success, value: 160}
+  - {id: order_answered, type: order_tracking, outcome: success, value: 60}
+  - {id: account_answered, type: account_change, outcome: success, value: 90}
+  - {id: product_answered, type: product_question, outcome: success, value: "basket_value * 0.04"}
+  - {id: wrong, outcome: wrong, value: -250}
+  - {id: misrouted, outcome: transferred_wrong, value: -180}
+  - {id: loop, outcome: looped, value: -70}
+  - {id: loop_voice, outcome: looped, channel: voice, value: -130}
+  - {id: errored, outcome: errored, value: -40}
+  - {id: unanswered, outcome: no_answer, value: -35}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}

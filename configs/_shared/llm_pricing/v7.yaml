@@ -1,0 +1,7 @@
+# Shared LLM token prices (USD per million tokens). v7: the provider cut prices.
+version: 7
+cost_drivers:
+  - {name: llm_input, label: LLM input tokens, category: infra, type: per_unit, signal: tokens_in,
+     rate: 0.15, per: 1000000, currency: USD, owner_team: ai_platform}
+  - {name: llm_output, label: LLM output tokens, category: infra, type: per_unit, signal: tokens_out,
+     rate: 0.60, per: 1000000, currency: USD, owner_team: ai_platform}

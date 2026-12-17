@@ -1,0 +1,9 @@
+# Shared LLM token prices (USD per million tokens). Industries pin a version with
+# extends: [_shared/llm_pricing@v6], so a price change here never silently changes
+# an industry's results: the industry publishes a new version that moves its pin.
+version: 6
+cost_drivers:
+  - {name: llm_input, label: LLM input tokens, category: infra, type: per_unit, signal: tokens_in,
+     rate: 0.25, per: 1000000, currency: USD, owner_team: ai_platform}
+  - {name: llm_output, label: LLM output tokens, category: infra, type: per_unit, signal: tokens_out,
+     rate: 1.00, per: 1000000, currency: USD, owner_team: ai_platform}
