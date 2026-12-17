@@ -179,6 +179,12 @@ def test_handling_modes_teams_and_dimensions(client: TestClient, data):
     assert "voice" in dims["channels"] and "support_l2" in dims["teams"]
     assert dims["weeks"] == ["2026-11-02", "2026-11-09"]
     assert dims["config_versions"] == [3]  # which versions scored these transactions
+    assert dims["last_day"] == max(
+        r["day"]
+        for r in client.get("/transactions", params={"industry": "chatbot", "limit": 500}).json()[
+            "items"
+        ]
+    )
 
 
 def test_previous_window_is_the_previous_calendar_month_for_whole_months():
@@ -194,6 +200,11 @@ def test_previous_window_is_the_previous_calendar_month_for_whole_months():
     assert week is not None and (week.date_from, week.date_to) == (
         date(2026, 11, 2),
         date(2026, 11, 8),
+    )
+    mtd = Filters(date_from=date(2026, 12, 1), date_to=date(2026, 12, 15)).previous()
+    assert mtd is not None and (mtd.date_from, mtd.date_to) == (
+        date(2026, 11, 1),
+        date(2026, 11, 15),
     )
     assert Filters(date_from=date(2026, 11, 1)).previous() is None
 

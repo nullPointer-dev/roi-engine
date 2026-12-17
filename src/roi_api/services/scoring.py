@@ -375,7 +375,10 @@ def _count_duplicates(session: Session, counts: Mapping[tuple[str, str], int]) -
 def sweep_idle(session: Session, *, now: datetime | None = None) -> int:
     """Re-score open transactions that may have passed their idle timeout.
 
-    The engine decides whether each one closes; this only finds candidates."""
+    The engine decides whether each one closes; this only finds candidates. Seeded demo
+    data is left alone: the seed already judged its idleness against the demo's end
+    (DEMO_END_DATE), so results never depend on when the demo is run. A seeded
+    transaction that receives a new event is judged by the clock from then on."""
     at = now or datetime.now(UTC)
     source = DbSource(session)
     keys: list[TxnKey] = []
@@ -389,10 +392,18 @@ def sweep_idle(session: Session, *, now: datetime | None = None) -> int:
         keys += [
             (t, x)
             for t, x in session.execute(
-                select(TransactionRow.tenant, TransactionRow.transaction_id).where(
+                select(TransactionRow.tenant, TransactionRow.transaction_id)
+                .join(
+                    ResultRow,
+                    (ResultRow.tenant == TransactionRow.tenant)
+                    & (ResultRow.transaction_id == TransactionRow.transaction_id)
+                    & ResultRow.is_current,
+                )
+                .where(
                     TransactionRow.industry == industry,
                     TransactionRow.state == State.OPEN.value,
                     TransactionRow.last_ts <= cutoff,
+                    ResultRow.trigger != "seed",
                 )
             )
         ]

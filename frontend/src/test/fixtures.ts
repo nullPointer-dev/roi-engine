@@ -81,6 +81,7 @@ export function dimensions(over: Partial<S["DimensionsOut"]> = {}): S["Dimension
     weeks: ["2026-11-02", "2026-11-09"],
     months: ["2026-10", "2026-11", "2026-12"],
     config_versions: [2],
+    last_day: "2026-12-15",
     ...over,
   };
 }

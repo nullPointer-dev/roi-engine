@@ -29,8 +29,10 @@ make lint test bench
 After changing an API response model, run `make openapi` to refresh the frontend's
 generated types; a test fails until you do.
 
-The demo data covers the 90 days ending on `DEMO_END_DATE` (2026-12-31 by default) with a
-fixed random seed, so it shows the same transactions and stories whenever you run it.
+The demo data covers the 90 days ending on `DEMO_END_DATE` (2026-12-15 by default) with a
+fixed random seed, so it shows the same transactions and stories whenever you run it:
+December reads as month to date, and the idle sweeper leaves seeded transactions as the
+seed judged them at that date.
 
 ## The problem statement's example, worked through
 

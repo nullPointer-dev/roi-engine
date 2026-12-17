@@ -486,6 +486,17 @@
             "title": "Journeys",
             "type": "array"
           },
+          "last_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
           "modalities": {
             "items": {
               "type": "string"
@@ -548,7 +559,8 @@
           "custom_labels",
           "weeks",
           "months",
-          "config_versions"
+          "config_versions",
+          "last_day"
         ],
         "title": "DimensionsOut",
         "type": "object"

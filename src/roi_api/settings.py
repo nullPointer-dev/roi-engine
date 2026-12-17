@@ -8,7 +8,7 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-DEFAULT_DEMO_END_DATE = "2026-12-31"
+DEFAULT_DEMO_END_DATE = "2026-12-15"
 
 
 @dataclass(frozen=True, slots=True)

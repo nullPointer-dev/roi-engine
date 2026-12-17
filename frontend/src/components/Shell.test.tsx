@@ -24,6 +24,18 @@ describe("shell", () => {
     expect(period).toHaveDisplayValue("November 2026");
   });
 
+  it("labels a month that ends early as month to date, and ends its range there", async () => {
+    server.use(...shellHandlers());
+    renderApp("/?industry=alpha_ops&period=2026-12");
+    const period = await screen.findByRole("combobox", { name: "Period" });
+    expect(
+      within(period)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["December to date", "November 2026", "October 2026"]);
+    expect(await screen.findByText(/transactions from 1 to 15 December 2026/)).toBeInTheDocument();
+  });
+
   it("keeps the global filters on every tab and marks the current one", async () => {
     server.use(...shellHandlers());
     renderApp("/costs?industry=alpha_ops&period=2026-10");

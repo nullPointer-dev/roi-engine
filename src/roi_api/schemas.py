@@ -336,6 +336,8 @@ class DimensionsOut(BaseModel):
     months: list[str]
     config_versions: list[int]
     """The config versions that scored these transactions."""
+    last_day: str | None
+    """The latest day with transactions: a month that ends before its last day is to date."""
 
 
 class GroupRow(BaseModel):

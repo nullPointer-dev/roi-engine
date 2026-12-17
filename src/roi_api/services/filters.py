@@ -80,8 +80,9 @@ class Filters:
 
     def previous(self) -> Filters | None:
         """The same filters over the window just before this one: the same number of
-        whole months when the window is whole months (November against October),
-        otherwise the same number of days."""
+        whole months when the window is whole months (November against October), the
+        same days of the previous month for a month to date, otherwise the same number
+        of days."""
         if self.date_from is None or self.date_to is None:
             return None
         out = Filters(**{f.name: getattr(self, f.name) for f in fields(self)})
@@ -92,6 +93,14 @@ class Filters:
             for _ in range(months):
                 start = (start - timedelta(days=1)).replace(day=1)
             out.date_from = start
+        elif self.date_from.day == 1 and self.date_to.month == self.date_from.month:
+            # Month to date compares with the same days of the month before: 1 to 15
+            # December against 1 to 15 November.
+            start = (self.date_from - timedelta(days=1)).replace(day=1)
+            out.date_from = start
+            out.date_to = min(
+                start + timedelta(days=self.date_to.day - 1), self.date_from - timedelta(days=1)
+            )
         else:
             out.date_from = self.date_from - timedelta(
                 days=(self.date_to - self.date_from).days + 1

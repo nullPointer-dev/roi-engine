@@ -206,7 +206,7 @@ At SEED_SCALE=0.25 it seeds about 52k transactions and 117k events in about 25 s
 
 Trade-off: the COPY path is Postgres-only code, but the same tests cover it on both databases.
 
-**Demo window pinned to a date.** The seed's 90 days end on `DEMO_END_DATE` (default 2026-12-31, at the end of that day in each industry's timezone), not today. A reviewer who runs `docker compose up` in January sees the same stories, dates and numbers as the recording and the README, because the RNG seed was already fixed. November stays complete and billed; December stays estimated, because a month only gets bills once the window has passed its end. Trade-off: before 31 December the demo holds future-dated transactions. The few ecommerce transactions still open at the window's end are closed by the idle sweeper only once real time passes them, so a later run differs by those few no-answer results, not by any story.
+**Demo window pinned to a date.** The seed's 90 days end on `DEMO_END_DATE` (default 2026-12-15 since the review fixes; first 2026-12-31, at the end of that day in each industry's timezone), not today. A reviewer who runs `docker compose up` in January sees the same stories, dates and numbers as the recording and the README, because the RNG seed was already fixed. November stays complete and billed; December stays estimated, because a month only gets bills once the window has passed its end. Trade-off: before 31 December the demo holds future-dated transactions. The few ecommerce transactions still open at the window's end are closed by the idle sweeper only once real time passes them, so a later run differs by those few no-answer results, not by any story.
 
 ## Phase 3: frontend core
 
@@ -316,3 +316,9 @@ Trade-off: an open transaction's ROI is −100% (cost with no value yet). It is 
   - A later month's rate never prices an earlier one.
 
 Trade-off: an estimate inherits last month's capacity use, so a month that is busier or quieter than the last one is mis-estimated until its bill arrives. That is still far closer than a config guess, and the receipt marks every such line as estimated.
+
+**The demo clock.** `DEMO_END_DATE` now defaults to 2026-12-15, before the recording date, so December reads as a month to date.
+- **Idle sweeper:** it leaves seeded transactions alone, because the seed already judged their idleness against the demo end. Results no longer depend on when someone runs the demo. A seeded transaction that receives a new event is judged by the wall clock from then on.
+- **Month to date:** `/dimensions` reports the last day with data, so the shell labels that month "December to date" and ends its range there. A month to date compares with the same days of the previous month (1 to 15 December against 1 to 15 November).
+
+Trade-off: live mode's new transactions are dated by the wall clock, after the seeded window, so they will sit in a month the seed never reached.

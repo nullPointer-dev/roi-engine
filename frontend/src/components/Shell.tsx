@@ -7,7 +7,7 @@ import { useEffect, useMemo } from "react";
 import { Link, NavLink, Outlet, useSearchParams } from "react-router";
 
 import { useConfigs, useDimensions, useReconciliation } from "../api/queries";
-import { monthLabel, monthRange } from "../lib/dates";
+import { monthLabel, monthName, monthRange } from "../lib/dates";
 import {
   BUCKETS,
   compact,
@@ -68,7 +68,13 @@ function useResolvedGlobal(): {
 
   const global = useMemo<Global | null>(() => {
     if (!config || !industry || !resolved) return null;
-    const range = period ? monthRange(period) : null;
+    // The latest month may end before its last day: then it is a month to date.
+    const lastDay = dims.data?.last_day ?? null;
+    const full = period ? monthRange(period) : null;
+    const range =
+      full && lastDay && lastDay < full.to && lastDay >= full.from
+        ? { from: full.from, to: lastDay }
+        : full;
     const keep = compact({ industry, period, bucket: bucket === "day" ? null : bucket });
     return {
       industries,
@@ -80,6 +86,7 @@ function useResolvedGlobal(): {
       period: period ?? null,
       months,
       range,
+      lastDay,
       bucket,
       linkTo: (path, extra = {}) => {
         const q = new URLSearchParams({ ...keep, ...compact(extra) }).toString();
@@ -87,7 +94,7 @@ function useResolvedGlobal(): {
       },
       scope: (extra = {}) => compact({ industry, ...(range ?? {}), ...extra }),
     };
-  }, [config, industry, resolved, period, industries, months, bucket]);
+  }, [config, industry, resolved, period, industries, months, bucket, dims.data]);
 
   if (configs.isError)
     return { global, state: "error", error: configs.error, retry: () => void configs.refetch() };
@@ -143,9 +150,15 @@ function TopBar({ global }: { global: Global | null }) {
                 disabled={global.months.length === 0}
                 options={
                   global.months.length
-                    ? [...global.months]
-                        .reverse()
-                        .map((m) => ({ value: m, label: monthLabel(m, global.money.locale) }))
+                    ? [...global.months].reverse().map((m) => ({
+                        value: m,
+                        label:
+                          global.lastDay &&
+                          global.lastDay < monthRange(m).to &&
+                          global.lastDay >= `${m}-01`
+                            ? `${monthName(m, global.money.locale)} to date`
+                            : monthLabel(m, global.money.locale),
+                      }))
                     : [{ value: "", label: "No data yet" }]
                 }
                 onChange={(v) => setGlobal("period", v)}

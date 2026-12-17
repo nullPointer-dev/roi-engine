@@ -178,6 +178,20 @@ def test_open_transactions_count_as_open_not_as_an_outcome(client: TestClient, d
     assert client.get("/transactions", params={"status": "open"}).json()["total"] == 1
 
 
+def test_idle_sweep_leaves_seeded_transactions_as_the_seed_judged_them(
+    client: TestClient, db: Session
+):
+    # The seed judged idleness at the demo's end; the wall clock must not change that.
+    client.post("/transactions", json=ev("s", "seeded", ago=timedelta(minutes=5), compute_ms=10))
+    client.post("/transactions", json=ev("l", "live", ago=timedelta(minutes=5), compute_ms=10))
+    (seeded,) = results(db, "seeded")
+    seeded.trigger = "seed"
+    db.commit()
+    assert sweep_idle(db, now=NOW + timedelta(days=60)) == 1
+    assert results(db, "seeded")[-1].state == "open"
+    assert [r.state for r in results(db, "live")][-1] == "closed"
+
+
 def test_idle_sweep_closes_quiet_transactions(client: TestClient, db: Session):
     client.post("/transactions", json=ev("q", "quiet", ago=timedelta(minutes=5), compute_ms=10))
     assert results(db, "quiet")[0].state == "open"

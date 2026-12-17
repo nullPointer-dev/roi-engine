@@ -25,8 +25,10 @@ export type Global = {
   /** YYYY-MM, or null while the industry has no scored transactions. */
   period: string | null;
   months: string[];
-  /** The API's date filters for the period. */
+  /** The API's date filters for the period; a month to date ends on its last day of data. */
   range: { from: string; to: string } | null;
+  /** The latest day with transactions. */
+  lastDay: string | null;
   bucket: Bucket;
   /** A link to a page that keeps the global filters and adds `extra`. */
   linkTo: (path: string, extra?: Record<string, string | null | undefined>) => string;

@@ -651,6 +651,8 @@ export interface components {
             handling_modes: string[];
             /** Journeys */
             journeys: string[];
+            /** Last Day */
+            last_day: string | null;
             /** Modalities */
             modalities: string[];
             /** Months */

@@ -62,11 +62,11 @@ def test_seed_generates_scores_and_bills(db: Session, tmp_path: Path):
 def test_demo_window_is_pinned_to_a_date_not_today(db: Session):
     # Reviewers who seed in January must see the same stories as the recording.
     assert get_settings().demo_end_date == date.fromisoformat(DEFAULT_DEMO_END_DATE)
-    assert DEFAULT_DEMO_END_DATE == "2026-12-31"
+    assert DEFAULT_DEMO_END_DATE == "2026-12-15"
     seed(db, config_dir=ROOT / "configs", scale=0.05, days=3, industries=["ecommerce"])
     last = db.scalar(select(func.max(TransactionRow.first_ts)))
     assert last is not None
-    assert last.astimezone(ZoneInfo("Asia/Kolkata")).date() == date(2026, 12, 31)
+    assert last.astimezone(ZoneInfo("Asia/Kolkata")).date() == date(2026, 12, 15)
 
 
 def test_day_end_is_the_last_instant_of_the_day_in_its_timezone():
