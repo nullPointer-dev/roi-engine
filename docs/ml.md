@@ -1,0 +1,245 @@
+# The wrong-answer ML: method and results
+
+This is how the engine decides whether a reply was a success or wrong, and how well
+it does. Every figure below comes from the reports in `models/`, written by the
+scripts named in each section, and this page is rendered from them by
+`scripts/ml_report.py`.
+
+Model version **gbm-a902db21**, file hash `51848a6790cf3484`. Every result the classifier scores
+records both, as it records the config version and hash.
+
+## The cascade
+
+1. **Rules** run first, in config order. A rule marked `verify_with_ml` (the bot
+   answered) hands its transaction on.
+2. **The calibrated classifier** gives the probability that the reply is wrong. It
+   calls it wrong at or above an upper threshold and success below a lower one, both
+   set per industry from that industry's money (below).
+3. **The LLM judge** reads the band between the thresholds: the request, the reply and
+   the journey's policy from config. If it agrees with the classifier's leaning, it
+   decides; if not, the transaction goes to review.
+4. **A person** decides what is left in the review queue. With no API key, the whole
+   band goes there. Every label re-scores the transaction's ROI and joins the next
+   training run (`scripts/train.py --with-reviews`).
+
+## Training data
+
+A labelled corpus is generated from each text industry's own templates
+(`roi_engine/ml/corpus.py`), separate from the demo data. The demo is a realistic mix,
+with few wrong replies, while a classifier needs both classes in quantity.
+
+- **Size:** 3,000 examples per industry, half success and half wrong
+  (`classification.ml.corpus`). Across the 4 text industries that is
+  7,135 training, 2,380 calibration and 2,485 test examples.
+- **Success:** a question with its own answer. Question and answer pools are
+  index-aligned, and the order number, product or doctor is the same in both.
+- **Wrong**, half and half: an off-topic reply, or a reply written for another
+  transaction type (on topic for the business, wrong for this question).
+- **Noise:** requests are retyped (case, punctuation, typos), replies are paraphrased
+  (synonyms, filler, word order, typos), and 4% of labels are flipped, as real labels
+  are.
+- **Behaviour after the reply** (rephrasing, asking for a person, an unhappy reply, a
+  repeat contact) is drawn from the recipe's own distributions. A wrong reply is
+  rephrased 40% of the time and a good one 8%, so behaviour correlates with the label
+  without settling it.
+- **Splits by template:** within each pool, templates are ranked by a stable hash and
+  cut 60/20/20 into train, calibration and test. A question and its answer share one
+  split, and an example draws both from its own split. No template appears in two
+  splits, so the test measures new wording, not memory.
+
+**What the judge found.** In the first version, each answer was drawn at random from
+its type's pool, with its own random values. Evaluated on that corpus, the judge
+called 263 of 286 test "successes" wrong, and it was right: "where is #a2391" had been
+answered about #A3105, and "change my email" with "a login code was sent". The pairing
+above, and new config versions with re-aligned answers (chatbot v7, ecommerce v5,
+hospital_admin v3), fixed the labels and the demo data alike, and that run's answers
+were discarded. A third kind of wrong reply was tried and dropped: the same type's
+answer to a different question. Answers within a type are often interchangeable
+("order #X arrives on Friday" fits most status questions), so the label would often be
+wrong itself; with it, ecommerce's calibration failed on held-out templates.
+
+## Features
+
+All are named in each config's `classification.ml.features`:
+- MiniLM embeddings of the request (the first turn) and of the reply, and their cosine
+  similarity: does the reply answer what was asked?
+- Four behaviour columns, each 0 to 1: rephrased, escalated, negative, recontacted.
+  The kinds are the engine's; which signal carries each is the config's.
+- The industry, one-hot, so a small industry borrows strength from the others in one
+  shared model.
+
+MiniLM runs on ONNX Runtime (fastembed). On 1,000 demo texts, its vectors match
+the PyTorch ones with a lowest cosine of 1.000000, and the similarity of 5,000
+pairs differs by at most 3.2e-07 (`scripts/check_embedding_parity.py`).
+
+## Choosing the model
+
+Every candidate was scored by 5-fold cross-validation on the **training split only**,
+grouped by reply template, by PR-AUC with wrong as the positive class. The best by
+that score is the model: **gradient boosting**, at 0.937.
+
+| Model | Best setting | Grouped-CV PR-AUC | Spread across folds |
+|---|---|---|---|
+| Rules on behaviour flags | none | 0.762 | ±0.034 |
+| TF-IDF, logistic regression | C=0.3 | 0.545 | ±0.041 |
+| Shared L2 logistic regression | C=0.01 | 0.919 | ±0.014 |
+| Gradient boosting | l2_regularization=0.0, learning_rate=0.1, max_leaf_nodes=31, min_samples_leaf=20 | 0.937 | ±0.015 |
+
+- **TF-IDF** sees the words of the request and the reply, but not whether one answers
+  the other; the embeddings and their cosine do.
+- **Rules on behaviour alone** reach a fair score, which is why behaviour is not
+  allowed to decide on its own (below).
+- **The shared logistic regression** and gradient boosting are close; the agreed rule
+  picks the higher score, and docs and DECISIONS.md show both.
+
+**Learning curve** (the chosen model, the same grouped folds, a growing share of
+training templates):
+
+| Training templates used | Training PR-AUC | Validation PR-AUC | Gap |
+|---|---|---|---|
+| 10% | 1.000 | 0.876 | 0.124 |
+| 25% | 1.000 | 0.880 | 0.119 |
+| 50% | 1.000 | 0.898 | 0.102 |
+| 75% | 1.000 | 0.931 | 0.069 |
+| 100% | 1.000 | 0.937 | 0.063 |
+
+The validation score is still rising at the full training set, so more templates
+would help more than a bigger model. The training score is at or near 1: gradient
+boosting fits the templates it has seen. The gap shrinks as templates are added, and
+the held-out results below are the honest figure.
+
+## Calibration and thresholds
+
+On the **calibration split**, per industry, isotonic and Platt scaling are compared by
+out-of-fold Brier score, and the better one is used.
+
+The two thresholds then minimise expected cost on out-of-fold calibrated scores, in
+the industry's own money from its value rules:
+- calling a good reply wrong costs the swing between the success's value and the wrong
+  penalty;
+- missing a wrong reply costs that swing plus the penalty, the harm left unseen;
+- the band costs `review_cost`, a person's check;
+- precision on automatic wrong calls must be at least 0.8 (`min_precision`).
+
+| Industry | Calibration | Out-of-fold Brier (isotonic, Platt) | Success below | Wrong from | Band on calibration | Review cost |
+|---|---|---|---|---|---|---|
+| chatbot | platt | 0.083, 0.078 | 0.25 | 0.65 | 6% | ₹25 |
+| ecommerce | isotonic | 0.069, 0.074 | 0.02 | 0.94 | 66% | $0.40 |
+| hospital_admin | platt | 0.052, 0.052 | 0.43 | 0.60 | 1% | ₹30 |
+| voice_agent | platt | 0.080, 0.078 | 0.07 | 0.91 | 40% | ₹25 |
+
+**Behaviour never decides alone.** A text-only twin of the model, with no behaviour
+columns, must lean the same way for an automatic call. Otherwise the transaction goes
+to the band, so behaviour can move a call into the band but never make one.
+
+## Results on held-out templates
+
+Scored once, at the end, on the test split. The 95% intervals come from a cluster
+bootstrap that resamples reply templates (1,000 resamples), because templates, not
+single replies, are what differs between splits. With 7 to 19 test reply templates
+per industry the intervals are wide, and they say so.
+
+| Industry | Examples (reply templates) | PR-AUC | Brier | Precision of automatic wrong calls | Recall of wrong, automatic | Decided automatically |
+|---|---|---|---|---|---|---|
+| chatbot | 628 (19) | 0.94 (0.90 to 0.97) | 0.09 (0.06 to 0.11) | 0.93 (0.89 to 0.96) | 0.85 (0.74 to 0.93) | 86% (77% to 94%) |
+| ecommerce | 642 (7) | 0.97 (0.87 to 0.99) | 0.03 (0.02 to 0.05) | 0.97 (0.94 to 1.00) | 0.96 (0.85 to 1.00) | 52% (21% to 84%) |
+| hospital_admin | 596 (11) | 0.95 (0.90 to 0.98) | 0.07 (0.04 to 0.10) | 0.96 (0.92 to 0.97) | 0.89 (0.78 to 0.97) | 96% (92% to 99%) |
+| voice_agent | 619 (9) | 0.91 (0.88 to 0.94) | 0.07 (0.06 to 0.08) | 0.94 (0.91 to 0.96) | 0.75 (0.60 to 0.87) | 74% (62% to 86%) |
+
+At a 0.5 cut-off, precision (P), recall (R) and F1 by class, and the confusion matrix:
+
+| Industry | Success P / R / F1 | Wrong P / R / F1 | Confusion: success called wrong | Confusion: wrong called success |
+|---|---|---|---|---|
+| chatbot | 0.88 / 0.88 / 0.88 | 0.89 / 0.89 / 0.89 | 36 of 310 | 36 of 318 |
+| ecommerce | 0.96 / 0.97 / 0.96 | 0.97 / 0.96 / 0.97 | 10 of 307 | 12 of 335 |
+| hospital_admin | 0.90 / 0.92 / 0.91 | 0.93 / 0.91 / 0.92 | 22 of 284 | 28 of 312 |
+| voice_agent | 0.93 / 0.91 / 0.92 | 0.92 / 0.94 / 0.93 | 26 of 298 | 20 of 321 |
+
+**Money misattributed.** Each automatic mistake books a success's value as a penalty,
+or the reverse. The test corpus is half wrong replies, so these figures are far above
+what the demo's mix would show; they compare industries and models, not dashboards.
+
+| Industry | Misattributed by automatic mistakes, per 1,000 test transactions | 95% interval | Text-only guard held back |
+|---|---|---|---|
+| chatbot | ₹6,724 | ₹4,363 to ₹9,409 | 7 calls |
+| ecommerce | $77 | $8 to $179 | 0 calls |
+| hospital_admin | ₹11,997 | ₹5,574 to ₹18,887 | 5 calls |
+| voice_agent | ₹11,438 | ₹6,544 to ₹15,913 | 0 calls |
+
+**Reliability** for ecommerce: the calibrated probability against the share
+actually wrong.
+
+| Predicted band | Mean predicted | Observed share wrong | Examples |
+|---|---|---|---|
+| 0.0 to 0.1 | 0.03 | 0.02 | 94 |
+| 0.1 to 0.2 | 0.12 | 0.04 | 212 |
+| 0.2 to 0.3 | 0.25 | 0.33 | 3 |
+| 0.8 to 0.9 | 0.85 | 0.00 | 1 |
+| 0.9 to 1.0 | 0.98 | 0.97 | 332 |
+
+## The LLM judge
+
+The judge (`roi_api/services/judge.py`) works as follows:
+- **Call:** OpenRouter, with the model, prices and policies set in each config. Here
+  that is the model in each config, at temperature 0, with a strict JSON schema for
+  `{label, confidence, reason}`.
+- **Cache:** answers are kept by a hash of model, policy, request and reply. The
+  committed cache answers the held-out split and the seed's band, so the image needs
+  no key.
+- **No key:** only the cache answers, and the rest of the band goes to review.
+- **Spend:** a daily cap stops calls (`JUDGE_DAILY_CAP_USD`).
+- **Cost:** each judged transaction carries the judge's tokens as its own cost line,
+  shown on Review as the judge's own cost.
+
+On the same held-out test split:
+
+_The judge's evaluation on the held-out split has not been run yet: it needs `OPENROUTER_API_KEY` (scripts/evaluate_judge.py). Until then the band goes to review._
+
+## The whole chain on demo data
+
+`scripts/evaluate.py` scores the demo data with rules, loop detection and the
+classifier, against the outcome each recipe was written to produce. The held-out
+transactions are those whose reply came from a test template, plus a stable quarter
+of those with no reply text.
+
+| Industry | Held-out demo transactions | Accuracy | Macro F1 | Wrong: P / R | Decided by rules, classifier |
+|---|---|---|---|---|---|
+| chatbot | 7,348 | 0.989 | 0.977 | 0.83 / 0.98 | 43%, 57% |
+| ecommerce | 91 | 0.978 | 0.923 | 0.75 / 1.00 | 0%, 100% |
+| hospital_admin | 426 | 0.981 | 0.795 | 0.43 / 1.00 | 0%, 100% |
+| voice_agent | 342 | 0.930 | 0.648 | 0.20 / 1.00 | 0%, 100% |
+
+Hospital admin and the voice agent show a low macro F1 because their held-out set
+contains almost no loops or errors (classes with no support score 0); their accuracy
+is the better guide.
+
+## Retraining from people's labels
+
+Every review label is stored with the reply it judged. `scripts/train.py
+--with-reviews` reads them from the database and adds each to the training split as
+its own group, so cross-validation never splits one person's label across folds. The
+model version changes with the training data, and results scored afterwards record
+the new version and hash.
+
+## Limits
+
+- The corpus is synthetic: it is as varied as the templates, and the test split has
+  7 to 19 reply templates per industry. Real labelled conversations would replace it,
+  with the same splits and the same report.
+- "Rephrased" is written by the simulator. In production it would come from the
+  similarity of the follow-up turn to the request, which the engine already computes
+  for loops.
+- The review cost is one figure per industry. With the judge in front of the queue, a
+  person sees only the disagreements, so the true cost of the band is lower and the
+  thresholds are conservative.
+
+## Reproduce
+
+```
+uv run python scripts/train.py              # corpus, model choice, calibration, thresholds, test
+uv run python scripts/evaluate.py           # the whole chain on held-out demo data
+uv run python scripts/evaluate_judge.py     # the judge on the held-out split (key or cache)
+uv run python scripts/ml_report.py          # this page
+```
+
+Training took 310 seconds on a laptop.

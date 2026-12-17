@@ -77,6 +77,7 @@ extend-immutable-calls = ["fastapi.Query", "fastapi.Depends", "fastapi.Body", "f
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "N802", "PT018", "PT006", "PT007", "E501", "E731"]
 "scripts/**" = ["S311"]
+"scripts/ml_report.py" = ["S311", "E501"]  # markdown table rows
 
 [tool.mypy]
 python_version = "3.12"
