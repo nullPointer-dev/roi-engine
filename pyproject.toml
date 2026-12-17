@@ -25,8 +25,7 @@ cli = [
 ml = [
     "scikit-learn>=1.5",
     "joblib>=1.4",
-    "sentence-transformers>=3.0",
-    "torch>=2.4",
+    "fastembed>=0.10",          # MiniLM on ONNX Runtime, no PyTorch
 ]
 
 [project.scripts]
@@ -42,6 +41,11 @@ dev = [
     "httpx>=0.28",
     "types-pyyaml>=6.0",
     "pre-commit>=4.0",
+]
+# Only for scripts/check_embedding_parity.py: the PyTorch side of the ONNX check.
+parity = [
+    "sentence-transformers>=3.0",
+    "torch>=2.4",
 ]
 
 [build-system]
@@ -90,7 +94,7 @@ strict = true
 
 [[tool.mypy.overrides]]
 # The ML extra ships no type information.
-module = ["sklearn.*", "joblib", "sentence_transformers"]
+module = ["sklearn.*", "joblib", "sentence_transformers", "fastembed"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -107,7 +111,7 @@ show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]
 
-# PyTorch from its CPU-only index: the full CUDA build is gigabytes the demo never uses.
+# PyTorch (parity check only) from its CPU-only index: the CUDA build is gigabytes.
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
 

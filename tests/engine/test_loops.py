@@ -163,5 +163,51 @@ def test_embeddings_fall_back_to_difflib(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("EMBEDDINGS", "off")
     assert load_similarity() is difflib_similarity
     monkeypatch.setenv("EMBEDDINGS", "on")
-    monkeypatch.setitem(sys.modules, "sentence_transformers", None)  # the ml extra is missing
+    monkeypatch.setitem(sys.modules, "fastembed", None)  # the ml extra is missing
     assert load_similarity() is difflib_similarity
+
+
+def test_onnx_encoder_returns_one_vector_per_text(monkeypatch: pytest.MonkeyPatch):
+    """The fastembed encoder, with a stand-in model so the test needs no download."""
+    import types
+
+    import numpy as np
+
+    from roi_engine.loops.embedding import onnx_encoder
+
+    seen: dict[str, object] = {}
+
+    class FakeModel:
+        def __init__(self, model_name: str, cache_dir: str | None = None) -> None:
+            seen["model"], seen["cache"] = model_name, cache_dir
+
+        def embed(self, texts: list[str], batch_size: int = 0):
+            return (np.array([float(len(t)), 1.0]) for t in texts)
+
+    monkeypatch.setitem(sys.modules, "fastembed", types.SimpleNamespace(TextEmbedding=FakeModel))
+    monkeypatch.setenv("FASTEMBED_CACHE_PATH", "/somewhere")
+    vectors = onnx_encoder("some/model")(["ab", "abcd"])
+    assert vectors.shape == (2, 2) and vectors[1][0] == 4.0
+    assert seen == {"model": "some/model", "cache": "/somewhere"}
+
+    sim = EmbeddingSimilarity(onnx_encoder("some/model"))
+    assert sim("ab", "abcd") == pytest.approx((8 + 1) / ((5**0.5) * (17**0.5)))
+
+
+def test_onnx_embeddings_match_pytorch():
+    """scripts/check_embedding_parity.py compared fastembed (ONNX) with
+    sentence-transformers (PyTorch) on demo text; its committed report must show
+    the two agree (cosine above 0.99 for every text)."""
+    import json
+    from pathlib import Path
+
+    from roi_engine.loops.embedding import MODEL
+
+    report = json.loads(
+        (Path(__file__).resolve().parents[2] / "models" / "embedding_parity.json").read_text()
+    )
+    assert report["model"] == MODEL
+    assert report["texts_compared"] >= 500
+    assert report["cosine_onnx_vs_pytorch"]["min"] > 0.99
+    assert report["cosine_onnx_vs_pytorch"]["below_0_99"] == 0
+    assert report["pair_similarity_abs_gap"]["max"] < 0.01

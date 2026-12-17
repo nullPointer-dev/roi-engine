@@ -87,5 +87,5 @@ curl -s -X POST localhost:8000/transactions -H 'content-type: application/json' 
 ## Benchmark
 
 `make bench` on one laptop core: the engine scores about 10,000 chatbot conversations
-a second; the full ingest path (store, re-score, persist with history) about 2,000 a
-second on SQLite.
+a second; the full ingest path (store, embed the turns, re-score, persist with history)
+about 900 a second on SQLite.

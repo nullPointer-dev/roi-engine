@@ -1,0 +1,15 @@
+{
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "texts_available": 7695,
+  "texts_compared": 1000,
+  "cosine_onnx_vs_pytorch": {
+    "min": 1.0,
+    "mean": 1.0,
+    "below_0_99": 0
+  },
+  "pair_similarity_abs_gap": {
+    "pairs": 5000,
+    "max": 3.1514333082016677e-07,
+    "mean": 6.00436492870374e-08
+  }
+}

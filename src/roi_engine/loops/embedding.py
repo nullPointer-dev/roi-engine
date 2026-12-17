@@ -2,7 +2,10 @@
 
 Cosine similarity of sentence embeddings from all-MiniLM-L6-v2, so "is it done
 yet" and "has that gone through now" read as the same question, which difflib's
-character matching misses. Vectors are cached by a hash of the (normalised) text,
+character matching misses. The model runs on ONNX Runtime through fastembed, not
+PyTorch: the same weights exported to ONNX, a tenth of the install, and
+`scripts/check_embedding_parity.py` shows the vectors match the PyTorch ones
+(cosine above 0.99 on demo text). Vectors are cached by a hash of the (normalised) text,
 because demo and real conversations repeat a lot, and `prepare` encodes a whole
 batch at once before scoring. If the model cannot load (no network on first use, no
 `ml` extra, or EMBEDDINGS=off), `load_similarity` falls back to difflib.
@@ -71,17 +74,25 @@ def load_similarity(model: str | None = None) -> Similarity:
     if os.environ.get("EMBEDDINGS", "on").strip().lower() in ("off", "0", "false", "no"):
         return difflib_similarity
     try:
-        from sentence_transformers import SentenceTransformer
-
-        st = SentenceTransformer(model or MODEL, device="cpu")
+        encode = onnx_encoder(model or MODEL)
     except Exception as exc:  # no ml extra, no network for the first download, a bad model
         log.warning("embeddings unavailable (%s); loop detection uses difflib", exc)
         return difflib_similarity
+    return EmbeddingSimilarity(encode)
+
+
+def onnx_encoder(model: str = MODEL) -> Encoder:
+    """MiniLM on ONNX Runtime (fastembed): mean-pooled, normalised vectors, as
+    sentence-transformers gives. FASTEMBED_CACHE_PATH says where the model lives."""
+    import numpy as np
+    from fastembed import TextEmbedding
+
+    fe = TextEmbedding(model_name=model, cache_dir=os.environ.get("FASTEMBED_CACHE_PATH"))
 
     def encode(texts: list[str]) -> Any:
-        return st.encode(texts, batch_size=128, normalize_embeddings=True, show_progress_bar=False)
+        return np.stack(list(fe.embed(texts, batch_size=128)))
 
-    return EmbeddingSimilarity(encode)
+    return encode
 
 
 def similarity_name(similarity: Similarity) -> str:
