@@ -165,3 +165,18 @@ Trade-off: two queries per team view, against a simpler but slower Python rollup
 - **The example:** `examples/toy_chatbot.py` runs four conversations: a plain answer, a repeated question (scored as looped), an account change, and a crash (still scored).
 
 The tests drive it through the API with an injected transport. Trade-off: one HTTP batch per transaction, not a background queue. A transaction is lost if the API is down, which is acceptable for a demo SDK.
+
+**Config-driven demo data (`roi_engine/simulate.py`, `config/simulation.py`).** The generator knows no industry. It reads the `simulation:` block:
+- **Traffic:** daily volume at SEED_SCALE=1, a weekend factor, active hours, and channel mixes.
+- **Recipes:** per transaction type, a weighted set of recipes. Each recipe gives user turns from text pools (with an optional repeated question) or process steps, plus signals per event, per channel and on the last event, and whether the transaction reaches a terminal event.
+- **Spikes:** recipe weight multipliers on given dates.
+- **Bills:** shaped by the same block (see below).
+
+It never writes an outcome: the engine classifies the generated signals like any real traffic. Signal names come from the config (the loop-detection source, `turn_tokens`, `ml_text`). Replies get paraphrase noise (filler, case, punctuation, typos). Repeated questions get only light noise, so near-verbatim loop detection still sees them until embeddings arrive in Phase 4. A recipe's `label` adds the reply and its template id to a labelled set, so Phase 4 can split training and held-out data by template.
+
+`plan_actuals` derives bills for completed months from the generated usage:
+- capacity pools: the estimate, with paid capacity set so the configured utilisation is used (idle of about 10–15%);
+- other allocated pools: the estimate;
+- measured pools: what was measured, plus a small invoice gap.
+
+Bills scale with SEED_SCALE and are prorated for the partial first month, so per-transaction costs and ratios are the same at any scale. The simulation schema lives in `config/` because the config schema validates it, and the generator imports from there, which avoids an import cycle. Trade-off: a recipe is a planned mix of signals, not an agent simulation; enough to plant stories, too regular to discover new ones.

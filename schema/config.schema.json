@@ -1,5 +1,39 @@
 {
   "$defs": {
+    "ActualsSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "utilisation": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Capacity pools: share of paid capacity used.",
+          "title": "Utilisation",
+          "type": "object"
+        },
+        "default_utilisation": {
+          "default": 0.87,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Default Utilisation",
+          "type": "number"
+        },
+        "invoice_gap": {
+          "default": 0.02,
+          "description": "Measured pools: invoice above measured.",
+          "title": "Invoice Gap",
+          "type": "number"
+        },
+        "noise": {
+          "default": 0.02,
+          "minimum": 0,
+          "title": "Noise",
+          "type": "number"
+        }
+      },
+      "title": "ActualsSpec",
+      "type": "object"
+    },
     "AggregationConfig": {
       "additionalProperties": false,
       "properties": {
@@ -827,6 +861,97 @@
       "title": "RateByKeyDriver",
       "type": "object"
     },
+    "Recipe": {
+      "additionalProperties": false,
+      "properties": {
+        "weight": {
+          "exclusiveMinimum": 0,
+          "title": "Weight",
+          "type": "number"
+        },
+        "turns": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "steps": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Process steps, in order.",
+          "title": "Steps"
+        },
+        "each_event": {
+          "additionalProperties": true,
+          "title": "Each Event",
+          "type": "object"
+        },
+        "signals": {
+          "additionalProperties": true,
+          "description": "On the last event.",
+          "title": "Signals",
+          "type": "object"
+        },
+        "terminal": {
+          "default": true,
+          "description": "False: the transaction just goes quiet.",
+          "title": "Terminal",
+          "type": "boolean"
+        },
+        "channels": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channels"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "enum": [
+                "success",
+                "wrong"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Adds the reply text to the labelled set for the classifier.",
+          "title": "Label"
+        }
+      },
+      "required": [
+        "weight"
+      ],
+      "title": "Recipe",
+      "type": "object"
+    },
     "SignalsConfig": {
       "additionalProperties": false,
       "properties": {
@@ -882,6 +1007,317 @@
         }
       },
       "title": "SignalsConfig",
+      "type": "object"
+    },
+    "SimulationConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "daily_volume": {
+          "description": "Transactions per day at SEED_SCALE=1.",
+          "exclusiveMinimum": 0,
+          "title": "Daily Volume",
+          "type": "number"
+        },
+        "weekend_factor": {
+          "default": 1.0,
+          "minimum": 0,
+          "title": "Weekend Factor",
+          "type": "number"
+        },
+        "hours": {
+          "default": [
+            7,
+            23
+          ],
+          "description": "Local hours with traffic.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Hours",
+          "type": "array"
+        },
+        "gap_minutes": {
+          "default": [
+            0.5,
+            3
+          ],
+          "description": "Between events.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Gap Minutes",
+          "type": "array"
+        },
+        "tenant": {
+          "default": "default",
+          "title": "Tenant",
+          "type": "string"
+        },
+        "modality": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modality"
+        },
+        "channels": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Channels",
+          "type": "object"
+        },
+        "terminal_signals": {
+          "additionalProperties": true,
+          "title": "Terminal Signals",
+          "type": "object"
+        },
+        "channel_signals": {
+          "additionalProperties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "description": "Signals on every event of one channel.",
+          "title": "Channel Signals",
+          "type": "object"
+        },
+        "types": {
+          "additionalProperties": {
+            "$ref": "#/$defs/TypeSpec"
+          },
+          "title": "Types",
+          "type": "object"
+        },
+        "texts": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Texts",
+          "type": "object"
+        },
+        "fills": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Fills",
+          "type": "object"
+        },
+        "spikes": {
+          "items": {
+            "$ref": "#/$defs/Spike"
+          },
+          "title": "Spikes",
+          "type": "array"
+        },
+        "actuals": {
+          "$ref": "#/$defs/ActualsSpec"
+        }
+      },
+      "required": [
+        "daily_volume",
+        "channels",
+        "types"
+      ],
+      "title": "SimulationConfig",
+      "type": "object"
+    },
+    "Spike": {
+      "additionalProperties": false,
+      "properties": {
+        "dates": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "format": "date",
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dates"
+        },
+        "days_ago": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Days Ago"
+        },
+        "transaction_types": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Transaction Types"
+        },
+        "weights": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Recipe name -> weight multiplier.",
+          "title": "Weights",
+          "type": "object"
+        }
+      },
+      "required": [
+        "weights"
+      ],
+      "title": "Spike",
+      "type": "object"
+    },
+    "TurnSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "pool": {
+          "description": "Text pool for the user's turns.",
+          "title": "Pool",
+          "type": "string"
+        },
+        "count": {
+          "default": [
+            1,
+            3
+          ],
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Count",
+          "type": "array"
+        },
+        "repeat": {
+          "default": [
+            0,
+            0
+          ],
+          "description": "How many times the first question is asked again.",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Repeat",
+          "type": "array"
+        },
+        "tokens": {
+          "default": 0,
+          "description": "Tokens per turn, recorded in turn_tokens.",
+          "title": "Tokens"
+        }
+      },
+      "required": [
+        "pool"
+      ],
+      "title": "TurnSpec",
+      "type": "object"
+    },
+    "TypeSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "share": {
+          "exclusiveMinimum": 0,
+          "title": "Share",
+          "type": "number"
+        },
+        "channels": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channels"
+        },
+        "recipes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Recipe"
+          },
+          "title": "Recipes",
+          "type": "object"
+        }
+      },
+      "required": [
+        "share",
+        "recipes"
+      ],
+      "title": "TypeSpec",
       "type": "object"
     },
     "ValueRule": {
@@ -1149,16 +1585,14 @@
     "simulation": {
       "anyOf": [
         {
-          "additionalProperties": true,
-          "type": "object"
+          "$ref": "#/$defs/SimulationConfig"
         },
         {
           "type": "null"
         }
       ],
       "default": null,
-      "description": "Used only by the demo data generator.",
-      "title": "Simulation"
+      "description": "Used only by the demo data generator."
     }
   },
   "required": [

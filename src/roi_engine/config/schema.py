@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from roi_engine.config.simulation import SimulationConfig
 from roi_engine.dsl import Condition
 from roi_engine.formula import FormulaError, parse_value
 from roi_engine.models import DERIVED_SIGNALS, Category, Outcome
@@ -299,7 +300,7 @@ class IndustryConfig(Strict):
     value_rules: list[ValueRule] = Field(default_factory=list)
     aggregation: AggregationConfig = Field(default_factory=AggregationConfig)
     comparison: ComparisonConfig = Field(default_factory=ComparisonConfig)
-    simulation: dict[str, Any] | None = Field(
+    simulation: SimulationConfig | None = Field(
         default=None, description="Used only by the demo data generator."
     )
 
