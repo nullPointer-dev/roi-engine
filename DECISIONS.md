@@ -145,3 +145,11 @@ Trade-off: a bill re-scores the whole period, about 12k transactions a month at 
 - **`/rescore`:** re-prices a range under the versions now in effect, and returns totals before and after.
 
 Trade-off: the cursor is an opaque offset, not a keyset. That's simple and works for any sort; under concurrent inserts a page can shift by a row, which is acceptable for a dashboard.
+
+**Aggregates in SQL, checked against the engine.** Every `/roi/*` endpoint is a GROUP BY on current results. SQL produces the sums, and the engine's `Totals` computes the ratios (ROI = Σnet ÷ Σcost, cost per success). The outcome economics reuse the engine's `outcome_rows`. A test re-scores the same events with the engine and checks that journey × channel, both team splits and the outcome counts match the SQL.
+- **Teams:** costs are summed per owner team from the cost lines. Value and waste are shared by cost share. A zero-cost transaction gives its value to its primary team, and counts use the primary team, so team totals add up to the overall total (tested).
+- **Summary:** takes any two dimensions, including `team` and `period` (day, week or month, from the stored local buckets). When `from` and `to` are set, it also returns the same window shifted back by its own length, for period-over-period deltas.
+- **Handling modes:** the recommended mode is the one with the best net return per transaction in the filtered segment.
+- **Data quality:** cost by provenance, missing signals, open, fallback and needs-review counts, unknown types and channels, and duplicate events ignored.
+
+Trade-off: two queries per team view, against a simpler but slower Python rollup.

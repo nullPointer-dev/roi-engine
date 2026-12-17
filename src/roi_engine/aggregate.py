@@ -15,7 +15,7 @@ value goes to the transaction's primary team. Counts always use the primary team
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
@@ -192,10 +192,14 @@ def _ratio(a: float, b: float) -> float | None:
 def outcome_economics(results: Iterable[Result], baseline: Outcome) -> list[OutcomeRow]:
     """Per outcome: average cost, value or penalty, net, and multiples of a baseline outcome."""
     groups: dict[Outcome, Totals] = defaultdict(Totals)
-    n = 0
     for r in results:
         groups[r.outcome].add(r)
-        n += 1
+    return outcome_rows(groups, baseline)
+
+
+def outcome_rows(groups: Mapping[Outcome, Totals], baseline: Outcome) -> list[OutcomeRow]:
+    """Outcome economics from totals already grouped by outcome (the API's SQL path)."""
+    n = sum(t.count for t in groups.values())
     base = groups.get(baseline)
     base_net = base.net / base.count if base and base.count else 0.0
     base_value = base.value / base.count if base and base.count else 0.0

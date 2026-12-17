@@ -299,3 +299,115 @@ class RescoreOut(BaseModel):
     transactions: int
     before: TotalsOut
     after: TotalsOut
+
+
+# ------------------------------------------------------------------ aggregates
+
+
+class DimensionsOut(BaseModel):
+    journeys: list[str]
+    channels: list[str]
+    teams: list[str]
+    """Owner teams of cost lines plus primary teams."""
+    primary_teams: list[str]
+    transaction_types: list[str]
+    modalities: list[str]
+    handling_modes: list[str]
+    outcomes: list[str]
+    custom_labels: list[str]
+    weeks: list[str]
+    months: list[str]
+
+
+class GroupRow(BaseModel):
+    key: dict[str, str | None]
+    totals: TotalsOut
+    previous: TotalsOut | None = None
+
+
+class SummaryOut(BaseModel):
+    industry: str | None
+    currency: str | None
+    group_by: list[str]
+    period: str
+    total: TotalsOut
+    previous: TotalsOut | None
+    """The same filters over the equally long window just before (when from and to are set)."""
+    rows: list[GroupRow]
+
+
+class TimeseriesPoint(BaseModel):
+    bucket: str
+    totals: TotalsOut
+    loop_rate: float | None
+    cost_per_transaction: float | None
+
+
+class TimeseriesOut(BaseModel):
+    industry: str | None
+    currency: str | None
+    period: str
+    points: list[TimeseriesPoint]
+
+
+class OutcomeEconomicsRow(BaseModel):
+    outcome: str
+    count: int
+    share: float
+    avg_cost: float
+    avg_value: float
+    avg_net: float
+    total_cost: float
+    total_net: float
+    net_multiple: float | None
+    """Average net per transaction over the baseline's: how many times worse."""
+    value_multiple: float | None
+    """Average value or penalty over the baseline's, e.g. a loop's penalty is 5x an error's."""
+
+
+class OutcomesOut(BaseModel):
+    industry: str | None
+    currency: str | None
+    baseline: str
+    rows: list[OutcomeEconomicsRow]
+
+
+class HandlingModeRow(BaseModel):
+    handling_mode: str | None
+    totals: TotalsOut
+    success_rate: float | None
+    recommended: bool
+    """The mode with the best net return per transaction in this segment."""
+
+
+class HandlingModesOut(BaseModel):
+    industry: str | None
+    currency: str | None
+    rows: list[HandlingModeRow]
+
+
+class TeamRow(BaseModel):
+    team: str | None
+    totals: TotalsOut
+
+
+class TeamsOut(BaseModel):
+    industry: str | None
+    currency: str | None
+    split: str
+    """How a transaction's value is shared: cost_share or primary."""
+    rows: list[TeamRow]
+    total: TotalsOut
+
+
+class DataQualityOut(BaseModel):
+    transactions: int
+    cost_by_provenance: dict[str, float]
+    """Measured (from signals), estimated (no bill yet) and allocated (from real bills)."""
+    missing_signals: int
+    open: int
+    fallback: int
+    needs_review: int
+    unknown_types: dict[str, int]
+    unknown_channels: dict[str, int]
+    duplicates_ignored: int
