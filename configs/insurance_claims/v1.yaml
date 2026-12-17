@@ -6,7 +6,7 @@ version: 1
 effective_from: 2026-09-01
 extends: [_shared/llm_pricing@v7]
 label: Insurance claims
-labels: {claims_ops: Claims operations, ai_platform: AI platform, platform: Platform}
+labels: {claims_ops: Claims operations, ai_platform: AI platform, platform: Platform, ai_only: AI only, ai_then_human: "AI, then a person", human_only: A person only}
 currency: INR
 locale: en-IN
 timezone: Asia/Kolkata

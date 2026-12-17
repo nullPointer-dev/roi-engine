@@ -5,7 +5,7 @@ version: 1
 effective_from: 2026-09-01
 extends: [_shared/llm_pricing@v7]
 label: Supply chain
-labels: {control_tower: Control tower, fleet: Fleet, ai_platform: AI platform, platform: Platform}
+labels: {control_tower: Control tower, fleet: Fleet, ai_platform: AI platform, platform: Platform, ai_only: AI only, ai_then_human: "AI, then a person", human_only: A person only}
 currency: INR
 locale: en-IN
 timezone: Asia/Kolkata

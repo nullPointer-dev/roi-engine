@@ -9,6 +9,7 @@ extends: [_shared/llm_pricing@v7, _modalities/chat@v2]
 label: Support chatbot
 labels:
   refunds: Refunds
+  whatsapp: WhatsApp
   orders: Orders
   account: Account
   product: Product questions

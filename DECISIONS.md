@@ -246,3 +246,5 @@ Trade-off: rendering waits for `/configs`, `/dimensions` and `/reconciliation` b
 - **Not yet:** the ranked fixes and the anomaly z-score come with insights in Phase 4. Until then the outcome table takes the fixes' column and the trend runs full width.
 
 Trade-off: the low point is a heuristic (more than 40% below the average) standing in for Phase 4's anomaly detection, which will replace it.
+
+**Display labels for handling modes.** The chat and voice modalities, and the two industries that define their own handling modes, now carry `labels` for `ai_only`, `ai_then_human` and `human_only` ("AI only", "AI, then a person", "A person only"). The chatbot labels `whatsapp`. Humanising snake_case gives "Ai only", and the UI may not hardcode the fix, because mode names come from config. Trade-off: this edits seeded version files instead of publishing new versions. That is acceptable only because none of these versions has shipped. An existing database keeps its old text until it is reseeded (`docker compose down -v`).

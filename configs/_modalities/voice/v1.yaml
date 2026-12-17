@@ -9,6 +9,8 @@ signals:
 lifecycle:
   terminal_when: {field: status, op: in, value: [call_ended, transferred, failed]}
   close_after_idle: 10m
+# Display names for the handling modes below; industries inherit and may override them.
+labels: {ai_only: AI only, ai_then_human: "AI, then a person", human_only: A person only}
 handling_mode:
   - {mode: human_only, when: {field: ai_turns, op: eq, value: 0}}
   - {mode: ai_then_human, when: {field: escalated, op: eq, value: true}}
