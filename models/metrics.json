@@ -1,9 +1,9 @@
 {
   "chatbot": {
-    "accuracy": 0.9894,
+    "accuracy": 0.9879,
     "confusion": {
       "errored": {
-        "errored": 211,
+        "errored": 225,
         "looped": 0,
         "no_answer": 0,
         "success": 0,
@@ -11,7 +11,7 @@
       },
       "looped": {
         "errored": 0,
-        "looped": 1228,
+        "looped": 1225,
         "no_answer": 0,
         "success": 12,
         "wrong": 0
@@ -19,7 +19,7 @@
       "no_answer": {
         "errored": 0,
         "looped": 0,
-        "no_answer": 358,
+        "no_answer": 360,
         "success": 0,
         "wrong": 0
       },
@@ -27,58 +27,58 @@
         "errored": 0,
         "looped": 4,
         "no_answer": 0,
-        "success": 5190,
-        "wrong": 56
+        "success": 5165,
+        "wrong": 65
       },
       "wrong": {
         "errored": 0,
         "looped": 3,
         "no_answer": 0,
-        "success": 3,
-        "wrong": 283
+        "success": 5,
+        "wrong": 280
       }
     },
     "decided_by": {
-      "ml": 0.5686,
-      "rule": 0.4314
+      "ml": 0.5671,
+      "rule": 0.4329
     },
     "held_out_templates": 19,
     "loop_similarity": "embedding",
-    "macro_f1": 0.9773,
+    "macro_f1": 0.9737,
     "model": "gbm-a902db21",
     "per_class": {
       "errored": {
         "f1": 1.0,
         "precision": 1.0,
         "recall": 1.0,
-        "support": 211
+        "support": 225
       },
       "looped": {
         "f1": 0.9923,
         "precision": 0.9943,
         "recall": 0.9903,
-        "support": 1240
+        "support": 1237
       },
       "no_answer": {
         "f1": 1.0,
         "precision": 1.0,
         "recall": 1.0,
-        "support": 358
+        "support": 360
       },
       "success": {
-        "f1": 0.9928,
-        "precision": 0.9971,
-        "recall": 0.9886,
-        "support": 5250
+        "f1": 0.9917,
+        "precision": 0.9967,
+        "recall": 0.9868,
+        "support": 5234
       },
       "wrong": {
-        "f1": 0.9013,
-        "precision": 0.8348,
-        "recall": 0.9792,
-        "support": 289
+        "f1": 0.8847,
+        "precision": 0.8116,
+        "recall": 0.9722,
+        "support": 288
       }
     },
-    "transactions": 7348
+    "transactions": 7344
   },
   "ecommerce": {
     "accuracy": 0.978,
@@ -161,7 +161,7 @@
     "transactions": 91
   },
   "hospital_admin": {
-    "accuracy": 0.9812,
+    "accuracy": 0.9953,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -188,8 +188,8 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 412,
-        "wrong": 8
+        "success": 418,
+        "wrong": 2
       },
       "wrong": {
         "errored": 0,
@@ -204,7 +204,7 @@
     },
     "held_out_templates": 11,
     "loop_similarity": "embedding",
-    "macro_f1": 0.7952,
+    "macro_f1": 0.9274,
     "model": "gbm-a902db21",
     "per_class": {
       "errored": {
@@ -226,14 +226,14 @@
         "support": 0
       },
       "success": {
-        "f1": 0.9904,
+        "f1": 0.9976,
         "precision": 1.0,
-        "recall": 0.981,
+        "recall": 0.9952,
         "support": 420
       },
       "wrong": {
-        "f1": 0.6,
-        "precision": 0.4286,
+        "f1": 0.8571,
+        "precision": 0.75,
         "recall": 1.0,
         "support": 6
       }
@@ -241,7 +241,7 @@
     "transactions": 426
   },
   "voice_agent": {
-    "accuracy": 0.9298,
+    "accuracy": 0.9649,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -268,8 +268,8 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 312,
-        "wrong": 24
+        "success": 324,
+        "wrong": 12
       },
       "wrong": {
         "errored": 0,
@@ -284,7 +284,7 @@
     },
     "held_out_templates": 8,
     "loop_similarity": "embedding",
-    "macro_f1": 0.6482,
+    "macro_f1": 0.7409,
     "model": "gbm-a902db21",
     "per_class": {
       "errored": {
@@ -306,14 +306,14 @@
         "support": 0
       },
       "success": {
-        "f1": 0.963,
+        "f1": 0.9818,
         "precision": 1.0,
-        "recall": 0.9286,
+        "recall": 0.9643,
         "support": 336
       },
       "wrong": {
-        "f1": 0.3333,
-        "precision": 0.2,
+        "f1": 0.5,
+        "precision": 0.3333,
         "recall": 1.0,
         "support": 6
       }

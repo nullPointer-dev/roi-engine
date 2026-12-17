@@ -458,8 +458,12 @@ def _score_groups(
         built.append((key, cc, *build_transaction(group, cc, at, similarity)))
 
     prepare = getattr(clf, "prepare", None)
-    if prepare is not None:
-        texts = [(t, ctx) for key, cc, _, ctx, _ in built if (t := ml_text_of(ctx, cc))]
+    if prepare is not None:  # only what a rule hands to the classifier
+        texts = [
+            (t, ctx)
+            for key, cc, _, ctx, _ in built
+            if key not in labels and (t := ml_text_of(ctx, cc)) and reaches_classifier(ctx, cc)
+        ]
         if texts:
             prepare(texts)
     _prepare_judge(judge, clf, built, labels)

@@ -42,6 +42,7 @@ from typing import Any
 
 from roi_engine.classify import Prediction, request_of_signal
 from roi_engine.config.schema import BEHAVIOURS, MLFeatures
+from roi_engine.loops.text import normalise
 from roi_engine.models import ModelStamp, Outcome
 
 Encoder = Callable[[list[str]], Any]
@@ -93,8 +94,10 @@ def embedding_matrix(
 ) -> Any:
     import numpy as np
 
-    req = np.asarray(encode(rows.request), dtype=np.float32)
-    rep = np.asarray(encode(rows.reply), dtype=np.float32)
+    # Normalised as loop detection normalises turns, so a request's vector comes from
+    # the loop cache (MiniLM is uncased, so little changes but the cache key).
+    req = np.asarray(encode([normalise(t) for t in rows.request]), dtype=np.float32)
+    rep = np.asarray(encode([normalise(t) for t in rows.reply]), dtype=np.float32)
     empty = np.array([not r for r in rows.request])
     req[empty] = 0.0
     cos = (req * rep).sum(axis=1, keepdims=True)
@@ -420,11 +423,16 @@ class ModelClassifier:
             [(k[0], k[1], k[2], dict(zip(BEHAVIOURS, k[3:], strict=True))) for k in keys]
         )
         full, twin = self.model.raw(rows, self.encode)
+        calibrated = np.zeros(len(keys))
+        for industry in {k[0] for k in keys}:  # one calibrator call per industry
+            idx = np.array([i for i, k in enumerate(keys) if k[0] == industry])
+            calibrated[idx] = self.model.industries[industry].calibrator(np.asarray(full)[idx])
         for i, key in enumerate(keys):
             im = self.model.industries[key[0]]
-            p = float(im.calibrator(np.array([full[i]]))[0])
             text_leans_wrong = None if twin is None else bool(twin[i] >= 0.5)
-            self._cache[key] = self._prediction(p, text_leans_wrong, im.thresholds)
+            self._cache[key] = self._prediction(
+                float(calibrated[i]), text_leans_wrong, im.thresholds
+            )
 
     def predict(self, text: str, ctx: Mapping[str, Any]) -> Prediction | None:
         key = self._key(text, ctx)
