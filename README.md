@@ -4,9 +4,10 @@ Scores every transaction a system processes: its outcome (success, wrong, looped
 or no answer), the infra and labour cost it caused, the value or penalty of that outcome,
 and its ROI. Everything industry-specific lives in versioned YAML under `configs/`.
 
-Work in progress: phase 3 of 5 (engine, API, ingestion, demo data, and the dashboard's
-Overview, Compare, Transactions and Costs). See `docs/PLAN.md` for the plan and
-`DECISIONS.md` for every design decision.
+Work in progress: phase 4 of 5 (engine, API, ingestion, demo data, the dashboard's
+Overview, Compare, Transactions, Costs, Config and Review, embedding loop detection,
+the wrong classifier and its evaluation, insights, and an industry added from YAML
+alone). See `docs/PLAN.md` for the plan and `DECISIONS.md` for every design decision.
 
 ## Run it
 
@@ -28,6 +29,11 @@ make lint test bench
 
 After changing an API response model, run `make openapi` to refresh the frontend's
 generated types; a test fails until you do.
+
+The wrong classifier is trained on the demo generator's labelled replies and evaluated on
+templates it never saw: `make train evaluate` rewrites `models/`, which `GET /ml/metrics`
+and the Review page serve. Loop detection uses MiniLM sentence embeddings when they load
+(the Docker image bakes the model in) and difflib otherwise (`EMBEDDINGS=off`).
 
 The demo data covers the 90 days ending on `DEMO_END_DATE` (2026-12-15 by default) with a
 fixed random seed, so it shows the same transactions and stories whenever you run it:

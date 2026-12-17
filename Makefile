@@ -1,5 +1,5 @@
 # Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
-.PHONY: install run web seed test lint bench schema openapi validate up down
+.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down
 
 FRONTEND := $(wildcard frontend/package.json)
 
@@ -43,6 +43,12 @@ schema:
 openapi:
 	uv run python scripts/export_openapi.py
 	cd frontend && npm run gen:api
+
+train:
+	uv run python scripts/train.py
+
+evaluate:
+	uv run python scripts/evaluate.py
 
 validate:
 	uv run roi config validate configs
