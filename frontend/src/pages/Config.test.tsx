@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { API, shellHandlers, summary, totals } from "../test/fixtures";
 import { renderApp } from "../test/render";
 import { server } from "../test/server";
+import { MINUS } from "../lib/format";
 
 const YAML =
   "version: 2\neffective_from: 2026-11-01\nvalue_rules:\n  - {id: loop, outcome: looped, value: -90}\n";
@@ -138,7 +139,13 @@ describe("config", () => {
     expect(screen.getByRole("combobox", { name: "Value or penalty" })).toHaveDisplayValue(
       "Any type, looped",
     );
-    fireEvent.change(slider, { target: { value: "-120" } });
+    // Smallest penalty on the left, largest on the right: the slider runs on its size.
+    expect(slider).toHaveAttribute("min", "45");
+    expect(slider).toHaveAttribute("max", "225");
+    const ends = slider.parentElement!.querySelectorAll(".panel__head .note.fig");
+    expect([...ends].map((e) => e.textContent)).toEqual([`${MINUS}₹45.00`, `${MINUS}₹225.00`]);
+    fireEvent.change(slider, { target: { value: "120" } });
+    expect(slider).toHaveAttribute("aria-valuetext", `${MINUS}₹120.00`);
     // 100 loops x 30 more each: net return 10,000 falls to 7,000
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")[1]).toHaveTextContent("₹10,000.00₹7,000.00");

@@ -294,8 +294,11 @@ function ImpactPanel({ live }: { live: number | null }) {
   const next = g.config.latest_version + 1;
   const m = g.money;
 
-  const lo = Math.round(Math.min(current * 0.5, current * 2.5));
-  const hi = Math.round(Math.max(current * 0.5, current * 2.5));
+  // The slider runs on the amount's size, so for a penalty the smallest sits on the
+  // left and the largest on the right; the sign is put back on every value it gives.
+  const sign = current < 0 ? -1 : 1;
+  const lo = Math.round(Math.abs(current) * 0.5);
+  const hi = Math.round(Math.abs(current) * 2.5);
   const stepSize = Math.max(1, Math.round(Math.abs(current) / 30));
 
   const check = async () => {
@@ -404,18 +407,19 @@ function ImpactPanel({ live }: { live: number | null }) {
                   min={lo}
                   max={hi}
                   step={stepSize}
-                  value={value}
+                  value={Math.abs(value)}
+                  aria-valuetext={money(value, m, { scale: NO_SCALE, sign: true })}
                   onChange={(e) => {
-                    setPicked(Number(e.target.value));
+                    setPicked(sign * Number(e.target.value));
                     setStep(null);
                   }}
                 />
                 <div className="panel__head">
-                  <span className="note fig">{money(lo, m, { scale: NO_SCALE })}</span>
+                  <span className="note fig">{money(sign * lo, m, { scale: NO_SCALE })}</span>
                   <span className="note">
                     v{live} uses {money(current, m, { scale: NO_SCALE })}
                   </span>
-                  <span className="note fig">{money(hi, m, { scale: NO_SCALE })}</span>
+                  <span className="note fig">{money(sign * hi, m, { scale: NO_SCALE })}</span>
                 </div>
               </div>
               <table className="statement">
