@@ -108,7 +108,7 @@ describe("transactions", () => {
       "/transactions?industry=alpha_ops&period=2026-11&handling_mode=ai_only&week=2026-11-09",
     );
     expect(
-      await screen.findByText(/Also filtered by handled by Ai only, week of 9 November/),
+      await screen.findByText(/Also filtered by handled by AI only, week of 9 November/),
     ).toBeInTheDocument();
   });
 

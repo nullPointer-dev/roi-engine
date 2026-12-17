@@ -17,6 +17,7 @@ import {
   type Dim,
   dim,
   DIMENSIONS,
+  fresh,
   groupKey,
   heat,
   type Metric,
@@ -146,9 +147,14 @@ function Pivot({
 }) {
   const g = useGlobal();
   const period = rows === "week" || cols === "week" ? "week" : "day";
-  const both = useSummary(g.scope({ group_by: `${groupKey(rows)},${groupKey(cols)}`, period }));
-  const byRow = useSummary(g.scope({ group_by: groupKey(rows), period }));
-  const byCol = useSummary(g.scope({ group_by: groupKey(cols), period }));
+  // A query keeps its previous response while the next one loads; a response for other
+  // dimensions must never be read with these, or its keys come out empty.
+  const both = fresh(
+    useSummary(g.scope({ group_by: `${groupKey(rows)},${groupKey(cols)}`, period })),
+    [groupKey(rows), groupKey(cols)],
+  );
+  const byRow = fresh(useSummary(g.scope({ group_by: groupKey(rows), period })), [groupKey(rows)]);
+  const byCol = fresh(useSummary(g.scope({ group_by: groupKey(cols), period })), [groupKey(cols)]);
   const name = (d: Dim, v: string | null) => valueLabel(d, v, g.labels, g.money.locale);
 
   const cells: Cell[] = (both.data?.rows ?? []).map((r) => ({

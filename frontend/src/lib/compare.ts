@@ -126,3 +126,13 @@ export function outcomeHeadline(
   if (worst.net_multiple <= 1) return `${lead} costs less than ${base}`;
   return `${lead} costs ${x} times ${base}, so fix ${many} first`;
 }
+
+/** The query as it stands for these dimensions: a response grouped otherwise is still loading. */
+export function fresh<Q extends { data: S["SummaryOut"] | undefined; isPending: boolean }>(
+  query: Q,
+  groupBy: string[],
+): Q {
+  const got = query.data?.group_by ?? [];
+  const same = got.length === groupBy.length && groupBy.every((d) => got.includes(d));
+  return same || !query.data ? query : { ...query, data: undefined, isPending: true };
+}

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { API, group, outcomes, shellHandlers, summary, totals } from "../test/fixtures";
@@ -13,10 +13,26 @@ const gain = { value: 500, infra: 100, labour: 0, count: 10 }; // +40 a transact
 function serve(seen: URLSearchParams[] = []) {
   server.use(
     ...shellHandlers(),
-    http.get(`${API}/roi/summary`, ({ request }) => {
+    http.get(`${API}/roi/summary`, async ({ request }) => {
       const q = new URL(request.url).searchParams;
       seen.push(q);
       const by = q.get("group_by");
+      if (by?.includes("handling_mode")) {
+        await delay(150);
+        const modes =
+          by === "handling_mode"
+            ? [
+                group({ handling_mode: "ai_only" }, gain),
+                group({ handling_mode: "human_only" }, loss),
+              ]
+            : [
+                group({ handling_mode: "ai_only", channel: "web" }, gain),
+                group({ handling_mode: "human_only", channel: "web" }, loss),
+              ];
+        return HttpResponse.json(
+          summary({ group_by: by.split(","), rows: modes, total: totals(gain) }),
+        );
+      }
       const rows =
         by === "journey,channel"
           ? [
@@ -92,6 +108,19 @@ describe("compare", () => {
     );
   });
 
+  it("never reads a response grouped by the old dimensions while the new one loads", async () => {
+    serve();
+    renderApp("/compare?industry=alpha_ops&period=2026-11");
+    await screen.findByRole("heading", { name: "Journey A loses money on every channel" });
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Rows" }), "handling_mode");
+    // While the new grouping loads, the old journey rows must not reappear as empty keys.
+    expect(screen.queryByRole("rowheader", { name: "Not set" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("rowheader", { name: "None" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("rowheader", { name: "AI only" })).toBeInTheDocument();
+    expect(screen.queryByRole("rowheader", { name: "Not set" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("rowheader", { name: "None" })).not.toBeInTheDocument();
+  });
+
   it("compares outcomes with the chosen baseline", async () => {
     const seen = serve();
     renderApp("/compare?industry=alpha_ops&period=2026-11");
@@ -106,7 +135,7 @@ describe("compare", () => {
     renderApp("/compare?industry=alpha_ops&period=2026-11");
     expect(
       await screen.findByRole("heading", {
-        name: "Journey A: Human only returns the most per transaction",
+        name: "Journey A: A person only returns the most per transaction",
       }),
     ).toBeInTheDocument();
     expect(screen.getByText("Recommended")).toBeInTheDocument();

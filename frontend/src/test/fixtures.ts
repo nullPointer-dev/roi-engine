@@ -53,7 +53,12 @@ export function config(over: Partial<S["ConfigSummary"]> = {}): S["ConfigSummary
       { label: "errored", outcome: "errored", custom: false },
       { label: "no_answer", outcome: "no_answer", custom: false },
     ],
-    labels: { journey_a: "Journey A", team_l1: "Team L1" },
+    labels: {
+      journey_a: "Journey A",
+      team_l1: "Team L1",
+      ai_only: "AI only",
+      human_only: "A person only",
+    },
     baseline_outcome: "errored",
     team_value_split: "cost_share",
     counts: { transaction_types: 2, outcome_categories: 5, cost_drivers: 3, value_rules: 4 },
