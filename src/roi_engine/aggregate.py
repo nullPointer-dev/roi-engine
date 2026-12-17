@@ -118,7 +118,8 @@ def bucket(ts: datetime, period: Period, tz: str) -> str:
     return local.strftime("%Y-%m")
 
 
-def _key_fn(by: str, period: Period, tz: str) -> Callable[[Result], str | None]:
+def key_fn(by: str, period: Period, tz: str) -> Callable[[Result], str | None]:
+    """How a result is keyed for one dimension (`period` in the config's timezone)."""
     if by == "period":
         return lambda r: bucket(r.ts, period, tz)
     if by not in GROUPABLE:
@@ -139,7 +140,7 @@ def group(
     """Totals per combination of up to two dimensions."""
     if len(by) > 2:
         raise ValueError("group by at most two dimensions")
-    keys = [_key_fn(b, period, tz) for b in by]
+    keys = [key_fn(b, period, tz) for b in by]
     out: dict[tuple[str | None, ...], Totals] = defaultdict(Totals)
     for r in results:
         out[tuple(k(r) for k in keys)].add(r)

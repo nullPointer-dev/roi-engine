@@ -36,7 +36,8 @@ import { amount, count, money, NO_SCALE, percent, scaleFor, unitName } from "../
 import { type Bucket, BUCKETS, useGlobal } from "../lib/global";
 import {
   anomalyHeadline,
-  changePhrase,
+  comparedWith,
+  comparePhrase,
   clickedIndex,
   headlineMoney,
   isPartial,
@@ -49,11 +50,24 @@ import { viz } from "../lib/viz";
 
 export function OverviewPage() {
   const g = useGlobal();
-  const [params, setParams] = useSearchParams();
-
   if (!g.period || !g.range) return <NoDataYet />;
   const month = monthName(g.period, g.money.locale);
   const before = monthName(previousMonth(g.period), g.money.locale);
+  return <Overview month={month} before={before} range={g.range} />;
+}
+
+function Overview({
+  month,
+  before,
+  range,
+}: {
+  month: string;
+  before: string;
+  range: { from: string; to: string };
+}) {
+  const g = useGlobal();
+  const [params, setParams] = useSearchParams();
+  const basis = useSummary(g.scope()).data?.previous_basis;
 
   const setBucket = (b: Bucket) =>
     setParams((prev) => {
@@ -67,7 +81,7 @@ export function OverviewPage() {
     <main className="page">
       <PageHead
         title="Overview"
-        sub={`${g.config.label} transactions from ${rangeLabel(g.range.from, g.range.to, g.money.locale)}, compared with ${before}.`}
+        sub={`${g.config.label} transactions from ${rangeLabel(range.from, range.to, g.money.locale)}, compared with ${comparedWith(before, basis)}.`}
         tools={
           <Seg
             label="Time bucket"
@@ -228,11 +242,13 @@ function StatementBody({
         total={{
           key: "net",
           label: "Net return",
-          detail: changePhrase(
+          detail: comparePhrase(
             t.net,
             s.previous?.count ? s.previous.net : null,
+            s.previous_as_booked?.count ? s.previous_as_booked.net : null,
             g.money.locale,
             before,
+            s.previous_basis,
           ),
           figure: fmt(t.net),
           share: Math.abs(t.net) / top,

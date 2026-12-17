@@ -94,7 +94,7 @@ strict = true
 
 [[tool.mypy.overrides]]
 # The ML extra ships no type information.
-module = ["sklearn.*", "joblib", "sentence_transformers", "fastembed"]
+module = ["sklearn.*", "joblib", "fastembed"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

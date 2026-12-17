@@ -54,6 +54,28 @@ describe("overview", () => {
     expect(within(statement).getByText("Scored with alpha_ops config v2")).toBeInTheDocument();
   });
 
+  it("compares with the previous month at the current prices, and as booked", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/roi/summary`, () =>
+        HttpResponse.json(
+          summary({
+            previous: summary().previous,
+            previous_as_booked: { ...summary().previous!, net: 339000 },
+            previous_basis: { version: 5, repriced: true, versions_as_booked: [2] },
+          }),
+        ),
+      ),
+    );
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    expect(await screen.findByText(/compared with October at v5 prices\./)).toBeInTheDocument();
+    const statement = await screen.findByRole("region", { name: "November statement" });
+    const net = within(statement)
+      .getAllByRole("row")
+      .find((r) => r.textContent?.includes("Net return"));
+    expect(net?.textContent).toMatch(/on October at v5 prices; up 100\.0% as booked/);
+  });
+
   it("links every outcome count to its transactions", async () => {
     serve();
     renderApp("/?industry=alpha_ops&period=2026-11");

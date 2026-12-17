@@ -18,6 +18,34 @@ export function changePhrase(
   return `${change < 0 ? "Down" : "Up"} ${percent(Math.abs(change), locale, { digits: 1 })} on ${against}`;
 }
 
+/** How the previous window was priced for the comparison (from the summary). */
+export type PreviousBasis = { version: number | null; repriced: boolean } | null | undefined;
+
+/** "October", or "October at v5 prices" when October was re-priced at the current version. */
+export function comparedWith(before: string, basis: PreviousBasis): string {
+  return basis?.repriced && basis.version != null
+    ? `${before} at v${basis.version} prices`
+    : before;
+}
+
+/** The change on the previous window like for like, then as booked when that differs:
+ * "Down 2.2% on October at v5 prices; up 473.0% as booked". */
+export function comparePhrase(
+  now: number,
+  like: number | null | undefined,
+  booked: number | null | undefined,
+  locale: string,
+  before: string,
+  basis: PreviousBasis,
+): string | null {
+  const main = changePhrase(now, like, locale, comparedWith(before, basis));
+  if (!main || !basis?.repriced) return main;
+  const asBooked = changePhrase(now, booked, locale, "");
+  if (!asBooked) return main;
+  const words = asBooked.replace(/ (on|with) $/, "");
+  return `${main}; ${words.charAt(0).toLowerCase()}${words.slice(1)} as booked`;
+}
+
 /** A bucket on the trend. `days` and `of` mark a partial week at the period's edges. */
 export type TrendPoint = { bucket: string; net: number; days?: number; of?: number };
 

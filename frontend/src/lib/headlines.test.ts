@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MINUS } from "./format";
-import { changePhrase, trendHeadline, weekDays } from "./headlines";
+import { changePhrase, comparedWith, comparePhrase, trendHeadline, weekDays } from "./headlines";
 
 const INR = { currency: "INR", locale: "en-IN" };
 
@@ -51,5 +51,22 @@ describe("headlines", () => {
     expect(changePhrase(120, 100, "en-IN", "October")).toBe("Up 20.0% on October");
     expect(changePhrase(-50, -100, "en-IN", "October")).toBe("Up 50.0% on October");
     expect(changePhrase(1, null, "en-IN", "October")).toBeNull();
+  });
+
+  it("says when the previous period was re-priced, and gives the as-booked change too", () => {
+    const repriced = { version: 5, repriced: true };
+    expect(comparedWith("October", repriced)).toBe("October at v5 prices");
+    expect(comparedWith("October", { version: 5, repriced: false })).toBe("October");
+    expect(comparePhrase(98, 100, 20, "en-IN", "October", repriced)).toBe(
+      "Down 2.0% on October at v5 prices; up 390.0% as booked",
+    );
+    expect(comparePhrase(100, 100, 50, "en-IN", "October", repriced)).toBe(
+      "Level with October at v5 prices; up 100.0% as booked",
+    );
+    // booked at the same version: one change, no basis to name
+    expect(comparePhrase(120, 100, 100, "en-IN", "October", { version: 5, repriced: false })).toBe(
+      "Up 20.0% on October",
+    );
+    expect(comparePhrase(1, null, 5, "en-IN", "October", repriced)).toBeNull();
   });
 });

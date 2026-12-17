@@ -23,6 +23,7 @@ from roi_api.schemas import (
     OpenOut,
     OutcomeEconomicsRow,
     OutcomesOut,
+    PreviousBasis,
     SummaryOut,
     TeamRow,
     TeamsOut,
@@ -31,6 +32,7 @@ from roi_api.schemas import (
     totals_out,
 )
 from roi_api.services import aggregates as agg
+from roi_api.services import like_for_like
 from roi_api.services.configs import DbSource, live_version
 from roi_engine.aggregate import OPEN, Totals, outcome_rows
 from roi_engine.config.schema import IndustryConfig
@@ -68,17 +70,16 @@ def summary(
     period: PeriodQ = "day",
 ) -> SummaryOut:
     """Totals and ROI (sum of net over sum of cost) for any two dimensions, including
-    owner team and time period, with the previous equal window for deltas."""
+    owner team and time period, with the previous window for deltas. The previous
+    window is compared like for like: re-priced under the version that priced the
+    current one, with the as-booked figures alongside."""
     cfg = _config(session, f.industry)
     by = [d for d in group_by.split(",") if d]
     try:
         rows = agg.group(session, f, by, period) if by else {}
     except ValueError as exc:
         raise _bad(exc) from None
-    prev_f = f.previous()
-    prev_rows = (
-        agg.group(session, prev_f, by, period) if (by and prev_f and "period" not in by) else {}
-    )
+    prev = like_for_like.previous(session, f, by, period)
     ordered = sorted(rows.items(), key=lambda kv: -kv[1].cost)
     if "team" in by:
         by = ["team", *[d for d in by if d != "team"]]
@@ -88,12 +89,21 @@ def summary(
         group_by=by,
         period=period,
         total=totals_out(agg.totals(session, f)),
-        previous=totals_out(agg.totals(session, prev_f)) if prev_f else None,
+        previous=totals_out(prev.total) if prev else None,
+        previous_as_booked=totals_out(prev.as_booked) if prev else None,
+        previous_basis=PreviousBasis(
+            version=prev.version, repriced=prev.repriced, versions_as_booked=prev.versions_as_booked
+        )
+        if prev
+        else None,
         rows=[
             GroupRow(
                 key=dict(zip(by, key, strict=True)),
                 totals=totals_out(t),
-                previous=totals_out(prev_rows[key]) if key in prev_rows else None,
+                previous=totals_out(prev.rows[key]) if prev and key in prev.rows else None,
+                previous_as_booked=totals_out(prev.as_booked_rows[key])
+                if prev and key in prev.as_booked_rows
+                else None,
             )
             for key, t in ordered
         ],

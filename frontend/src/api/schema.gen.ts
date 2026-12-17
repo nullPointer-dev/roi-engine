@@ -465,7 +465,9 @@ export interface paths {
         /**
          * Summary
          * @description Totals and ROI (sum of net over sum of cost) for any two dimensions, including
-         *     owner team and time period, with the previous equal window for deltas.
+         *     owner team and time period, with the previous window for deltas. The previous
+         *     window is compared like for like: re-priced under the version that priced the
+         *     current one, with the as-booked figures alongside.
          */
         get: operations["summary_roi_summary_get"];
         put?: never;
@@ -934,6 +936,7 @@ export interface components {
                 [key: string]: string | null;
             };
             previous?: components["schemas"]["TotalsOut"] | null;
+            previous_as_booked?: components["schemas"]["TotalsOut"] | null;
             totals: components["schemas"]["TotalsOut"];
         };
         /** HTTPValidationError */
@@ -1203,6 +1206,18 @@ export interface components {
              * @description A draft's YAML, not yet saved.
              */
             yaml?: string | null;
+        };
+        /**
+         * PreviousBasis
+         * @description How the previous window is priced for the comparison.
+         */
+        PreviousBasis: {
+            /** Repriced */
+            repriced: boolean;
+            /** Version */
+            version: number | null;
+            /** Versions As Booked */
+            versions_as_booked: number[];
         };
         /** PublishRequest */
         PublishRequest: {
@@ -1488,6 +1503,8 @@ export interface components {
             /** Period */
             period: string;
             previous: components["schemas"]["TotalsOut"] | null;
+            previous_as_booked?: components["schemas"]["TotalsOut"] | null;
+            previous_basis?: components["schemas"]["PreviousBasis"] | null;
             /** Rows */
             rows: components["schemas"]["GroupRow"][];
             total: components["schemas"]["TotalsOut"];

@@ -966,6 +966,16 @@
               }
             ]
           },
+          "previous_as_booked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TotalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "totals": {
             "$ref": "#/components/schemas/TotalsOut"
           }
@@ -1818,6 +1828,40 @@
           }
         },
         "title": "PreviewRequest",
+        "type": "object"
+      },
+      "PreviousBasis": {
+        "description": "How the previous window is priced for the comparison.",
+        "properties": {
+          "repriced": {
+            "title": "Repriced",
+            "type": "boolean"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "versions_as_booked": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Versions As Booked",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version",
+          "repriced",
+          "versions_as_booked"
+        ],
+        "title": "PreviousBasis",
         "type": "object"
       },
       "PublishRequest": {
@@ -2750,6 +2794,26 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/TotalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_as_booked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TotalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviousBasis"
               },
               {
                 "type": "null"
@@ -7067,7 +7131,7 @@
     },
     "/roi/summary": {
       "get": {
-        "description": "Totals and ROI (sum of net over sum of cost) for any two dimensions, including\nowner team and time period, with the previous equal window for deltas.",
+        "description": "Totals and ROI (sum of net over sum of cost) for any two dimensions, including\nowner team and time period, with the previous window for deltas. The previous\nwindow is compared like for like: re-priced under the version that priced the\ncurrent one, with the as-booked figures alongside.",
         "operationId": "summary_roi_summary_get",
         "parameters": [
           {

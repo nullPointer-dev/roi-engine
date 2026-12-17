@@ -379,6 +379,18 @@ class GroupRow(BaseModel):
     key: dict[str, str | None]
     totals: TotalsOut
     previous: TotalsOut | None = None
+    """The previous window like for like (see `SummaryOut.previous_basis`)."""
+    previous_as_booked: TotalsOut | None = None
+
+
+class PreviousBasis(BaseModel):
+    """How the previous window is priced for the comparison."""
+
+    version: int | None
+    """The config version it is priced at: the one that priced the current window."""
+    repriced: bool
+    """True when it was booked under other versions and has been re-scored at `version`."""
+    versions_as_booked: list[int]
 
 
 class SummaryOut(BaseModel):
@@ -388,7 +400,11 @@ class SummaryOut(BaseModel):
     period: str
     total: TotalsOut
     previous: TotalsOut | None
-    """The same filters over the equally long window just before (when from and to are set)."""
+    """The same filters over the window just before (when from and to are set), like for
+    like: at the prices of the version that priced the current window."""
+    previous_as_booked: TotalsOut | None = None
+    """The previous window as its results were booked, under their own versions."""
+    previous_basis: PreviousBasis | None = None
     rows: list[GroupRow]
 
 

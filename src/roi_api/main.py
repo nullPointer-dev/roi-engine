@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, sessionmaker
 import roi_engine
 from roi_api.db.session import make_engine, session_factory
 from roi_api.routers import configs, costs, ingest, insights, ml, review, roi, transactions
+from roi_api.services import ml as ml_models
 from roi_api.services.configs import ConflictError, NotFoundError
 from roi_api.services.scoring import sweep_idle
 from roi_api.settings import get_settings
@@ -33,6 +34,11 @@ async def _sweeper(factory: sessionmaker[Session], every: int) -> None:
             log.exception("idle sweep failed")
 
 
+def _warm_models() -> None:
+    ml_models.similarity()
+    ml_models.classifier()
+
+
 def create_app(
     factory: sessionmaker[Session] | None = None, *, sweep_seconds: int | None = None
 ) -> FastAPI:
@@ -43,7 +49,11 @@ def create_app(
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         task = asyncio.create_task(_sweeper(factory, every)) if every > 0 else None
+        # Load the embedding model and classifiers in the background, so the first
+        # request that scores (or re-prices a window) does not wait for them.
+        warm = asyncio.create_task(asyncio.to_thread(_warm_models))
         yield
+        warm.cancel()
         if task:
             task.cancel()
 
