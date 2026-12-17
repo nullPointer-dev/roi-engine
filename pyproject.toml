@@ -74,8 +74,9 @@ plugins = ["pydantic.mypy"]
 warn_unused_configs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
-mypy_path = "src"
-packages = ["roi_engine", "roi_api", "roi_cli"]
+mypy_path = ["src", "sdk"]
+files = ["src", "sdk", "examples"]
+explicit_package_bases = true
 
 [[tool.mypy.overrides]]
 module = "roi_engine.*"
