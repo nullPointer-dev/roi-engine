@@ -1,41 +1,6 @@
-/** Words for a receipt: the evidence behind a rule, and a cost line's units and rate. */
-import { MINUS, money, type Money, NO_SCALE } from "./format";
+/** Words for a receipt: a cost line's units and rate. (Conditions come in words from the API.) */
+import { money, type Money, NO_SCALE } from "./format";
 import { humanise } from "./labels";
-
-const SYMBOLS: Record<string, string> = {
-  eq: "=",
-  neq: "≠",
-  gt: ">",
-  gte: "≥",
-  lt: "<",
-  lte: "≤",
-  in: "in",
-};
-
-function value(v: unknown, locale: string): string {
-  if (typeof v === "number") {
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
-      .format(v)
-      .replace("-", MINUS);
-  }
-  if (typeof v === "boolean") return v ? "true" : "false";
-  if (Array.isArray(v)) return v.map((x) => value(x, locale)).join(", ");
-  return v == null ? "missing" : String(v);
-}
-
-export type Evidence = {
-  field: string;
-  op: string;
-  value: unknown;
-  actual: unknown;
-  held: boolean;
-};
-
-/** "loop_score 0.91 ≥ 0.85": the value the transaction had, against the rule's. */
-export function evidenceText(e: Evidence, locale: string): string {
-  if (e.op === "exists") return e.held ? `${e.field} is present` : `${e.field} is missing`;
-  return `${e.field} ${value(e.actual, locale)} ${SYMBOLS[e.op] ?? e.op} ${value(e.value, locale)}`;
-}
 
 /** Generic unit words a signal name may carry, and how a receipt writes them. */
 const UNITS: [RegExp, string][] = [

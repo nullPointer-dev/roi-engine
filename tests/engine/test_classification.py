@@ -50,7 +50,7 @@ def test_classification_rules():
     # rules run in order: the first match wins even when a later rule also matches
     r = one([event("t", code=503, done=True)])
     assert (r.outcome, r.rule_id, r.method) == (Outcome.ERRORED, "first", Method.RULE)
-    assert r.reason == "code >= 500"
+    assert r.reason == "code of at least 500"  # in words, from the config's labels
     assert r.status is Status.FINAL
     r = one([event("t", code=200, done=True)])
     assert (r.outcome, r.rule_id) == (Outcome.SUCCESS, "second")

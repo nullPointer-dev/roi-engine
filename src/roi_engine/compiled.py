@@ -18,9 +18,10 @@ from roi_engine.config.schema import (
     IndustryConfig,
     ValueRule,
 )
-from roi_engine.dsl import Predicate, compile_condition, describe
+from roi_engine.dsl import Predicate, compile_condition
 from roi_engine.formula import Formula, parse_value
 from roi_engine.models import Outcome
+from roi_engine.phrasing import Phrasebook
 
 
 @dataclass(slots=True, frozen=True)
@@ -87,13 +88,14 @@ def compile_config(rc: ResolvedConfig) -> CompiledConfig:
         return cached
     cfg = rc.config
     custom = frozenset(cfg.outcomes.custom_labels)
+    phrases = Phrasebook.of(cfg)
     rules = [
         CompiledRule(
             rule=r,
             predicate=compile_condition(r.when),
             outcome=cfg.outcome_of(r.outcome),
             custom_label=r.outcome if r.outcome in custom else None,
-            reason=r.reason or describe(r.when),
+            reason=r.reason or phrases.criterion(r.when),
         )
         for r in cfg.classification.rules
     ]

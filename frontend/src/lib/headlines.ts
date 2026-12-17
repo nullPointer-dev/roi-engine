@@ -18,6 +18,26 @@ export function changePhrase(
   return `${change < 0 ? "Down" : "Up"} ${percent(Math.abs(change), locale, { digits: 1 })} on ${against}`;
 }
 
+const FRACTIONS: [number, string][] = [
+  [1 / 10, "a tenth"],
+  [1 / 5, "a fifth"],
+  [1 / 4, "a quarter"],
+  [1 / 3, "a third"],
+  [2 / 5, "two fifths"],
+  [1 / 2, "half"],
+  [3 / 5, "three fifths"],
+  [2 / 3, "two thirds"],
+  [3 / 4, "three quarters"],
+  [4 / 5, "four fifths"],
+  [9 / 10, "nine tenths"],
+];
+
+/** A share in words when it is within 0.75 points of a simple fraction ("a quarter"), else a percentage. */
+export function shareWords(share: number, locale: string): string {
+  for (const [f, words] of FRACTIONS) if (Math.abs(share - f) <= 0.0075) return words;
+  return percent(share, locale);
+}
+
 /** How the previous window was priced for the comparison (from the summary). */
 export type PreviousBasis = { version: number | null; repriced: boolean } | null | undefined;
 

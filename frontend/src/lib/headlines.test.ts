@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { MINUS } from "./format";
-import { changePhrase, comparedWith, comparePhrase, trendHeadline, weekDays } from "./headlines";
+import {
+  changePhrase,
+  comparedWith,
+  comparePhrase,
+  shareWords,
+  trendHeadline,
+  weekDays,
+} from "./headlines";
 
 const INR = { currency: "INR", locale: "en-IN" };
 
@@ -51,6 +58,13 @@ describe("headlines", () => {
     expect(changePhrase(120, 100, "en-IN", "October")).toBe("Up 20.0% on October");
     expect(changePhrase(-50, -100, "en-IN", "October")).toBe("Up 50.0% on October");
     expect(changePhrase(1, null, "en-IN", "October")).toBeNull();
+  });
+
+  it("says a share in words when it is close to a simple fraction", () => {
+    expect(shareWords(0.25, "en-IN")).toBe("a quarter");
+    expect(shareWords(0.255, "en-IN")).toBe("a quarter");
+    expect(shareWords(0.5, "en-IN")).toBe("half");
+    expect(shareWords(0.21, "en-IN")).toBe("21%");
   });
 
   it("says when the previous period was re-priced, and gives the as-booked change too", () => {

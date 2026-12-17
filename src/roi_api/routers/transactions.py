@@ -31,6 +31,7 @@ from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters, filters
 from roi_engine.config.schema import AllocatedDriver
 from roi_engine.dsl import describe, explain
+from roi_engine.phrasing import Phrasebook
 
 router = APIRouter(tags=["transactions"])
 FiltersDep = Annotated[Filters, Depends(filters)]
@@ -96,18 +97,22 @@ def list_transactions(
 DIMS = ("journey", "channel", "transaction_type", "modality")
 
 
-def _rule_out(
-    rule: Any, rules: list[Any], current: ResultRow, txn: TransactionRow | None
-) -> RuleOut:
-    """The matched rule, its place in the ordered list, and the values that made it match."""
+def _rule_out(rule: Any, cfg: Any, current: ResultRow, txn: TransactionRow | None) -> RuleOut:
+    """The matched rule, its place in the ordered list, and the values that made it match,
+    in words from the config's labels."""
     ctx = dict(txn.signals) if txn else {}
     ctx.update({k: getattr(current, k) for k in DIMS})
+    rules = cfg.classification.rules
+    phrases = Phrasebook.of(cfg)
     return RuleOut(
         id=rule.id,
-        text=describe(rule.when),
+        text=phrases.criterion(rule.when),
+        condition=describe(rule.when),
         position=rules.index(rule) + 1,
         of=len(rules),
-        evidence=[EvidenceOut(**asdict(e)) for e in explain(rule.when, ctx)],
+        evidence=[
+            EvidenceOut(**asdict(e), text=phrases.evidence(e)) for e in explain(rule.when, ctx)
+        ],
     )
 
 
@@ -155,7 +160,7 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         infra=current.infra,
         labour=current.labour,
         reason=current.reason,
-        rule=_rule_out(rule, cfg.classification.rules, current, txn) if rule else None,
+        rule=_rule_out(rule, cfg, current, txn) if rule else None,
         value_rule=ValueRuleOut(
             id=value_rule.id or "",
             type=value_rule.type,

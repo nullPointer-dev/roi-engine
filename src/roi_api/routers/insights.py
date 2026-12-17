@@ -11,7 +11,7 @@ from roi_api.routers.transactions import FiltersDep
 from roi_api.schemas import AnomalyOut, InsightsOut, ScenarioOut
 from roi_api.services import insights as svc
 from roi_api.services.configs import DbSource, live_version
-from roi_engine.dsl import describe
+from roi_engine.phrasing import Phrasebook
 
 router = APIRouter(tags=["insights"])
 
@@ -27,10 +27,11 @@ def get_insights(industry: str, session: SessionDep, f: FiltersDep) -> InsightsO
     f.industry = industry
     cfg = live.config
     by_id = {s.id: s for s in cfg.insights.scenarios}
+    phrases = Phrasebook.of(cfg)
 
     def trigger(sid: str) -> str | None:
         t = by_id[sid].trigger
-        return describe(t) if t is not None else None
+        return phrases.predicate(t) if t is not None else None
 
     return InsightsOut(
         industry=industry,
@@ -38,7 +39,7 @@ def get_insights(industry: str, session: SessionDep, f: FiltersDep) -> InsightsO
         scenarios=[
             ScenarioOut(
                 **asdict(r),
-                segment=describe(by_id[r.id].segment),
+                segment=phrases.modifier(by_id[r.id].segment),
                 trigger=trigger(r.id),
                 segment_filters=svc.segment_filters(by_id[r.id].segment),
                 assumed=by_id[r.id].assume.economics_of,

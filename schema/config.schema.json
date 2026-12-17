@@ -1076,6 +1076,45 @@
       "title": "Scenario",
       "type": "object"
     },
+    "SignalLabel": {
+      "additionalProperties": false,
+      "description": "How a signal reads in a sentence. `noun` names it (\"similarity between turns\");\n`verb` says it as something transactions do, for counts and yes/no signals\n(\"repeat a step\", \"time out\"); `unit` follows its numbers (\"min\").",
+      "properties": {
+        "noun": {
+          "title": "Noun",
+          "type": "string"
+        },
+        "verb": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verb"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        }
+      },
+      "required": [
+        "noun"
+      ],
+      "title": "SignalLabel",
+      "type": "object"
+    },
     "SignalsConfig": {
       "additionalProperties": false,
       "properties": {
@@ -1578,6 +1617,14 @@
       },
       "description": "Display names for values such as journeys or teams.",
       "title": "Labels",
+      "type": "object"
+    },
+    "signal_labels": {
+      "additionalProperties": {
+        "$ref": "#/$defs/SignalLabel"
+      },
+      "description": "How signals read in plain-language conditions: a noun, or {noun, verb, unit}. A plain string is the noun.",
+      "title": "Signal Labels",
       "type": "object"
     },
     "currency": {

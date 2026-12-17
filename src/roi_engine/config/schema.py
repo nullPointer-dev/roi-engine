@@ -73,6 +73,20 @@ class SignalsConfig(Strict):
         return v
 
 
+class SignalLabel(Strict):
+    """How a signal reads in a sentence. `noun` names it ("similarity between turns");
+    `verb` says it as something transactions do, for counts and yes/no signals
+    ("repeat a step", "time out"); `unit` follows its numbers ("min")."""
+
+    noun: str
+    verb: str | None = None
+    unit: str | None = None
+
+
+def _signal_label(v: object) -> object:
+    return {"noun": v} if isinstance(v, str) else v
+
+
 class Lifecycle(Strict):
     terminal_when: Condition | None = None
     close_after_idle: str | None = None
@@ -318,6 +332,19 @@ class IndustryConfig(Strict):
     labels: dict[str, str] = Field(
         default_factory=dict, description="Display names for values such as journeys or teams."
     )
+    signal_labels: dict[str, SignalLabel] = Field(
+        default_factory=dict,
+        description=(
+            "How signals read in plain-language conditions: a noun, or {noun, verb, unit}. "
+            "A plain string is the noun."
+        ),
+    )
+
+    @field_validator("signal_labels", mode="before")
+    @classmethod
+    def _signal_labels(cls, v: object) -> object:
+        return {k: _signal_label(x) for k, x in v.items()} if isinstance(v, dict) else v
+
     currency: str = Field(pattern=_CURRENCY, description="The reporting currency.")
     locale: str = "en-US"
     timezone: str = "UTC"

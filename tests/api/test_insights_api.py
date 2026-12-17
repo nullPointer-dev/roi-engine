@@ -34,7 +34,10 @@ def test_insights_price_the_configs_fixes_and_flag_a_bad_day(client: TestClient)
         "/insights", params={"industry": "chatbot", "from": "2026-11-01", "to": "2026-11-30"}
     ).json()
     handoff = next(s for s in out["scenarios"] if s["id"] == "refund_handoff")
-    assert handoff["segment"] == "journey = refunds" and handoff["trigger"] == "step_repeats >= 2"
+    # in words, from the config's labels: "...transactions in the Refunds journey repeat a
+    # step twice or more", not "journey = refunds" and "step_repeats >= 2"
+    assert handoff["segment"] == "in the Refunds journey"
+    assert handoff["trigger"] == "repeat a step twice or more"
     assert handoff["segment_filters"] == {"journey": "refunds"}
     assert handoff["triggered"] == 25 and handoff["saving"] > 0
     assert handoff["assumed"] == {"handling_mode": "ai_then_human"}

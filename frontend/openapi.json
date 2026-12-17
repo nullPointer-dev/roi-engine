@@ -926,6 +926,11 @@
             "title": "Op",
             "type": "string"
           },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
           "value": {
             "title": "Value"
           }
@@ -2598,6 +2603,11 @@
       },
       "RuleOut": {
         "properties": {
+          "condition": {
+            "default": "",
+            "title": "Condition",
+            "type": "string"
+          },
           "evidence": {
             "items": {
               "$ref": "#/components/schemas/EvidenceOut"

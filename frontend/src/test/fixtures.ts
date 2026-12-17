@@ -259,10 +259,20 @@ export function receipt(id: string): S["Receipt"] {
     reason: "score >= 0.85",
     rule: {
       id: "repeat_rule",
-      text: "score >= 0.85",
+      text: "score of at least 0.85",
+      condition: "score >= 0.85",
       position: 2,
       of: 6,
-      evidence: [{ field: "score", op: "gte", value: 0.85, actual: 0.91, held: true }],
+      evidence: [
+        {
+          field: "score",
+          op: "gte",
+          value: 0.85,
+          actual: 0.91,
+          held: true,
+          text: "score 0.91, at least 0.85 needed",
+        },
+      ],
     },
     value_rule: {
       id: "r1",
@@ -419,8 +429,8 @@ export function insights(): S["InsightsOut"] {
       {
         id: "handoff",
         title: "Hand journey A to a person after two repeats",
-        segment: "journey = journey_a",
-        trigger: "step_repeats >= 2",
+        segment: "in the Journey A journey",
+        trigger: "repeat a step twice or more",
         segment_filters: { journey: "journey_a" },
         segment_count: 7076,
         segment_net: -184000,

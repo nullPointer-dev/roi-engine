@@ -126,6 +126,10 @@ describe("overview", () => {
     expect(items[0]).toHaveTextContent("₹1.12L");
     expect(items[0]).toHaveTextContent("a month");
     expect(items[0]).toHaveTextContent("Hand journey A to a person after two repeats");
+    // the conditions read in words, as the API writes them from the config's labels
+    expect(items[0]).toHaveTextContent(
+      "21% of the 7,076 transactions in the Journey A journey repeat a step twice or more; the 7,076 together lost ₹1.84L in November.",
+    );
     expect(
       within(items[0]!).getByRole("link", { name: "See the 7,076 transactions" }),
     ).toHaveAttribute("href", "/transactions?industry=alpha_ops&period=2026-11&journey=journey_a");

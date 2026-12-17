@@ -6,7 +6,7 @@
 import type { S } from "../api/client";
 import { useReceipt } from "../api/queries";
 import { instantLabel } from "../lib/dates";
-import { evidenceText, unitsText } from "../lib/receipt";
+import { unitsText } from "../lib/receipt";
 import { money, NO_SCALE, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import {
@@ -50,24 +50,25 @@ export function Receipt({ id, tenant }: { id: string | null; tenant: string | un
   );
 }
 
-function why(r: S["Receipt"], locale: string): string {
+function why(r: S["Receipt"]): string {
   const closed =
     r.state === "open"
       ? "It is still open, so this is provisional and is re-scored on every new event."
       : r.closed_by === "idle"
         ? "It closed after going quiet, with no terminal event."
         : "It closed on its terminal event.";
-  // "loop_score 0.91 ≥ 0.85, rule 2 of 6 (repeated_question)": the values it had.
+  // "Similarity between turns 0.91, at least 0.85 needed (rule 2 of 6, repeated_question)":
+  // the values it had, in words from the API.
   const rule = r.rule;
   let decided = `${r.reason.charAt(0).toUpperCase()}${r.reason.slice(1)}.`;
   if (rule && r.method === "rule") {
     const evidence = rule.evidence ?? [];
     const held = evidence.filter((e) => e.held);
-    const facts = (held.length ? held : evidence).map((e) => evidenceText(e, locale));
+    const facts = (held.length ? held : evidence).map((e) => e.text).filter(Boolean);
+    const text = facts.join("; ") || rule.text;
     const place = rule.position && rule.of ? `rule ${rule.position} of ${rule.of}` : "the rule";
-    decided = `${facts.join(" and ") || rule.text}, ${place}${rule.id ? ` (${rule.id})` : ""}.`;
+    decided = `${text.charAt(0).toUpperCase()}${text.slice(1)} (${place}${rule.id ? `, ${rule.id}` : ""}).`;
   }
-  // Evidence starts with a field name, which keeps its own case.
   return `${decided} ${closed}`;
 }
 
@@ -135,7 +136,7 @@ function Body({ r }: { r: S["Receipt"] }) {
       </div>
       <div>
         <h3>Why it ended this way</h3>
-        <p className="prose">{why(r, m.locale)}</p>
+        <p className="prose">{why(r)}</p>
         <p className="note">
           Decided by {methodPhrase(r.method)}, confidence{" "}
           {new Intl.NumberFormat(m.locale, {

@@ -32,12 +32,22 @@ import {
   previousMonth,
   rangeLabel,
 } from "../lib/dates";
-import { amount, count, money, NO_SCALE, percent, scaleFor, unitName } from "../lib/format";
+import {
+  amount,
+  count,
+  money,
+  type Money,
+  NO_SCALE,
+  percent,
+  scaleFor,
+  unitName,
+} from "../lib/format";
 import { type Bucket, BUCKETS, useGlobal } from "../lib/global";
 import {
   anomalyHeadline,
   comparedWith,
   comparePhrase,
+  shareWords,
   clickedIndex,
   headlineMoney,
   isPartial,
@@ -273,6 +283,16 @@ function StatementBody({
   );
 }
 
+/** "A quarter of the 7,076 transactions in the Billing journey repeat a step twice or
+ * more; the 7,076 together lost ₹1.84L in November." The API writes the conditions. */
+function fixSentence(s: S["ScenarioOut"], month: string, m: Money): string {
+  const n = count(s.segment_count, m.locale);
+  const result = `${s.segment_net < 0 ? "lost" : "returned"} ${headlineMoney(Math.abs(s.segment_net), m)} in ${month}`;
+  if (!s.trigger) return `The ${n} transactions ${s.segment} ${result}.`;
+  const share = shareWords(s.trigger_share, m.locale);
+  return `${share.charAt(0).toUpperCase()}${share.slice(1)} of the ${n} transactions ${s.segment} ${s.trigger}; the ${n} together ${result}.`;
+}
+
 /** Fix these first: the config's scenarios by saving, then the days that broke the pattern. */
 function FixesPanel({ month }: { month: string }) {
   const g = useGlobal();
@@ -308,13 +328,7 @@ function FixesPanel({ month }: { month: string }) {
                   </div>
                   <div>
                     <h3>{s.title}</h3>
-                    <p>
-                      {percent(s.trigger_share, m.locale)} of the {count(s.segment_count, m.locale)}{" "}
-                      transactions where {s.segment}
-                      {s.trigger ? ` meet ${s.trigger}` : ""}, and together they{" "}
-                      {s.segment_net < 0 ? "lost" : "returned"}{" "}
-                      {headlineMoney(Math.abs(s.segment_net), m)} in {month}.
-                    </p>
+                    <p>{fixSentence(s, month, m)}</p>
                     {s.segment_filters && (
                       <p className="links">
                         <Link to={g.linkTo("/transactions", s.segment_filters)}>

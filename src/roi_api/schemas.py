@@ -262,12 +262,16 @@ class EvidenceOut(BaseModel):
     actual: Any
     """What the transaction had."""
     held: bool
+    text: str = ""
+    """In words, with the value it had: `similarity between turns 0.91, at least 0.85 needed`."""
 
 
 class RuleOut(BaseModel):
     id: str | None
     text: str
-    """The rule, readable: e.g. `loop_score >= 0.85`."""
+    """The rule in words, from the config's labels: `similarity between turns of at least 0.85`."""
+    condition: str = ""
+    """The rule as written: `loop_score >= 0.85`."""
     position: int | None = None
     """Its place in the ordered rules (1-based): the first match wins."""
     of: int | None = None
@@ -585,8 +589,9 @@ class ScenarioOut(BaseModel):
     id: str
     title: str
     segment: str
-    """The segment, readable: e.g. `journey = returns`."""
+    """The segment in words, placed after a noun: `in the Billing journey`."""
     trigger: str | None
+    """What the triggered transactions do, in words: `repeat a step twice or more`."""
     segment_filters: dict[str, str] | None
     """List filters for the segment's transactions, when the segment is that simple."""
     segment_count: int

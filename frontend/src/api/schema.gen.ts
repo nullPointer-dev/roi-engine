@@ -926,6 +926,11 @@ export interface components {
             held: boolean;
             /** Op */
             op: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
             /** Value */
             value: unknown;
         };
@@ -1446,6 +1451,11 @@ export interface components {
         };
         /** RuleOut */
         RuleOut: {
+            /**
+             * Condition
+             * @default
+             */
+            condition: string;
             /** Evidence */
             evidence?: components["schemas"]["EvidenceOut"][];
             /** Id */
