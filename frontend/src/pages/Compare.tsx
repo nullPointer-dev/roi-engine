@@ -40,7 +40,7 @@ import {
   unitName,
 } from "../lib/format";
 import { useGlobal } from "../lib/global";
-import { humanise, label, OUTCOMES, outcomeMark } from "../lib/labels";
+import { humanise, inline, label, outcomeMark, OUTCOMES } from "../lib/labels";
 
 /** The two outcomes the problem statement compares against. */
 const BASELINES = ["errored", "no_answer"] as const;
@@ -426,7 +426,7 @@ function OutcomeEconomics() {
                       Net
                     </th>
                     <th scope="col" className="r" style={{ width: "14%" }}>
-                      vs {label(o.baseline, g.labels).toLowerCase()}
+                      vs {inline(label(o.baseline, g.labels))}
                     </th>
                   </tr>
                 </thead>

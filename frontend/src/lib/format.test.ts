@@ -67,3 +67,12 @@ describe("empty dimensions", () => {
     expect(valueLabel("team", null, {}, "en-IN")).toBe("Not set");
   });
 });
+
+describe("labels in running text", () => {
+  it("lower the first letter unless the word has its own capitals", async () => {
+    const { inline } = await import("./labels");
+    expect(inline("App chat")).toBe("app chat");
+    expect(inline("LLM input tokens")).toBe("LLM input tokens");
+    expect(inline("WhatsApp")).toBe("WhatsApp");
+  });
+});

@@ -18,7 +18,7 @@ import { editValue, fastPath, parseDiff } from "../lib/config";
 import { monthLabel, monthName } from "../lib/dates";
 import { count, money, NO_SCALE, percent, scaleFor } from "../lib/format";
 import { useGlobal } from "../lib/global";
-import { describeValueRule, humanise, label } from "../lib/labels";
+import { describeValueRule, humanise, inline, label } from "../lib/labels";
 
 export function ConfigPage() {
   const g = useGlobal();
@@ -95,7 +95,7 @@ function VersionsPanel({
       n: g.config.counts.outcome_categories ?? 0,
       items: g.config.outcomes.map((o) =>
         o.custom
-          ? `${label(o.label, g.labels)} (${label(o.outcome, g.labels).toLowerCase()})`
+          ? `${label(o.label, g.labels)} (${inline(label(o.outcome, g.labels))})`
           : label(o.label, g.labels),
       ),
     },

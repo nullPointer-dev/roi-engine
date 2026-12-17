@@ -24,6 +24,16 @@ export function humanise(value: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
+/**
+ * A label in running text: "App chat" reads "app chat", but a word with its own
+ * capitals ("LLM input tokens", "WhatsApp") keeps them.
+ */
+export function inline(text: string): string {
+  const first = text.split(" ")[0] ?? "";
+  if (/[A-Z]/.test(first.slice(1))) return text;
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 export function label(value: string | null | undefined, labels: Labels = {}): string {
   if (value == null || value === "") return NOT_SET;
   return labels[value] ?? humanise(value);

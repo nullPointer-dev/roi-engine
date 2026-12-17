@@ -44,7 +44,7 @@ import {
   trendHeadline,
   weekDays,
 } from "../lib/headlines";
-import { humanise, label, OUTCOMES, outcomeMark } from "../lib/labels";
+import { humanise, inline, label, outcomeMark, OUTCOMES } from "../lib/labels";
 import { viz } from "../lib/viz";
 
 export function OverviewPage() {
@@ -159,7 +159,7 @@ function topDrivers(rows: S["DriverRow"][], category: string): string | null {
     .slice(0, 3)
     .map((r, i) => {
       const name = r.label ?? humanise(r.driver);
-      return i === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1);
+      return i === 0 ? name : inline(name);
     });
   if (!names.length) return null;
   return names.length > 1
@@ -316,14 +316,14 @@ function FixesPanel({ month }: { month: string }) {
                       ? percent(a.cause_share, m.locale, { digits: 1 })
                       : headlineMoney(a.value, m)}
                     <small>
-                      {a.cause ? `${label(a.cause, g.labels).toLowerCase()} on ` : "on "}
+                      {a.cause ? `${inline(label(a.cause, g.labels))} on ` : "on "}
                       {bucketLabel(a.day, m.locale)}
                     </small>
                   </div>
                   <div>
                     <h3>
                       {a.cause
-                        ? `Find out why ${label(a.cause, g.labels).toLowerCase()} rose on ${dayLabel(a.day, m.locale)}`
+                        ? `Find out why ${inline(label(a.cause, g.labels))} rose on ${dayLabel(a.day, m.locale)}`
                         : `Look into ${dayLabel(a.day, m.locale)}`}
                     </h3>
                     <p>

@@ -9,7 +9,14 @@ import { instantLabel } from "../lib/dates";
 import { evidenceText, unitsText } from "../lib/receipt";
 import { money, NO_SCALE, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
-import { describeValueRule, humanise, label, methodPhrase, outcomeMark } from "../lib/labels";
+import {
+  describeValueRule,
+  humanise,
+  inline,
+  label,
+  methodPhrase,
+  outcomeMark,
+} from "../lib/labels";
 import { Swatch, Tag } from "./marks";
 import { Statement } from "./Statement";
 import { EmptyState, Region, SkeletonBlock } from "./states";
@@ -112,7 +119,7 @@ function Body({ r }: { r: S["Receipt"] }) {
           {open
             ? "Still open"
             : r.custom_label
-              ? `${label(r.custom_label, g.labels)}, counted as ${label(r.outcome, g.labels).toLowerCase()}`
+              ? `${label(r.custom_label, g.labels)}, counted as ${inline(label(r.outcome, g.labels))}`
               : label(r.outcome, g.labels)}
         </dd>
       </dl>
@@ -190,8 +197,7 @@ function Body({ r }: { r: S["Receipt"] }) {
             {earlier.map((h) => (
               <div key={h.seq} className="contents">
                 <dt>
-                  {humanise(h.trigger)}: {label(h.outcome, g.labels).toLowerCase()}, v
-                  {h.config_version}
+                  {humanise(h.trigger)}: {inline(label(h.outcome, g.labels))}, v{h.config_version}
                 </dt>
                 <dd className="fig">{money(h.net_value, m, { ...exact, sign: true })}</dd>
               </div>

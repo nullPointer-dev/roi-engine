@@ -16,7 +16,7 @@ import { EmptyState, Region, SkeletonBlock, SkeletonRows } from "../components/s
 import { monthName } from "../lib/dates";
 import { count, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
-import { label, OUTCOMES, outcomeMark } from "../lib/labels";
+import { inline, label, outcomeMark, OUTCOMES } from "../lib/labels";
 import { cmShade, costliest, hardest, mistakeTitle, reviewChoices } from "../lib/review";
 
 const two = (v: number, locale: string) =>
@@ -318,8 +318,7 @@ function Queue({ labels }: { labels: number | null }) {
                           {item.transaction_id}
                         </Link>
                         <span className="note" style={{ display: "block" }}>
-                          {label(item.journey, g.labels)},{" "}
-                          {label(item.channel, g.labels).toLowerCase()}
+                          {label(item.journey, g.labels)}, {inline(label(item.channel, g.labels))}
                         </span>
                       </th>
                       <td>
@@ -338,7 +337,7 @@ function Queue({ labels }: { labels: number | null }) {
                             disabled={busy === item.transaction_id}
                             onClick={() => void decide(item, confirm)}
                           >
-                            Confirm {label(confirm, g.labels).toLowerCase()}
+                            Confirm {inline(label(confirm, g.labels))}
                           </button>
                           <button
                             className="btn"
@@ -346,7 +345,7 @@ function Queue({ labels }: { labels: number | null }) {
                             disabled={busy === item.transaction_id}
                             onClick={() => void decide(item, other)}
                           >
-                            Mark {label(other, g.labels).toLowerCase()}
+                            Mark {inline(label(other, g.labels))}
                           </button>
                         </div>
                       </td>
