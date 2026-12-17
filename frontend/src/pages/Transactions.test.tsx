@@ -69,6 +69,8 @@ describe("transactions", () => {
     expect(await within(aside).findByText("30 November 2026 at 18:42")).toBeInTheDocument();
     expect(within(aside).getByText(`${MINUS}₹158.48`)).toBeInTheDocument();
     expect(within(aside).getByText("Handle time")).toBeInTheDocument();
+    expect(within(aside).getByText("Type")).toBeInTheDocument();
+    expect(within(aside).getByText("Type a")).toBeInTheDocument();
     expect(within(aside).getByText("Labour, allocated, owned by Team L1")).toBeInTheDocument();
     expect(within(aside).getByText("Any type, looped, on Phone")).toBeInTheDocument();
     expect(

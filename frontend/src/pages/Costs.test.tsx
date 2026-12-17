@@ -52,11 +52,20 @@ describe("costs", () => {
     expect(heading).toHaveTextContent("₹500.00 of Team L1 payroll is idle capacity");
     const recon = screen.getByRole("region", { name: heading.textContent ?? "" });
     expect(within(recon).getByText("Final, reconciled to bills")).toBeInTheDocument();
-    expect(within(recon).getByText("capacity, by handle_minutes")).toBeInTheDocument();
+    expect(within(recon).getByText("capacity, by Team L1 time")).toBeInTheDocument();
     expect(within(recon).getByText("Idle capacity")).toBeInTheDocument();
     expect(
       screen.getByText(/November is final; December is estimated until its bills arrive/),
     ).toBeInTheDocument();
+  });
+
+  it("says an estimated month is estimated, not that it matches a bill", async () => {
+    serve();
+    renderApp("/costs?industry=alpha_ops&period=2026-12");
+    expect(await screen.findByText(/Estimated until the bills arrive/)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Allocated plus idle always equals the bill/),
+    ).not.toBeInTheDocument();
   });
 
   it("states the team value split and links each team to its transactions", async () => {

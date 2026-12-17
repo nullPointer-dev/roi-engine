@@ -918,6 +918,8 @@ export interface components {
             category: string;
             /** Coverage */
             coverage: number | null;
+            /** Driver Labels */
+            driver_labels: string[];
             /** Driver Signals */
             driver_signals: string[];
             /** Driver Units */

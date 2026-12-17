@@ -147,15 +147,18 @@ function TrueUp({ period }: { period: Period | undefined }) {
   );
 }
 
+/** How a pool reaches transactions, in the config's words ("capacity, by Support L1 time"). */
 function method(p: Pool, labels: Record<string, string>): string {
-  const by = p.driver_signals.join(" and ");
+  const names = p.driver_labels.length ? p.driver_labels : p.driver_signals;
+  const by =
+    names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
   switch (p.method) {
     case "capacity":
       return by ? `capacity, by ${by}` : "capacity";
     case "by_driver":
-      return by ? `by ${by}` : "by driver";
+      return by ? `shared by ${by}` : "shared by use";
     case "measured":
-      return by ? `measured per ${by}` : "measured";
+      return by ? `measured: ${by}` : "measured";
     case "equal_split":
       return "split equally";
     case "weighted":
@@ -338,10 +341,11 @@ function Reconciliation({
                 </table>
               </div>
               <p className="note">
-                Allocated plus idle always equals the bill.{" "}
-                {trued
-                  ? "True-up is on, so allocations are scaled to match each bill exactly."
-                  : "True-up is off, so idle time stays visible instead of raising every transaction’s cost."}
+                {!final
+                  ? "Estimated until the bills arrive, at each pool's latest billed rate where it has one and its config estimate otherwise. Idle capacity is known once a bill is."
+                  : trued
+                    ? "Allocated plus idle always equals the bill. True-up is on, so allocations are scaled to match each bill exactly."
+                    : "Allocated plus idle always equals the bill. True-up is off, so idle time stays visible instead of raising every transaction’s cost."}
               </p>
             </>
           );

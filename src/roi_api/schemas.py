@@ -159,6 +159,8 @@ class PoolReconciliation(BaseModel):
     method: str
     driver_signals: list[str]
     """What the pool is shared by (capacity, by_driver) or measured from (measured pools)."""
+    driver_labels: list[str]
+    """The config's names for the cost drivers that draw on the pool."""
     actual: float | None
     attributed: float
     estimated: float

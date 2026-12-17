@@ -85,6 +85,8 @@ function Body({ r }: { r: S["Receipt"] }) {
         <Tag>{humanise(r.status)}</Tag>
       </div>
       <dl className="kv">
+        <dt>Type</dt>
+        <dd>{label(r.transaction_type, g.labels)}</dd>
         <dt>Journey</dt>
         <dd>{label(r.journey, g.labels)}</dd>
         <dt>Channel</dt>

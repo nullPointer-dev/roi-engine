@@ -102,6 +102,7 @@ export function reconciliation(periods: string[] = ["2026-10", "2026-11"]): S["R
           category: "labour",
           method: "capacity",
           driver_signals: ["handle_minutes"],
+          driver_labels: ["Team L1 time"],
           actual: 5000,
           attributed: 4500,
           estimated: 0,

@@ -194,6 +194,7 @@ class PoolLine:
     category: str
     method: str
     driver_signals: list[str]
+    driver_labels: list[str]
     actual: float | None
     """None until a bill arrives for the period."""
     attributed: float
@@ -238,6 +239,7 @@ def reconciliation(
     for pool in pools.values():
         if pool.driver_signal:
             signals[pool.name].append(pool.driver_signal)
+    labels: dict[str, list[str]] = defaultdict(list)
     for d in live.config.cost_drivers:
         if (
             isinstance(d, PerUnitDriver)
@@ -245,6 +247,9 @@ def reconciliation(
             and d.signal not in signals[d.reconcile_pool]
         ):
             signals[d.reconcile_pool].append(d.signal)
+        target = d.reconcile_pool if isinstance(d, PerUnitDriver) else getattr(d, "pool", None)
+        if target:
+            labels[target].append(d.label or d.name.replace("_", " ").capitalize())
 
     runs: dict[tuple[str, str], AllocationRow] = {}
     q = select(AllocationRow).where(AllocationRow.industry == industry).order_by(AllocationRow.id)
@@ -286,6 +291,7 @@ def reconciliation(
                     category=pool.category.value,
                     method=pool.method,
                     driver_signals=signals.get(name, []),
+                    driver_labels=labels.get(name, []),
                     actual=actual,
                     attributed=attributed,
                     estimated=estimated,

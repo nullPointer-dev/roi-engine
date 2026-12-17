@@ -1314,6 +1314,13 @@
             ],
             "title": "Coverage"
           },
+          "driver_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Driver Labels",
+            "type": "array"
+          },
           "driver_signals": {
             "items": {
               "type": "string"
@@ -1388,6 +1395,7 @@
           "category",
           "method",
           "driver_signals",
+          "driver_labels",
           "actual",
           "attributed",
           "estimated",
