@@ -178,7 +178,7 @@ def test_handling_modes_teams_and_dimensions(client: TestClient, data):
     assert dims["journeys"] == ["account", "orders", "product", "refunds"]
     assert "voice" in dims["channels"] and "support_l2" in dims["teams"]
     assert dims["weeks"] == ["2026-11-02", "2026-11-09"]
-    assert dims["config_versions"] == [7]  # which versions scored these transactions
+    assert dims["config_versions"] == [8]  # which versions scored these transactions
     assert dims["last_day"] == max(
         r["day"]
         for r in client.get("/transactions", params={"industry": "chatbot", "limit": 500}).json()[
