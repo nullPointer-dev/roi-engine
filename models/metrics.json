@@ -1,9 +1,9 @@
 {
   "chatbot": {
-    "accuracy": 0.9418,
+    "accuracy": 0.9227,
     "confusion": {
       "errored": {
-        "errored": 194,
+        "errored": 211,
         "looped": 0,
         "no_answer": 0,
         "success": 0,
@@ -11,77 +11,77 @@
       },
       "looped": {
         "errored": 0,
-        "looped": 1220,
+        "looped": 1228,
         "no_answer": 0,
-        "success": 10,
+        "success": 12,
         "wrong": 0
       },
       "no_answer": {
         "errored": 0,
         "looped": 0,
-        "no_answer": 367,
+        "no_answer": 358,
         "success": 0,
         "wrong": 0
       },
       "success": {
         "errored": 0,
-        "looped": 0,
+        "looped": 1,
         "no_answer": 0,
-        "success": 6714,
-        "wrong": 497
+        "success": 4686,
+        "wrong": 545
       },
       "wrong": {
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 38,
-        "wrong": 319
+        "success": 8,
+        "wrong": 276
       }
     },
     "decided_by": {
-      "ml": 0.6626,
-      "rule": 0.3374
+      "ml": 0.5678,
+      "rule": 0.4322
     },
-    "held_out_templates": 16,
+    "held_out_templates": 19,
     "loop_similarity": "embedding",
-    "macro_f1": 0.9002,
-    "model": "TF-IDF and logistic regression",
+    "macro_f1": 0.8874,
+    "model": "gbm-397db934",
     "per_class": {
       "errored": {
         "f1": 1.0,
         "precision": 1.0,
         "recall": 1.0,
-        "support": 194
+        "support": 211
       },
       "looped": {
-        "f1": 0.9959,
-        "precision": 1.0,
-        "recall": 0.9919,
-        "support": 1230
+        "f1": 0.9947,
+        "precision": 0.9992,
+        "recall": 0.9903,
+        "support": 1240
       },
       "no_answer": {
         "f1": 1.0,
         "precision": 1.0,
         "recall": 1.0,
-        "support": 367
+        "support": 358
       },
       "success": {
-        "f1": 0.961,
-        "precision": 0.9929,
-        "recall": 0.9311,
-        "support": 7211
+        "f1": 0.943,
+        "precision": 0.9958,
+        "recall": 0.8956,
+        "support": 5232
       },
       "wrong": {
-        "f1": 0.5439,
-        "precision": 0.3909,
-        "recall": 0.8936,
-        "support": 357
+        "f1": 0.4995,
+        "precision": 0.3362,
+        "recall": 0.9718,
+        "support": 284
       }
     },
-    "transactions": 9359
+    "transactions": 7325
   },
   "ecommerce": {
-    "accuracy": 0.9548,
+    "accuracy": 0.9906,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -108,24 +108,24 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 169,
-        "wrong": 2
+        "success": 97,
+        "wrong": 1
       },
       "wrong": {
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 6,
-        "wrong": 0
+        "success": 0,
+        "wrong": 8
       }
     },
     "decided_by": {
       "ml": 1.0
     },
-    "held_out_templates": 4,
+    "held_out_templates": 7,
     "loop_similarity": "embedding",
-    "macro_f1": 0.4884,
-    "model": "TF-IDF and logistic regression",
+    "macro_f1": 0.9681,
+    "model": "gbm-397db934",
     "per_class": {
       "errored": {
         "f1": 0.0,
@@ -146,102 +146,102 @@
         "support": 0
       },
       "success": {
-        "f1": 0.9769,
-        "precision": 0.9657,
-        "recall": 0.9883,
-        "support": 171
+        "f1": 0.9949,
+        "precision": 1.0,
+        "recall": 0.9898,
+        "support": 98
       },
       "wrong": {
+        "f1": 0.9412,
+        "precision": 0.8889,
+        "recall": 1.0,
+        "support": 8
+      }
+    },
+    "transactions": 106
+  },
+  "hospital_admin": {
+    "accuracy": 0.9395,
+    "confusion": {
+      "errored": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 413,
+        "wrong": 27
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 6
+      }
+    },
+    "decided_by": {
+      "ml": 1.0
+    },
+    "held_out_templates": 11,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.638,
+    "model": "gbm-397db934",
+    "per_class": {
+      "errored": {
         "f1": 0.0,
         "precision": 0.0,
         "recall": 0.0,
+        "support": 0
+      },
+      "looped": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "no_answer": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "success": {
+        "f1": 0.9683,
+        "precision": 1.0,
+        "recall": 0.9386,
+        "support": 440
+      },
+      "wrong": {
+        "f1": 0.3077,
+        "precision": 0.1818,
+        "recall": 1.0,
         "support": 6
       }
     },
-    "transactions": 177
-  },
-  "hospital_admin": {
-    "accuracy": 0.9989,
-    "confusion": {
-      "errored": {
-        "errored": 0,
-        "looped": 0,
-        "no_answer": 0,
-        "success": 0,
-        "wrong": 0
-      },
-      "looped": {
-        "errored": 0,
-        "looped": 0,
-        "no_answer": 0,
-        "success": 0,
-        "wrong": 0
-      },
-      "no_answer": {
-        "errored": 0,
-        "looped": 0,
-        "no_answer": 0,
-        "success": 0,
-        "wrong": 0
-      },
-      "success": {
-        "errored": 0,
-        "looped": 0,
-        "no_answer": 0,
-        "success": 928,
-        "wrong": 0
-      },
-      "wrong": {
-        "errored": 0,
-        "looped": 0,
-        "no_answer": 0,
-        "success": 1,
-        "wrong": 0
-      }
-    },
-    "decided_by": {
-      "ml": 1.0
-    },
-    "held_out_templates": 9,
-    "loop_similarity": "embedding",
-    "macro_f1": 0.4998,
-    "model": "TF-IDF and logistic regression",
-    "per_class": {
-      "errored": {
-        "f1": 0.0,
-        "precision": 0.0,
-        "recall": 0.0,
-        "support": 0
-      },
-      "looped": {
-        "f1": 0.0,
-        "precision": 0.0,
-        "recall": 0.0,
-        "support": 0
-      },
-      "no_answer": {
-        "f1": 0.0,
-        "precision": 0.0,
-        "recall": 0.0,
-        "support": 0
-      },
-      "success": {
-        "f1": 0.9995,
-        "precision": 0.9989,
-        "recall": 1.0,
-        "support": 928
-      },
-      "wrong": {
-        "f1": 0.0,
-        "precision": 0.0,
-        "recall": 0.0,
-        "support": 1
-      }
-    },
-    "transactions": 929
+    "transactions": 446
   },
   "voice_agent": {
-    "accuracy": 0.9361,
+    "accuracy": 0.9233,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -268,24 +268,24 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 337,
-        "wrong": 0
+        "success": 283,
+        "wrong": 24
       },
       "wrong": {
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 23,
-        "wrong": 0
+        "success": 0,
+        "wrong": 6
       }
     },
     "decided_by": {
       "ml": 1.0
     },
-    "held_out_templates": 5,
+    "held_out_templates": 8,
     "loop_similarity": "embedding",
-    "macro_f1": 0.4835,
-    "model": "TF-IDF and logistic regression",
+    "macro_f1": 0.6463,
+    "model": "gbm-397db934",
     "per_class": {
       "errored": {
         "f1": 0.0,
@@ -306,18 +306,18 @@
         "support": 0
       },
       "success": {
-        "f1": 0.967,
-        "precision": 0.9361,
-        "recall": 1.0,
-        "support": 337
+        "f1": 0.9593,
+        "precision": 1.0,
+        "recall": 0.9218,
+        "support": 307
       },
       "wrong": {
-        "f1": 0.0,
-        "precision": 0.0,
-        "recall": 0.0,
-        "support": 23
+        "f1": 0.3333,
+        "precision": 0.2,
+        "recall": 1.0,
+        "support": 6
       }
     },
-    "transactions": 360
+    "transactions": 313
   }
 }

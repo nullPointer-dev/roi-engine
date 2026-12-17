@@ -21,7 +21,10 @@ class Settings:
     demo_end_date: date
     """The last day of seeded demo data. Pinned, so the demo is the same whenever it runs."""
     models_dir: Path
-    """The trained classifiers (<industry>.joblib) and their evaluation (metrics.json)."""
+    """The trained classifier (wrong_model.joblib), its evaluation, and the judge's
+    committed answers (judge_cache.jsonl)."""
+    judge_cache: Path
+    """Where the judge appends answers it fetches at run time."""
 
 
 @lru_cache
@@ -33,4 +36,5 @@ def get_settings() -> Settings:
         sweep_seconds=int(os.environ.get("SWEEP_SECONDS", "60")),
         demo_end_date=date.fromisoformat(os.environ.get("DEMO_END_DATE", DEFAULT_DEMO_END_DATE)),
         models_dir=Path(os.environ.get("MODELS_DIR", "models")),
+        judge_cache=Path(os.environ.get("JUDGE_CACHE_WRITE", "data/judge_cache.jsonl")),
     )

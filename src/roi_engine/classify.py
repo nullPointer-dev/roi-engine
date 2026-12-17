@@ -72,14 +72,17 @@ class AbstainingClassifier:
         return None
 
 
-def request_of(ctx: Mapping[str, Any], cc: CompiledConfig) -> str | None:
-    """The request the reply answers, from `classification.ml.features.request` (a list
-    signal gives its first item)."""
-    field = cc.cfg.classification.ml.features.request
+def request_of_signal(ctx: Mapping[str, Any], field: str | None) -> str | None:
+    """The request a reply answers, from the named signal (a list gives its first item)."""
     raw = ctx.get(field) if field else None
     if isinstance(raw, list):
         raw = raw[0] if raw else None
     return raw if isinstance(raw, str) and raw.strip() else None
+
+
+def request_of(ctx: Mapping[str, Any], cc: CompiledConfig) -> str | None:
+    """The request, from `classification.ml.features.request`."""
+    return request_of_signal(ctx, cc.cfg.classification.ml.features.request)
 
 
 def _from_prediction(
@@ -147,6 +150,15 @@ def _from_prediction(
         verdict=verdict,
         model=p.model,
     )
+
+
+def reaches_classifier(ctx: Mapping[str, Any], cc: CompiledConfig) -> bool:
+    """Whether classification would ask the classifier: the first matching rule has
+    `verify_with_ml`, or no rule matches and there is text."""
+    for cr in cc.rules:
+        if cr.predicate(ctx):
+            return cr.rule.verify_with_ml
+    return ml_text_of(ctx, cc) is not None
 
 
 def classify(

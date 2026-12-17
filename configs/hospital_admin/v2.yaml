@@ -1,0 +1,307 @@
+# Hospital front desk on a voice agent, reported in INR. Calls book and move
+# appointments, chase reports and answer billing questions; staff take over when
+# the agent cannot. An unanswered call is a lost appointment.
+# v2: the classifier cascade. The config names what the classifier reads (the request in
+#     `turns`, behaviour after the reply in rephrased, asked_for_person, negative_reply and
+#     recontacted), what a person's check costs (Rs 30) and the LLM judge for the uncertain
+#     band (model, prices, policies by journey). Labelled recipes gain that behaviour, the
+#     text pools gain templates for the training corpus, and signals gain plain-language
+#     labels. Pricing is unchanged.
+version: 2
+effective_from: 2026-09-01
+extends: [_shared/llm_pricing@v7, _modalities/voice@v1]
+label: Hospital admin
+labels: {front_desk: Front desk, ai_platform: AI platform, platform: Platform, appointments: Appointments, reports: Reports, billing: Billing}
+signal_labels:
+  asr_failure: {noun: speech recognition failure, verb: lose the caller to speech recognition}
+  abandoned: {noun: abandoned, verb: are abandoned}
+  booking_error: {noun: booking error, verb: book the wrong slot}
+  escalated: {noun: escalated, verb: are passed to the desk}
+  resolved: {noun: resolved, verb: are resolved}
+  response_text: a reply
+  rephrased: {noun: rephrased request, verb: rephrase the request}
+  asked_for_person: {noun: request for a person, verb: ask for a person}
+  negative_reply: {noun: unhappy reply, verb: reply unhappily}
+  recontacted: {noun: repeat call, verb: call again}
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {call_minutes: sum, desk_minutes: sum}
+derive:
+  journey:
+    - {value: appointments, when: {field: transaction_type, op: in, value: [book_appointment, reschedule]}}
+    - {value: reports, when: {field: transaction_type, op: eq, value: report_status}}
+    - {value: billing, when: {field: transaction_type, op: eq, value: billing_query}}
+  team:
+    - {value: front_desk, when: {field: desk_minutes, op: gt, value: 0}}
+    - {value: ai_platform, when: {field: ai_turns, op: gt, value: 0}}
+transaction_types: [book_appointment, reschedule, report_status, billing_query]
+channels: [phone, callback]
+outcomes:
+  custom_labels: {wrong_slot: wrong, handled_by_desk: success}
+classification:
+  rules:
+    - {id: line_error, outcome: errored, when: {field: asr_failure, op: eq, value: true}}
+    - {id: repeated_request, outcome: looped, when: {field: loop_score, op: gte, value: 0.85}}
+    - {id: unanswered, outcome: no_answer, when: {any: [{field: abandoned, op: eq, value: true}, {field: idle_closed, op: eq, value: true}]}}
+    - {id: wrong_slot, outcome: wrong_slot, when: {field: booking_error, op: eq, value: true}}
+    - {id: desk_resolved, outcome: handled_by_desk, when: {all: [{field: escalated, op: eq, value: true}, {field: resolved, op: eq, value: true}]}}
+    - {id: agent_answered, outcome: success, when: {field: response_text, op: exists}, verify_with_ml: true}
+  ml:
+    wrong_classifier: sklearn
+    review_threshold: 0.6
+    features:
+      request: turns
+      behaviour: {rephrased: rephrased, escalated: asked_for_person, negative: negative_reply, recontacted: recontacted}
+    review_cost: 30
+    min_precision: 0.8
+    corpus: {size: 3000, label_noise: 0.04}
+    judge:
+      model: anthropic/claude-haiku-5.5
+      price_in: 0.10
+      price_out: 0.50
+      currency: USD
+      owner_team: ai_platform
+      policies:
+        appointments: "A correct reply books, moves or confirms the appointment asked for, with a day and time. A reply about something else, or one that cancels without being asked, is wrong."
+        reports: "A correct reply says whether the report asked about is ready and how to get it, or when it will be. Anything else is wrong."
+        billing: "A correct reply explains or settles the billing question asked: the charge, the insurer's decision, the payment plan or the invoice. Anything else is wrong."
+        "*": "A correct reply answers the request asked, specifically. Anything else is wrong."
+  fallback: {outcome: no_answer, status: needs_review}
+cost_drivers:
+  - {name: telephony, label: Telephony, category: infra, type: allocated, pool: telephony, owner_team: platform}
+  - {name: desk_time, label: Front desk time, category: labour, type: allocated, pool: front_desk_payroll, owner_team: front_desk}
+cost_pools:
+  - {name: telephony, label: Telephony, category: infra, method: by_driver, driver_signal: call_minutes, estimate_monthly: 42000, expected_units: 15000}
+  - {name: front_desk_payroll, label: Front desk payroll, category: labour, method: capacity, driver_signal: desk_minutes,
+     capacity_units: 9000, estimate_monthly: 90000, owner_team: front_desk}
+value_rules:
+  - {id: booked, type: book_appointment, outcome: success, value: 320}
+  - {id: moved, type: reschedule, outcome: success, value: 90}
+  - {id: report_given, type: report_status, outcome: success, value: 45}
+  - {id: bill_answered, type: billing_query, outcome: success, value: 60}
+  - {id: desk_booked, type: book_appointment, outcome: handled_by_desk, value: 300}
+  - {id: wrong_slot, outcome: wrong_slot, value: -450}
+  - {id: looped, outcome: looped, value: -80}
+  - {id: errored, outcome: errored, value: -60}
+  - {id: lost_booking, type: book_appointment, outcome: no_answer, value: -320}
+  - {id: unanswered, outcome: no_answer, value: -90}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: no_answer}
+simulation:
+  daily_volume: 165
+  weekend_factor: 0.6
+  hours: [8, 20]
+  gap_minutes: [0.2, 1]
+  modality: voice
+  channels: {phone: 0.85, callback: 0.15}
+  terminal_signals: {status: call_ended}
+  types:
+    book_appointment:
+      share: 0.45
+      recipes:
+        booked:
+          weight: 70
+          turns: {pool: booking_requests, count: [1, 3], tokens: &tok {normal: [60, 15], round: 0}}
+          each_event: &turn {tokens_in: {normal: [5000, 1000], round: 0}, tokens_out: {normal: [400, 100], round: 0}, stt_minutes: {normal: [0.7, 0.2], round: 2, min: 0.2}, call_minutes: {normal: [0.9, 0.3], round: 2, min: 0.2}}
+          signals: {ai_turns: 3, response_text: {text: booking_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_slot:
+          weight: 4
+          turns: {pool: booking_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, booking_error: true, response_text: {text: booking_answers}}
+        to_desk:
+          weight: 12
+          turns: {pool: booking_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, escalated: true, resolved: true, desk_minutes: {normal: [5, 1.5], round: 1, min: 1}}
+        looped:
+          weight: 6
+          turns: {pool: booking_requests, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 4, response_text: {text: booking_answers}}
+        unanswered: {weight: 6, turns: {pool: booking_requests, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+        error: {weight: 2, each_event: *turn, signals: {asr_failure: true, ai_turns: 1}}
+    reschedule:
+      share: 0.2
+      recipes:
+        moved:
+          weight: 78
+          turns: {pool: reschedule_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: reschedule_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        looped:
+          weight: 7
+          turns: {pool: reschedule_requests, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: reschedule_answers}}
+        to_desk:
+          weight: 8
+          turns: {pool: reschedule_requests, count: [1, 1], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, desk_minutes: {normal: [4, 1], round: 1, min: 1}}
+        unanswered: {weight: 7, turns: {pool: reschedule_requests, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+    report_status:
+      share: 0.2
+      recipes:
+        answered:
+          weight: 75
+          turns: {pool: report_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: report_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_answer:
+          weight: 4
+          turns: {pool: report_requests, count: [1, 1], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, response_text: {text: wrong_answers}, rephrased: {chance: 0.4}, asked_for_person: {chance: 0.3}, negative_reply: {chance: 0.35}, recontacted: {chance: 0.35}}
+          label: wrong
+        to_desk:
+          weight: 10
+          turns: {pool: report_requests, count: [1, 1], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, desk_minutes: {normal: [3, 1], round: 1, min: 1}}
+        unanswered: {weight: 8, turns: {pool: report_requests, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+        error: {weight: 3, each_event: *turn, signals: {asr_failure: true, ai_turns: 1}}
+    billing_query:
+      share: 0.15
+      recipes:
+        answered:
+          weight: 65
+          turns: {pool: billing_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: billing_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        to_desk:
+          weight: 20
+          turns: {pool: billing_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, desk_minutes: {normal: [6, 2], round: 1, min: 1}}
+        looped:
+          weight: 7
+          turns: {pool: billing_requests, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: billing_answers}}
+        unanswered: {weight: 8, turns: {pool: billing_requests, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+  spikes:
+    - {dates: [2026-11-09, 2026-11-15], weights: {unanswered: 6}}    # the phone line outage week
+  texts:
+    booking_requests:
+      - I need an appointment with Doctor {doctor} this week
+      - Can I book a consultation in the {dept} department
+      - Is there a slot with the {dept} specialist on {day}
+      - I would like to see Doctor {doctor} for a follow up
+      - Please book me the earliest available {dept} appointment
+      - Can my mother get an appointment with Doctor {doctor} tomorrow
+      - Is Doctor {doctor} free on {day}
+      - I need a {dept} appointment for my son
+      - Book me with any {dept} doctor this week
+      - Can I get a morning slot with Doctor {doctor}
+      - I want a second opinion in {dept}
+      - Please book a teleconsultation with Doctor {doctor}
+    booking_answers:
+      - You are booked with Doctor {doctor} on {day} at {time}; please arrive fifteen minutes early.
+      - Your {dept} consultation is confirmed for {day} at {time}.
+      - I have booked the earliest {dept} slot, {day} at {time}, and sent you an SMS.
+      - Doctor {doctor} can see you on {day} at {time}; the booking is confirmed.
+      - Your follow up with Doctor {doctor} is on {day} at {time}.
+      - The appointment is booked for {day} at {time} in the {dept} block.
+      - Doctor {doctor} is free on {day}; you are booked at {time}.
+      - Your son's {dept} appointment is on {day} at {time} in the children's block.
+      - I booked you with the {dept} team on {day} at {time}.
+      - Your morning slot with Doctor {doctor} is {day} at {time}.
+      - Your second opinion in {dept} is booked for {day} at {time}.
+      - Your teleconsultation with Doctor {doctor} is on {day} at {time}; the link comes by SMS.
+    reschedule_requests:
+      - I need to move my appointment on {day}
+      - Can I change my slot with Doctor {doctor} to next week
+      - Please cancel and rebook my {dept} visit
+      - My appointment clashes with work, can we shift it
+      - I want an evening slot instead of the morning one
+      - Can I move my {dept} visit to {day}
+      - I am running late, can I come at a later time
+      - Please push my appointment by a week
+      - Can Doctor {doctor} see me in the afternoon instead
+      - I need to reschedule my follow up
+    reschedule_answers:
+      - Your appointment is moved to {day} at {time}.
+      - I have shifted your slot with Doctor {doctor} to {day} at {time}.
+      - Your {dept} visit is rebooked for {day} at {time}.
+      - The evening slot on {day} at {time} is now yours.
+      - Done; your new appointment is {day} at {time}.
+      - Your {dept} visit is now on {day} at {time}.
+      - You can come at {time} instead; the doctor is told.
+      - Your appointment moved one week to {day} at {time}.
+      - Doctor {doctor} will see you on {day} at {time} in the afternoon.
+      - Your follow up is rescheduled to {day} at {time}.
+    report_requests:
+      - Are my blood test reports ready
+      - When will my scan report be available
+      - Can you send my lab results to my email
+      - I gave a sample on {day}, is the report out
+      - Has Doctor {doctor} reviewed my report yet
+      - Is my MRI report out
+      - Can I get a printed copy of my reports
+      - Why is my thyroid report taking so long
+      - Have the biopsy results come back
+      - Please share my X ray report with Doctor {doctor}
+    report_answers:
+      - Your blood test report is ready and was sent to your registered email.
+      - The scan report will be ready by {day} evening; we will send you an SMS.
+      - Your lab results are on the patient portal under reports.
+      - The report for the sample from {day} is ready for collection at the front desk.
+      - Doctor {doctor} has reviewed your report and added notes on the portal.
+      - Your MRI report is ready on the portal and a copy is at the front desk.
+      - A printed copy of your reports is ready for pickup at counter three.
+      - The thyroid report needs a repeat test; it will be ready by {day}.
+      - The biopsy results are back and Doctor {doctor} will call you on {day}.
+      - Your X ray report is shared with Doctor {doctor}.
+    billing_requests:
+      - Why is my hospital bill higher than the estimate
+      - Has my insurer approved the cashless claim
+      - Can I pay my bill in two parts
+      - I need a GST invoice for my last visit
+      - Is my discharge bill final
+      - Why was I charged for a room upgrade
+      - Can I get a refund for the cancelled test
+      - Has my insurance paid the full bill
+      - I need an itemised bill
+      - Is there a discount for senior citizens
+    billing_answers:
+      - The bill includes two extra lab tests ordered on {day}; the breakdown is on your email.
+      - Your insurer approved the cashless claim for Rs {amount}.
+      - You can pay in two parts; the second is due on {day}.
+      - Your GST invoice has been emailed to you.
+      - The discharge bill is final; the balance due is Rs {amount}.
+      - The room upgrade was charged in error; Rs {amount} is credited back.
+      - The cancelled test is refunded; Rs {amount} reaches you in {days} days.
+      - Your insurer paid Rs {amount}; the balance due from you is zero.
+      - Your itemised bill has been emailed with every test and charge listed.
+      - Senior citizens get ten percent off consultations; it is applied to your bill.
+    wrong_answers:
+      - Visiting hours are from four to seven in the evening.
+      - The pharmacy is on the ground floor near gate two.
+      - Your appointment has been cancelled.
+      - Parking is free for the first hour.
+      - Please call the emergency number for urgent help.
+      - The cafeteria is open until nine at night.
+      - Please carry a photo ID when you visit.
+      - Our blood bank needs donors this week.
+      - Wheelchairs are available at the main entrance.
+      - The hospital is accredited by the national board.
+      - You can follow us on social media for health tips.
+      - Your feedback form has been received.
+      - Masks are required in the waiting area.
+      - The ambulance number is on our website.
+      - Health check packages start at Rs {amount}.
+  fills:
+    doctor: [Rao, Menon, Iyer, Kapoor, Shah, Das]
+    dept: [cardiology, orthopaedics, dermatology, paediatrics, ENT]
+    day: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+    time: ["9:30", "10:15", "11:45", "14:00", "16:30", "18:15"]
+  actuals:
+    utilisation: {front_desk_payroll: 0.85}

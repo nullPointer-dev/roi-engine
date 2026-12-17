@@ -33,12 +33,12 @@ def test_cli_publish_rollback_and_rescore(database: Path):
     files = len(list((ROOT / "configs").rglob("v*.yaml")))
     assert f"loaded {files} config versions" in run("config", "load", str(ROOT / "configs"))
     assert "loaded 0 config versions" in run("config", "load", str(ROOT / "configs"))
-    v4 = database / "v4.yaml"
-    v4.write_text(
-        (ROOT / "configs" / "ecommerce" / "v3.yaml").read_text().replace("version: 3", "version: 4")
+    v5 = database / "v5.yaml"
+    v5.write_text(
+        (ROOT / "configs" / "ecommerce" / "v4.yaml").read_text().replace("version: 4", "version: 5")
     )
-    assert "published ecommerce v4" in run(
-        "config", "publish", "ecommerce", "--file", str(v4), "--note", "same as v3"
+    assert "published ecommerce v5" in run(
+        "config", "publish", "ecommerce", "--file", str(v5), "--note", "same as v4"
     )
     assert "re-scored 0 ecommerce" in run(
         "config", "rollback", "ecommerce", "--to", "1", "--rescore"
@@ -56,7 +56,9 @@ def test_cli_errors(database: Path):
     assert (
         runner.invoke(app, ["config", "publish", "ecommerce", "2"]).exit_code == 1
     )  # already published
-    assert runner.invoke(app, ["config", "rollback", "ecommerce", "--to", "3"]).exit_code == 1
+    assert (
+        runner.invoke(app, ["config", "rollback", "ecommerce", "--to", "4"]).exit_code == 1
+    )  # live
     bad = database / "bad.yaml"
     bad.write_text("version: 9\n")
     out = runner.invoke(app, ["config", "publish", "ecommerce", "--file", str(bad)])

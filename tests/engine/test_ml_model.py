@@ -1,0 +1,319 @@
+"""The wrong classifier: corpus, splits, calibration, thresholds, the guard, training
+and evaluation. A made-up industry and a hashed bag-of-words encoder stand in for the
+shipped configs and MiniLM, so these run anywhere in a few seconds."""
+
+from __future__ import annotations
+
+import hashlib
+from collections import Counter
+
+import numpy as np
+import pytest
+
+from roi_engine.compiled import compile_config
+from roi_engine.ml import training
+from roi_engine.ml.corpus import generate, splits_of
+from roi_engine.ml.evaluation import bootstrap, cascade, decisions, per_class, reliability
+from roi_engine.ml.model import (
+    Candidate,
+    IndustryModel,
+    ModelClassifier,
+    Thresholds,
+    WrongModel,
+    choose_calibration,
+    choose_thresholds,
+    costs_of,
+    make_rows,
+)
+from roi_engine.models import ModelStamp, Outcome
+from tests.conftest import config_from_yaml
+
+QUESTIONS = [f"where is my parcel number {i} today" for i in range(10)]
+ANSWERS = [f"your parcel {i} arrives on friday by the courier" for i in range(10)]
+OTHER_Q = [f"how do i reset my login password {i}" for i in range(8)]
+OTHER_A = [f"the password reset link {i} is in your email" for i in range(8)]
+OFF = [f"our shop is open on sunday from ten variant {i}" for i in range(12)]
+
+
+def pool(items: list[str]) -> str:
+    return "\n" + "\n".join(f"      - {t}" for t in items)
+
+
+YAML = f"""
+version: 1
+effective_from: 2026-01-01
+currency: USD
+transaction_types: [track, login]
+signals: {{merge: {{status: last}}, ml_text: reply}}
+lifecycle: {{terminal_when: {{field: status, op: eq, value: done}}}}
+classification:
+  rules: [{{id: answered, outcome: success, when: {{field: reply, op: exists}}, verify_with_ml: true}}]
+  ml:
+    wrong_classifier: sklearn
+    features: {{request: asked, behaviour: {{negative: upset, recontacted: again}}}}
+    review_cost: 1
+    corpus: {{size: 600, label_noise: 0.04}}
+cost_drivers: [{{name: c, category: infra, type: fixed, amount: 1}}]
+value_rules:
+  - {{type: "*", outcome: success, value: 10}}
+  - {{type: "*", outcome: wrong, value: -5}}
+simulation:
+  daily_volume: 10
+  channels: {{chat: 1}}
+  types:
+    track:
+      share: 0.6
+      recipes:
+        ok: {{weight: 9, turns: {{pool: q_track}}, signals: {{reply: {{text: a_track}}, upset: {{chance: 0.05}}, again: {{chance: 0.1}}}}, label: success}}
+        bad: {{weight: 1, turns: {{pool: q_track}}, signals: {{reply: {{text: offtopic}}, upset: {{chance: 0.5}}, again: {{chance: 0.4}}}}, label: wrong}}
+    login:
+      share: 0.4
+      recipes:
+        ok: {{weight: 9, turns: {{pool: q_login}}, signals: {{reply: {{text: a_login}}, upset: {{chance: 0.05}}}}, label: success}}
+  texts:
+    q_track:{pool(QUESTIONS)}
+    a_track:{pool(ANSWERS)}
+    q_login:{pool(OTHER_Q)}
+    a_login:{pool(OTHER_A)}
+    offtopic:{pool(OFF)}
+"""
+
+
+def encode(texts: list[str]) -> np.ndarray:
+    """Hashed bag of words, unit length: related texts are close, as with embeddings."""
+    out = np.zeros((len(texts), 64), dtype=np.float32)
+    for i, t in enumerate(texts):
+        for w in t.lower().split():
+            out[i, int(hashlib.md5(w.encode()).hexdigest(), 16) % 64] += 1
+    norms = np.linalg.norm(out, axis=1, keepdims=True)
+    return out / np.where(norms == 0, 1, norms)
+
+
+@pytest.fixture(scope="module")
+def made_up():
+    rc = config_from_yaml(YAML, "parcels")
+    return rc.config, generate("parcels", rc.config, compile_config(rc))
+
+
+# ---------------------------------------------------------------- corpus
+
+
+def test_splits_cut_every_pool_by_rank():
+    for n in (5, 8, 12, 30):
+        where = splits_of("x", "pool", n)
+        assert where == splits_of("x", "pool", n)  # stable
+        counts = Counter(where)
+        assert counts["calibration"] >= 1 and counts["test"] >= 1
+        assert counts["train"] == round(n * 0.6)
+
+
+def test_the_corpus_is_balanced_noisy_and_split_by_template(made_up):
+    _, ex = made_up
+    assert len(ex) == 600
+    assert Counter(e.true_label for e in ex) == {"success": 300, "wrong": 300}
+    flipped = sum(e.label != e.true_label for e in ex) / len(ex)
+    assert 0.01 < flipped < 0.08  # about 4% label noise
+    # no template, request or reply, appears in two splits
+    seen: dict[str, set[str]] = {}
+    for e in ex:
+        seen.setdefault(e.request_template, set()).add(e.split)
+        seen.setdefault(e.reply_template, set()).add(e.split)
+    assert all(len(s) == 1 for s in seen.values())
+    assert {e.split for e in ex} == {"train", "calibration", "test"}
+    # wrong replies: off-topic ones and replies written for the other type
+    wrong_pools = Counter(e.reply_template.split("#")[0] for e in ex if e.true_label == "wrong")
+    assert set(wrong_pools) == {"offtopic", "a_login", "a_track"}
+    # behaviour correlates with the label, from the recipes' own distributions
+    upset = {
+        lab: np.mean([e.behaviour["negative"] for e in ex if e.true_label == lab])
+        for lab in ("success", "wrong")
+    }
+    assert upset["wrong"] > upset["success"] + 0.2
+    # the money at stake comes from the config's value rules
+    assert {(e.value_success, e.value_wrong) for e in ex} == {(10.0, -5.0)}
+
+
+# ---------------------------------------------------------------- calibration and thresholds
+
+
+def test_calibration_picks_the_method_with_the_lower_brier_score():
+    rng = np.random.default_rng(0)
+    y = rng.integers(0, 2, 400)
+    raw = np.clip(0.5 + (y - 0.5) * 0.3 + rng.normal(0, 0.15, 400), 0.01, 0.99)
+    method, briers, oof = choose_calibration(raw, y)
+    assert briers[method] == min(briers.values()) and len(oof) == 400
+
+
+def test_thresholds_follow_the_economics_and_respect_precision():
+    rng = np.random.default_rng(1)
+    y = rng.integers(0, 2, 2000)
+    p = np.clip(
+        y * 0.6 + rng.uniform(0, 0.4, 2000), 0, 1
+    )  # 0..0.4 good, 0.6..1 wrong, some overlap
+    p[:200] = rng.uniform(0.3, 0.7, 200)  # an uncertain middle
+    ok, bad = np.full(2000, 10.0), np.full(2000, -5.0)
+    cheap = choose_thresholds(p, y, costs_of(ok, bad, review_cost=0.5), min_precision=0.8)
+    dear = choose_thresholds(p, y, costs_of(ok, bad, review_cost=50.0), min_precision=0.8)
+    assert cheap.lo <= cheap.hi and dear.lo <= dear.hi
+    assert cheap.band_share > dear.band_share  # a cheap check widens the band
+    assert cheap.precision_wrong is None or cheap.precision_wrong >= 0.8
+    strict = choose_thresholds(p, y, costs_of(ok, bad, 0.5), min_precision=0.99)
+    assert strict.precision_wrong is None or strict.precision_wrong >= 0.99
+
+
+def test_missing_a_wrong_reply_costs_its_penalty_on_top():
+    c = costs_of([10.0], [-5.0], review_cost=2)
+    assert (c.false_wrong[0], c.missed_wrong[0], c.band) == (15.0, 20.0, 2)
+
+
+# ---------------------------------------------------------------- the runtime guard
+
+
+class Fixed:
+    """A stand-in candidate: scores from a lookup on the reply."""
+
+    def __init__(self, scores: dict[str, float]) -> None:
+        self.scores = scores
+
+    def score(self, rows, encode):
+        return np.array([self.scores[r] for r in rows.reply])
+
+
+def classifier(full: dict[str, float], text: dict[str, float]) -> ModelClassifier:
+    from roi_engine.config.schema import MLFeatures
+
+    class Same:  # an identity calibrator
+        def __call__(self, raw):
+            return np.asarray(raw)
+
+    identity = Same()
+    model = WrongModel(
+        version="v-test",
+        model=Fixed(full),  # type: ignore[arg-type]
+        text_only=Fixed(text),  # type: ignore[arg-type]
+        industries={
+            "alpha": IndustryModel(
+                identity, Thresholds(0.3, 0.7, 0, 1, 0.2), MLFeatures(request="asked")
+            )
+        },
+        embedding=None,
+    )
+    return ModelClassifier(model, None, ModelStamp("v-test", "h"))
+
+
+def test_behaviour_alone_never_decides():
+    clf = classifier(
+        full={"clear wrong": 0.9, "pushed by behaviour": 0.9, "clear ok": 0.1, "middle": 0.5},
+        text={"clear wrong": 0.8, "pushed by behaviour": 0.2, "clear ok": 0.1, "middle": 0.5},
+    )
+    ctx = {"industry": "alpha", "asked": ["where is it"]}
+    wrong = clf.predict("clear wrong", ctx)
+    assert wrong.outcome is Outcome.WRONG and wrong.decided and wrong.model.version == "v-test"
+    pushed = clf.predict("pushed by behaviour", ctx)
+    assert pushed.outcome is Outcome.WRONG and pushed.decided is False  # the text disagrees: band
+    assert "text alone leans the other way" in pushed.reason
+    assert clf.predict("clear ok", ctx).decided is True
+    middle = clf.predict("middle", ctx)
+    assert middle.decided is False and middle.p_wrong == 0.5
+    assert clf.predict("anything", {"industry": "beta"}) is None  # no model: abstain
+
+
+# ---------------------------------------------------------------- evaluation
+
+
+def test_cascade_counts_automatic_calls_and_the_money_mistakes_misattribute():
+    y = np.array([1, 1, 0, 0, 1, 0])
+    d = np.array([1, 0, 1, 0, -1, -1])  # one right wrong call, one miss, one false alarm
+    c = cascade(y, d, costs_of([10.0] * 6, [-5.0] * 6, 1))
+    assert c["automatic"] == pytest.approx(4 / 6) and c["band"] == pytest.approx(2 / 6)
+    assert c["precision_wrong"] == 0.5 and c["recall_wrong"] == pytest.approx(1 / 3)
+    assert c["misattributed"] == 30.0  # two mistakes, each swaps +10 for -5
+
+
+def test_decisions_need_the_text_only_twin_to_agree():
+    t = Thresholds(0.3, 0.7, 0, 1, 0)
+    p = np.array([0.9, 0.9, 0.1, 0.1, 0.5])
+    twin = np.array([0.8, 0.2, 0.1, 0.9, 0.5])
+    assert decisions(p, twin, t).tolist() == [1, -1, 0, -1, -1]
+    assert decisions(p, None, t).tolist() == [1, 1, 0, 0, -1]
+
+
+def test_reliability_bins_and_bootstrap_interval():
+    y = np.array([0, 0, 1, 1] * 50)
+    p = np.array([0.1, 0.2, 0.8, 0.9] * 50)
+    bins = reliability(y, p)
+    assert sum(b["n"] for b in bins) == 200
+    assert all(abs(b["predicted"] - b["observed"]) < 0.25 for b in bins)
+    groups = [f"t{i % 20}" for i in range(200)]
+    lo, hi = bootstrap(
+        lambda i: float(per_class(y[i], (p[i] >= 0.5).astype(int))["wrong"]["f1"]), groups, n=200
+    )
+    assert lo <= 1.0 <= hi + 1e-9
+
+
+# ---------------------------------------------------------------- training end to end
+
+
+def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, monkeypatch):
+    cfg, ex = made_up
+    seen_in_cv: set[str] = set()
+    real_cv = training._cv
+
+    def spy_cv(cand, data, enc, fraction=1.0):
+        seen_in_cv.update(e.split for e in data.examples)
+        return real_cv(cand, data, enc, fraction)
+
+    tested: list[int] = []
+    real_test = training.evaluate_test
+
+    def spy_test(model, examples, *a, **k):
+        tested.append(len(examples))
+        assert {e.split for e in examples} == {"test"}
+        return real_test(model, examples, *a, **k)
+
+    monkeypatch.setattr(training, "_cv", spy_cv)
+    monkeypatch.setattr(training, "evaluate_test", spy_test)
+    one_of_each = [
+        Candidate("rules_only", industries=["parcels"]),
+        Candidate("tfidf_lr", {"C": 1.0}, industries=["parcels"]),
+        Candidate("embedding_lr", {"C": 0.1}, industries=["parcels"]),
+        Candidate("gbm", {"max_leaf_nodes": 15, "max_iter": 60}, industries=["parcels"]),
+    ]
+    trained = training.train(
+        {"parcels": ex},
+        {"parcels": cfg},
+        encode,
+        embedding="hashed",
+        bootstrap_n=50,
+        log=lambda *_: None,
+        pool=one_of_each,
+        curve=(0.5, 1.0),
+    )
+
+    assert seen_in_cv == {"train"}  # model choice saw the training split only
+    assert tested == [sum(e.split == "test" for e in ex)]  # the test split, once
+    r = trained.report
+    assert {c["kind"] for c in r["candidates"]} == {"rules_only", "tfidf_lr", "embedding_lr", "gbm"}
+    best = max(r["candidates"], key=lambda c: c["pr_auc"] or -1)
+    assert r["chosen"] == best["candidate"]
+    assert [p["fraction"] for p in r["learning_curve"]] == [0.5, 1.0]
+    cal = r["calibration"]["parcels"]
+    assert cal["calibration"] in ("isotonic", "platt") and cal["lo"] <= cal["hi"]
+    test = r["test"]["parcels"]
+    assert test["pr_auc"] > 0.8  # the reply answers the question or it does not
+    assert set(test["intervals"]) >= {
+        "pr_auc",
+        "brier",
+        "precision_wrong",
+        "misattributed_per_1000",
+    }
+    assert test["confusion"]["wrong"]["wrong"] > 0
+
+    # the trained model scores at run time through the engine's Classifier
+    model = trained.model
+    clf = ModelClassifier(model, encode, ModelStamp(model.version, "h"))
+    q = ex[0]
+    pred = clf.predict(q.reply, {"industry": "parcels", "asked": [q.request]})
+    assert pred is not None and pred.model.version == model.version
+    rows = make_rows([("parcels", q.request, q.reply, q.behaviour)])
+    assert len(rows) == 1 and isinstance(model.model, Candidate)

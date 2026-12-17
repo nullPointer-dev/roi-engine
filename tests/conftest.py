@@ -18,6 +18,9 @@ os.environ.setdefault("EMBEDDINGS", "off")
 # API tests score without the trained classifiers, so their rules decide as written;
 # the classifier has its own tests.
 os.environ.setdefault("MODELS_DIR", str(Path(__file__).resolve().parent / "no-models"))
+# Tests never call the LLM judge: no key, and its run-time cache stays out of the repo.
+os.environ.pop("OPENROUTER_API_KEY", None)
+os.environ.setdefault("JUDGE_CACHE_WRITE", "/dev/null/judge_cache.jsonl")
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "problem_statement"

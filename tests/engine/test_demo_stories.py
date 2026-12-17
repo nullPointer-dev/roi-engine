@@ -17,14 +17,27 @@ import pytest
 from roi_api.settings import DEFAULT_DEMO_END_DATE
 from roi_engine import Outcome, group, load_dir, resolve, team_totals, total
 from roi_engine.aggregate import bucket
-from roi_engine.ml.text import load as load_models
+from roi_engine.loops.embedding import EmbeddingSimilarity, load_similarity, onnx_encoder
+from roi_engine.ml.model import load as load_model
 from roi_engine.models import Result, Status
 from roi_engine.pipeline import score_batch
 from roi_engine.simulate import completed_periods, day_end, plan_actuals, simulate
 from tests.conftest import ROOT
 
 IST = ZoneInfo("Asia/Kolkata")
-CLASSIFIER = load_models(ROOT / "models")
+
+
+def _similarity():  # type: ignore[no-untyped-def]
+    """MiniLM embeddings as the seed uses them (the tests' EMBEDDINGS=off is for speed
+    elsewhere; the stories depend on the classifier, which reads embeddings)."""
+    try:
+        return EmbeddingSimilarity(onnx_encoder())
+    except Exception:  # no model available: difflib, and the classifier abstains
+        return load_similarity()
+
+
+SIMILARITY = _similarity()
+CLASSIFIER = load_model(ROOT / "models", getattr(SIMILARITY, "vectors", None))
 LAST_DAY = date.fromisoformat(DEFAULT_DEMO_END_DATE)  # the window `roi seed` uses
 
 
@@ -37,7 +50,13 @@ def scored(industry: str, scale: float) -> tuple[Result, ...]:
     generated = simulate(industry, latest.config, end=end, days=90, scale=scale)
     # Scored like the dashboard: with the trained classifier (models/), so wrong
     # answers are caught as they are in the demo.
-    first = score_batch(generated.events, {industry: versions}, now=end, classifier=CLASSIFIER)
+    first = score_batch(
+        generated.events,
+        {industry: versions},
+        now=end,
+        classifier=CLASSIFIER,
+        similarity=SIMILARITY,
+    )
     periods = completed_periods(LAST_DAY - timedelta(days=89), LAST_DAY)
     bills = plan_actuals(first.results, latest.config, periods=periods, scale=scale)
     return tuple(
@@ -47,6 +66,7 @@ def scored(industry: str, scale: float) -> tuple[Result, ...]:
             now=end,
             actuals={industry: bills},
             classifier=CLASSIFIER,
+            similarity=SIMILARITY,
         ).results
     )
 
@@ -133,4 +153,4 @@ def test_ecommerce_uses_the_statements_numbers():
     assert total(carts).cost / len(carts) == pytest.approx(1.0, abs=0.03)  # $1.00 to serve
     assert {r.outcome_value for r in nov if r.outcome is Outcome.WRONG} == {-5.0}
     assert {r.outcome_value for r in nov if r.outcome is Outcome.LOOPED} <= {-10.0, -15.0}
-    assert all(r.config_version == 3 for r in nov)  # v3 re-prices v2's transactions
+    assert all(r.config_version == 4 for r in nov)  # v4 re-prices v2's and v3's transactions

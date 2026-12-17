@@ -216,7 +216,6 @@ def simulate(
     if sim is None:
         raise ValueError(f"{industry} has no simulation block")
     rng = random.Random(f"{seed}:{industry}")  # noqa: S311  (reproducible demo data)
-    texts = _Texts(sim.texts, sim.fills, rng)
     names = fields_of(cfg)
     zone = ZoneInfo(cfg.timezone)
     end = end.astimezone(UTC)
@@ -246,8 +245,21 @@ def simulate(
             counter += 1
             txn_id = f"{industry[:3]}-{seed}-{counter:07d}"
             still_open = (end - start) < timedelta(minutes=open_minutes)
+            # Each transaction draws from its own stream, so adding a signal to one
+            # recipe changes that recipe's transactions, not every one after it.
+            own = random.Random(f"{seed}:{txn_id}")  # noqa: S311  (reproducible demo data)
             events, label = _transaction(
-                txn_id, industry, ttype, channel, start, recipe, sim, names, texts, rng, still_open
+                txn_id,
+                industry,
+                ttype,
+                channel,
+                start,
+                recipe,
+                sim,
+                names,
+                _Texts(sim.texts, sim.fills, own),
+                own,
+                still_open,
             )
             if any(datetime.fromisoformat(e["timestamp"]) > end for e in events):
                 events = [e for e in events if datetime.fromisoformat(e["timestamp"]) <= end]

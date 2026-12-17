@@ -25,7 +25,7 @@ from roi_api.db.tables import ResultRow
 from roi_api.services.aggregates import Key, group, totals
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters
-from roi_api.services.ml import classifier, similarity
+from roi_api.services.ml import classifier, judge, similarity
 from roi_api.services.scoring import load_events, load_labels, load_rates
 from roi_engine.aggregate import Period, Totals, key_fn, total
 from roi_engine.aggregate import group as engine_group
@@ -122,6 +122,7 @@ def _score(
         labels=load_labels(session, keys),
         similarity=similarity(),
         classifier=classifier(),
+        judge=judge(),
     )
     return report.results
 

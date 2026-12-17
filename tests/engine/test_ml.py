@@ -1,41 +1,14 @@
-"""The wrong classifier and the evaluation of the whole classification chain."""
+"""The chain evaluation, the hold-out of text-less transactions, and batch preparation.
+(The classifier itself: tests/engine/test_ml_model.py.)"""
 
 from __future__ import annotations
 
 import pytest
 
-from roi_engine import Outcome, score
+from roi_engine import score
 from roi_engine.ml.metrics import evaluate
-from roi_engine.ml.text import TextClassifier, held_out, train
-from roi_engine.models import Method, Status
+from roi_engine.ml.text import held_out
 from tests.conftest import T0, config_from_yaml, event
-
-GOOD = [
-    f"Order {i} is out for delivery today and arrives by {d}"
-    for i in range(20)
-    for d in ("noon", "six")
-]
-BAD = [f"We are unable to help with that over chat {i}" for i in range(20)] + [
-    f"That offer ended last month and cannot be applied {i}" for i in range(20)
-]
-ROWS = [{"text": t, "label": "success"} for t in GOOD] + [
-    {"text": t, "label": "wrong"} for t in BAD
-]
-
-
-@pytest.fixture(scope="module")
-def classifier() -> TextClassifier:
-    return TextClassifier({"alpha": train(ROWS)})
-
-
-def test_the_classifier_reads_success_and_wrong(classifier):
-    ok = classifier.predict("Order 77 is out for delivery today", {"industry": "alpha"})
-    bad = classifier.predict("we are unable to help with that", {"industry": "alpha"})
-    assert ok is not None and ok.outcome is Outcome.SUCCESS and ok.confidence > 0.5
-    assert bad is not None and bad.outcome is Outcome.WRONG
-    assert "classifier reads the reply as wrong" in bad.reason
-    # an industry without a model abstains, so its rules stand
-    assert classifier.predict("anything", {"industry": "beta"}) is None
 
 
 def test_held_out_templates_are_stable_and_about_a_quarter():
@@ -63,44 +36,6 @@ value_rules:
   - {type: ask, outcome: success, value: 10}
   - {type: "*", outcome: wrong, value: -5}
 """
-
-
-def test_a_verified_rule_hands_the_decision_to_the_classifier(classifier):
-    cfg = config_from_yaml(CONFIG, "alpha")
-    bad = event(
-        "t", calls=1, reply="That offer ended last month and cannot be applied", status="done"
-    )
-    (r,) = score([{**bad, "industry": "alpha"}], cfg, now=T0, classifier=classifier)
-    assert (r.outcome, r.method, r.rule_id, r.outcome_value) == (
-        Outcome.WRONG,
-        Method.ML,
-        "answered",
-        -5,
-    )
-    assert r.status is Status.FINAL and r.confidence >= 0.6
-
-
-def test_prepare_scores_a_batch_in_one_call_with_the_same_answers(classifier):
-    texts = ["Order 5 is out for delivery today", "we are unable to help with that", "ok then"]
-    one_by_one = [classifier.predict(t, {"industry": "alpha"}) for t in texts]
-
-    fresh = TextClassifier(classifier.models)
-    model = fresh.models["alpha"]
-    calls: list[int] = []
-    real = model.predict_proba
-
-    def counting(xs):
-        calls.append(len(xs))
-        return real(xs)
-
-    model.predict_proba = counting
-    try:
-        fresh.prepare([(t, {"industry": "alpha"}) for t in texts] + [("x", {"industry": "beta"})])
-        batched = [fresh.predict(t, {"industry": "alpha"}) for t in texts]
-    finally:
-        del model.predict_proba
-    assert calls == [3]  # one call for the whole batch; the model-less industry is skipped
-    assert batched == one_by_one
 
 
 def test_the_pipeline_prepares_the_classifier_once_before_predicting():

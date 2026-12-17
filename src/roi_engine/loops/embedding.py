@@ -61,6 +61,16 @@ class EmbeddingSimilarity:
             for text, vector in zip(chunk, vectors, strict=True):
                 self._vectors[text_key(text)] = vector
 
+    def vectors(self, texts: list[str]) -> Any:
+        """Unit vectors for texts, through the cache (an empty text gives zeros). The
+        classifier reads requests and replies through this, sharing the loop cache."""
+        import numpy as np
+
+        self.prepare(texts)
+        width = next(iter(self._vectors.values())).shape[0] if self._vectors else 0
+        zero = np.zeros(width, dtype=np.float32)
+        return np.stack([self._vectors[text_key(t)] if t else zero for t in texts])
+
     def __call__(self, a: str, b: str) -> float:
         if a == b:
             return 1.0

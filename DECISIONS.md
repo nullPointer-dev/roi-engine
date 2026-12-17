@@ -432,3 +432,33 @@ Trade-off: a signal whose name carries no unit word reads as its own name, becau
 - In the band between them: the judge is asked. If it agrees with the classifier's leaning it decides (method `judge`). If it disagrees, or there is no judge (no API key, or over its spend cap), the result needs review and the best guess stands as provisional.
 
 The judge's tokens become a measured infra cost line, `judge`, priced from the config and converted through `fx`. A judge priced in a currency the config cannot convert fails validation. Every result records the model version and hash that scored it, as it records the config's, in two new columns (with a migration). The config now names everything the classifier reads: `features.request`, and `features.behaviour`, which maps the engine's four behaviour kinds (rephrased, escalated, negative, recontacted) to the industry's own signals. It also names the corpus size and label noise, the review cost and minimum precision used to set the thresholds, and the judge's model, prices, owner team and policies by journey. Trade-off: a classifier without thresholds still works through `review_threshold`, so there are two paths through the code, kept so that a hand-set threshold remains possible.
+
+**A training corpus from the config's templates.** `roi_engine/ml/corpus.py` builds a labelled, class-balanced corpus for each text industry, separate from the demo data: 3,000 examples, half success and half wrong (`classification.ml.corpus`).
+- **Success:** a request from a type's question pool with a reply from its success pool.
+- **Wrong:** half are off-topic replies from the wrong recipe, and half are replies written for another transaction type: on-topic for the business, wrong for this question.
+- **Noise:** requests are retyped, replies paraphrased, and 4% of labels flipped.
+- **Behaviour after the reply** is drawn from the labelled recipe's own distributions for the signals the config names, so it correlates with the label (a wrong reply is rephrased 40% of the time, a good one 8%) without determining it.
+- **Splits by template:** within each pool, templates are ranked by a stable hash and cut 60/20/20 into train, calibration and test. Every pool of five or more templates reaches every split, and an example draws its request and its reply from its own split only, so no template appears in two splits.
+
+Trade-off: the corpus is only as varied as the templates. The new config versions add templates for this reason, and the intervals are honest about how few the test split still has (7 to 19 reply templates per industry).
+
+**One shared classifier, chosen by grouped cross-validation.** The features are named in config: MiniLM embeddings of the request and of the reply, their cosine similarity, four behaviour columns, and the industry one-hot, so a small industry borrows strength from the others. Four families were compared by 5-fold cross-validation, grouped by reply template, on the training split only, by PR-AUC with wrong as the positive class:
+
+| Family | PR-AUC |
+|---|---|
+| Rules on behaviour flags | 0.763 |
+| TF-IDF with logistic regression | 0.808 |
+| The shared L2 logistic regression | 0.897 (C between 0.003 and 0.01, inside its grid) |
+| Gradient boosting | 0.915 |
+
+Gradient boosting won, with 15 leaves, 50 samples a leaf and L2 of 1.0, so it is the model, as the rule says. Trade-off: the logistic regression is easier to explain and only 0.018 behind; the rule picks the score, and docs/ml.md shows both.
+
+**Calibration and thresholds per industry, from the config's money.** On the calibration split, isotonic and Platt scaling are compared by out-of-fold Brier score, and the better one is used. The two thresholds then minimise expected cost on out-of-fold calibrated scores:
+- Calling a good reply wrong costs the swing between the success's value and the wrong penalty.
+- Missing a wrong reply costs that swing plus the penalty, the harm left unseen.
+- The band between the thresholds costs `review_cost`.
+- Precision on automatic wrong calls must be at least `min_precision` (0.8).
+
+**Behaviour never decides alone:** a text-only twin of the model must lean the same way for an automatic call, or the transaction goes to the band. On the test split that guard held back 29 automatic calls. Trade-off: the review cost is a single figure per industry, standing in for the judge, which settles most of the band for a fraction of it.
+
+**The demo generator draws each transaction from its own random stream.** Adding behaviour signals to the labelled recipes shifted the generator's single random stream, so every later transaction changed. On ecommerce, that moved November's volume by 2% and an add-to-cart's cost to $1.06. Each transaction now draws from a stream seeded by its id, and only day-level choices (volume, type, recipe, channel, time) share the main stream, so adding a signal to one recipe changes only that recipe's transactions. The regenerated data moved ecommerce's November volume, so ecommerce v4 re-sets the platform estimate ($5,600 to $5,130) to keep a successful add-to-cart at $1.00. All seven story tests pass. They now score with real embeddings when the model can load, as the seed does. Trade-off: the demo data changed once for every industry; from now on, it changes only where a recipe does.

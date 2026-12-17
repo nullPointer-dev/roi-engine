@@ -3,9 +3,9 @@ and the classifier, against each transaction's true outcome.
 
     uv run python scripts/evaluate.py         # writes models/metrics.json
 
-The hold-out set is every transaction whose reply was written from a held-out
-template, plus a stable quarter of the transactions with no reply text. Served at
-GET /ml/metrics.
+The hold-out set is every transaction whose reply was written from a template in the
+classifier's test split (docs/ml.md), plus a stable quarter of the transactions with
+no reply text. Served at GET /ml/metrics.
 """
 
 from __future__ import annotations
@@ -19,8 +19,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ml_data import industries
 from roi_engine.loops.embedding import load_similarity, similarity_name
+from roi_engine.ml.corpus import splits_of
 from roi_engine.ml.metrics import evaluate
-from roi_engine.ml.text import held_out, load
+from roi_engine.ml.model import load
+from roi_engine.ml.text import held_out
 from roi_engine.models import State
 from roi_engine.pipeline import score_batch
 
@@ -32,17 +34,23 @@ def main() -> None:
     parser.add_argument("--scale", type=float, default=0.25)
     args = parser.parse_args()
     similarity = load_similarity()
+    classifier = load(args.models, getattr(similarity, "vectors", None))
     report = {}
     for ind in industries(args.configs, args.scale):
-        classifier = load(args.models, [ind.name])
-        if ind.name not in classifier.models:
+        if classifier is None or ind.name not in classifier.model.industries:
             print(f"{ind.name}: no trained model, skipped")
             continue
-        truth_rows = ind.generated.truth
+        texts = ind.latest.config.simulation.texts if ind.latest.config.simulation else {}
+
+        def in_test(template: str, name: str = ind.name, texts: dict = texts) -> bool:
+            pool, _, i = template.rpartition("#")
+            size = len(texts.get(pool, []))
+            return bool(size) and splits_of(name, pool, size)[int(i)] == "test"
+
         test = {
             txn: row
-            for txn, row in truth_rows.items()
-            if (held_out(row["template"], ind.name) if row["template"] else held_out(txn, ind.name))
+            for txn, row in ind.generated.truth.items()
+            if (in_test(row["template"]) if row["template"] else held_out(txn, ind.name))
         }
         cfg = ind.latest.config
         results = score_batch(
@@ -57,7 +65,7 @@ def main() -> None:
         decided = {t: closed[t].outcome.value for t in truth}
         methods = {t: closed[t].method.value for t in truth}
         metrics = evaluate(truth, decided, methods)
-        metrics["model"] = "TF-IDF and logistic regression"
+        metrics["model"] = classifier.model.version
         metrics["loop_similarity"] = similarity_name(similarity)
         metrics["held_out_templates"] = len({r["template"] for r in test.values() if r["template"]})
         report[ind.name] = metrics

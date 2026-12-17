@@ -20,10 +20,24 @@ def run(script: str, *args: str, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_train_then_evaluate_write_models_and_metrics(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    args = ("--scale", "0.03")
-    run("train.py", "--out", str(tmp_path), *args, monkeypatch=monkeypatch)
-    assert (tmp_path / "chatbot.joblib").exists()
-    run("evaluate.py", "--models", str(tmp_path), *args, monkeypatch=monkeypatch)
+    # TF-IDF and rules only (no model download), on a small corpus
+    run(
+        "train.py",
+        "--out",
+        str(tmp_path),
+        "--no-embeddings",
+        "--size",
+        "300",
+        "--bootstrap",
+        "20",
+        monkeypatch=monkeypatch,
+    )
+    assert (tmp_path / "wrong_model.joblib").exists()
+    report = json.loads((tmp_path / "classifier_metrics.json").read_text())
+    assert report["chosen"].startswith(("tfidf_lr", "rules_only"))
+    assert set(report["test"]) == {"chatbot", "ecommerce", "hospital_admin", "voice_agent"}
+    assert report["corpus"]["chatbot"]["test"] > 0 and len(report["hash"]) == 16
+    run("evaluate.py", "--models", str(tmp_path), "--scale", "0.03", monkeypatch=monkeypatch)
     metrics = json.loads((tmp_path / "metrics.json").read_text())["chatbot"]
     assert set(metrics["per_class"]) == {"success", "wrong", "looped", "errored", "no_answer"}
     assert 0 < metrics["accuracy"] <= 1 and metrics["transactions"] > 0

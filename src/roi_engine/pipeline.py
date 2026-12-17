@@ -37,6 +37,8 @@ from roi_engine.classify import (
     classify,
     human_classification,
     ml_text_of,
+    reaches_classifier,
+    request_of,
 )
 from roi_engine.compiled import CompiledConfig, compile_config
 from roi_engine.config.resolve import ResolvedConfig
@@ -460,6 +462,7 @@ def _score_groups(
         texts = [(t, ctx) for key, cc, _, ctx, _ in built if (t := ml_text_of(ctx, cc))]
         if texts:
             prepare(texts)
+    _prepare_judge(judge, clf, built, labels)
 
     scored: list[_Scored] = []
     for key, cc, txn, ctx, loop_length in built:
@@ -484,6 +487,34 @@ def _score_groups(
             )
         )
     return scored, unscored
+
+
+def _prepare_judge(
+    judge: Judge | None,
+    clf: Classifier,
+    built: Sequence[tuple[TxnKey, CompiledConfig, Transaction, dict[str, Any], int]],
+    labels: Mapping[TxnKey, HumanLabel],
+) -> None:
+    """Hand a judge every transaction that will land in the classifier's uncertain
+    band, so it can ask about them together rather than one at a time."""
+    hook = getattr(judge, "prepare", None)
+    if hook is None:
+        return
+    band = []
+    for key, cc, _, ctx, _ in built:
+        text = ml_text_of(ctx, cc)
+        if (
+            text is None
+            or key in labels
+            or cc.cfg.classification.ml.judge is None
+            or not reaches_classifier(ctx, cc)
+        ):
+            continue
+        p = clf.predict(text, ctx)
+        if p is not None and p.decided is False:
+            band.append((request_of(ctx, cc), text, ctx, cc))
+    if band:
+        hook(band)
 
 
 def _prime(
