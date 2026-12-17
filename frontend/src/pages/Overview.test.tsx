@@ -64,7 +64,13 @@ describe("overview", () => {
     const order = within(ended)
       .getAllByRole("rowheader")
       .map((r) => r.textContent);
-    expect(order).toEqual(["Success", "Looped", "Errored"]);
+    expect(order).toEqual(["Success", "Looped", "Errored", "Still open"]);
+    // Open transactions have no outcome yet: they drill down by status, with their cost so far.
+    expect(within(ended).getByRole("link", { name: "146" })).toHaveAttribute(
+      "href",
+      "/transactions?industry=alpha_ops&period=2026-11&status=open",
+    );
+    expect(within(ended).getByText(`${MINUS}₹0.03L`)).toBeInTheDocument();
   });
 
   it("titles the trend with the day that fell", async () => {

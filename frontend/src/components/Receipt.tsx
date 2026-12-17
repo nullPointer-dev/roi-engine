@@ -66,6 +66,7 @@ function signalValue(v: unknown, locale: string): string | null {
 
 function Body({ r }: { r: S["Receipt"] }) {
   const g = useGlobal();
+  const open = r.status === "open";
   const m = { currency: r.currency, locale: r.locale };
   const signals = Object.entries(r.signals)
     .map(([k, v]) => [k, signalValue(v, m.locale)] as const)
@@ -94,10 +95,12 @@ function Body({ r }: { r: S["Receipt"] }) {
         <dd>{label(r.handling_mode, g.labels)}</dd>
         <dt>Ended as</dt>
         <dd>
-          <Swatch mark={outcomeMark(r.outcome)} />
-          {r.custom_label
-            ? `${label(r.custom_label, g.labels)}, counted as ${label(r.outcome, g.labels).toLowerCase()}`
-            : label(r.outcome, g.labels)}
+          <Swatch mark={open ? "m-ctx" : outcomeMark(r.outcome)} />
+          {open
+            ? "Still open"
+            : r.custom_label
+              ? `${label(r.custom_label, g.labels)}, counted as ${label(r.outcome, g.labels).toLowerCase()}`
+              : label(r.outcome, g.labels)}
         </dd>
       </dl>
       <div className="receipt__net">
@@ -133,9 +136,11 @@ function Body({ r }: { r: S["Receipt"] }) {
           {
             key: "value",
             label: "Value or penalty",
-            detail: r.value_rule
-              ? describeValueRule(r.value_rule, g.labels)
-              : "No value rule matched",
+            detail: open
+              ? "None until it closes"
+              : r.value_rule
+                ? describeValueRule(r.value_rule, g.labels)
+                : "No value rule matched",
             figure: money(r.outcome_value, m, { ...exact, sign: true }),
           },
         ]}

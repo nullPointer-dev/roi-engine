@@ -51,6 +51,12 @@ const EXTRA_NAMES: Record<(typeof EXTRA)[number], string> = {
   custom_label: "label",
 };
 const NEEDS_REVIEW = "needs_review";
+const OPEN = "open";
+/** Statuses offered in the "Ended as" select next to the outcomes. */
+const STATUS_CHOICES: Record<string, string> = {
+  [OPEN]: "Still open",
+  [NEEDS_REVIEW]: "Needs review",
+};
 
 export function TransactionsPage() {
   const g = useGlobal();
@@ -104,7 +110,7 @@ export function TransactionsPage() {
       if (key === "outcome") {
         next.delete("outcome");
         next.delete("status");
-        if (value === NEEDS_REVIEW) next.set("status", NEEDS_REVIEW);
+        if (value in STATUS_CHOICES) next.set("status", value);
         else if (value) next.set("outcome", value);
       } else if (value) next.set(key, value);
       else next.delete(key);
@@ -119,12 +125,14 @@ export function TransactionsPage() {
   const clearExtra = () =>
     setParams((prev) => {
       const next = new URLSearchParams(prev);
-      EXTRA.filter((k) => k !== "status" || status !== NEEDS_REVIEW).forEach((k) => next.delete(k));
+      EXTRA.filter((k) => k !== "status" || !(status in STATUS_CHOICES)).forEach((k) =>
+        next.delete(k),
+      );
       next.delete("txn");
       return next;
     });
 
-  const extras = EXTRA.filter((k) => get(k) && !(k === "status" && status === NEEDS_REVIEW));
+  const extras = EXTRA.filter((k) => get(k) && !(k === "status" && status in STATUS_CHOICES));
   const d = dims.data;
   const opts = (values: string[] | undefined, any: string) => [
     { value: "", label: any },
@@ -133,7 +141,7 @@ export function TransactionsPage() {
   const outcomeOptions = [
     { value: "", label: "Any outcome" },
     ...OUTCOMES.map((o) => ({ value: o, label: label(o, g.labels) })),
-    { value: NEEDS_REVIEW, label: "Needs review" },
+    ...Object.entries(STATUS_CHOICES).map(([value, name]) => ({ value, label: name })),
   ];
 
   return (
@@ -178,7 +186,7 @@ export function TransactionsPage() {
             <SelectField
               label="Ended as"
               hideLabel
-              value={status === NEEDS_REVIEW ? NEEDS_REVIEW : outcome}
+              value={status in STATUS_CHOICES ? status : outcome}
               options={outcomeOptions}
               onChange={(v) => set("outcome", v)}
             />
@@ -345,8 +353,8 @@ function Table({
                 <td>{label(r.journey, g.labels)}</td>
                 <td>{label(r.channel, g.labels)}</td>
                 <td>
-                  <Swatch mark={outcomeMark(r.outcome)} />
-                  {label(r.custom_label ?? r.outcome, g.labels)}
+                  <Swatch mark={r.status === OPEN ? "m-ctx" : outcomeMark(r.outcome)} />
+                  {r.status === OPEN ? "Still open" : label(r.custom_label ?? r.outcome, g.labels)}
                   {r.status === NEEDS_REVIEW && (
                     <>
                       {" "}

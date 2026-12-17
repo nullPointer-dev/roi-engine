@@ -813,6 +813,15 @@ export interface components {
             /** Yaml */
             yaml: string;
         };
+        /** OpenOut */
+        OpenOut: {
+            /** Cost */
+            cost: number;
+            /** Count */
+            count: number;
+            /** Share */
+            share: number;
+        };
         /**
          * Outcome
          * @description The five canonical outcomes: the one fixed contract in code.
@@ -878,6 +887,7 @@ export interface components {
             currency: string | null;
             /** Industry */
             industry: string | null;
+            open: components["schemas"]["OpenOut"];
             /** Rows */
             rows: components["schemas"]["OutcomeEconomicsRow"][];
         };
@@ -1186,6 +1196,8 @@ export interface components {
             net: number;
             /** Net Per Transaction */
             net_per_transaction: number | null;
+            /** Open */
+            open: number;
             /** Penalties */
             penalties: number;
             /** Roi */

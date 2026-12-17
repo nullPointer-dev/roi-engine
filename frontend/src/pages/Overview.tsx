@@ -108,7 +108,14 @@ function StatementPanel({ month, before }: { month: string; before: string }) {
       id="statement"
       className="span-7"
       title={`${month} statement`}
-      note={versionsPhrase(g.industry, dims.data?.config_versions)}
+      note={[
+        versionsPhrase(g.industry, dims.data?.config_versions),
+        summary.data?.total.open
+          ? `${count(summary.data.total.open, g.money.locale)} still open carry their cost so far`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(". ")}
       tools={
         dq.data &&
         (settled ? (
@@ -131,7 +138,7 @@ function StatementBody({ s, before }: { s: S["SummaryOut"]; before: string }) {
   const scale = scaleFor([t.gains, t.infra, t.labour, t.penalties, t.net], g.money.locale);
   const fmt = (v: number) => money(v, g.money, { scale });
   const top = Math.max(t.gains, t.infra, t.labour, Math.abs(t.penalties), Math.abs(t.net), 1);
-  const failed = t.count - t.successes;
+  const failed = t.count - t.successes - t.open;
   const share = (v: number) => (t.cost ? percent(v / t.cost, g.money.locale) : null);
 
   return (
@@ -214,32 +221,52 @@ function OutcomesPanel({ month }: { month: string }) {
         query={outcomes}
         what="Outcomes"
         skeleton={<SkeletonBlock lines={6} />}
-        isEmpty={(o) => o.rows.length === 0}
+        isEmpty={(o) => o.rows.length === 0 && o.open.count === 0}
       >
         {(o) => {
-          const rows = [...o.rows].sort(
-            (a, b) =>
-              OUTCOMES.indexOf(a.outcome as (typeof OUTCOMES)[number]) -
-              OUTCOMES.indexOf(b.outcome as (typeof OUTCOMES)[number]),
-          );
+          // Closed transactions by outcome, then the open ones, which have no outcome yet
+          // and carry only their cost so far.
+          const rows = [
+            ...[...o.rows]
+              .sort(
+                (a, b) =>
+                  OUTCOMES.indexOf(a.outcome as (typeof OUTCOMES)[number]) -
+                  OUTCOMES.indexOf(b.outcome as (typeof OUTCOMES)[number]),
+              )
+              .map((r) => ({
+                key: r.outcome,
+                name: label(r.outcome, g.labels),
+                mark: outcomeMark(r.outcome),
+                count: r.count,
+                share: r.share,
+                net: r.total_net,
+                link: { outcome: r.outcome },
+              })),
+            ...(o.open.count
+              ? [
+                  {
+                    key: "open",
+                    name: "Still open",
+                    mark: "m-ctx",
+                    count: o.open.count,
+                    share: o.open.share,
+                    net: -o.open.cost,
+                    link: { status: "open" },
+                  },
+                ]
+              : []),
+          ];
           const scale = scaleFor(
-            rows.map((r) => r.total_net),
+            rows.map((r) => r.net),
             g.money.locale,
           );
-          const name = (outcome: string) => label(outcome, g.labels);
           return (
             <>
               <Mix
                 label={rows
-                  .map(
-                    (r) => `${name(r.outcome)} ${percent(r.share, g.money.locale, { digits: 1 })}`,
-                  )
+                  .map((r) => `${r.name} ${percent(r.share, g.money.locale, { digits: 1 })}`)
                   .join(", ")}
-                parts={rows.map((r) => ({
-                  key: r.outcome,
-                  mark: outcomeMark(r.outcome),
-                  share: r.share,
-                }))}
+                parts={rows.map((r) => ({ key: r.key, mark: r.mark, share: r.share }))}
               />
               <table className="tbl">
                 <thead>
@@ -260,20 +287,18 @@ function OutcomesPanel({ month }: { month: string }) {
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <tr key={r.outcome}>
+                    <tr key={r.key}>
                       <th scope="row">
-                        <Swatch mark={outcomeMark(r.outcome)} />
-                        {name(r.outcome)}
+                        <Swatch mark={r.mark} />
+                        {r.name}
                       </th>
                       <td className="r fig">
-                        <Link to={g.linkTo("/transactions", { outcome: r.outcome })}>
+                        <Link to={g.linkTo("/transactions", r.link)}>
                           {count(r.count, g.money.locale)}
                         </Link>
                       </td>
                       <td className="r fig">{percent(r.share, g.money.locale, { digits: 1 })}</td>
-                      <td className="r fig">
-                        {money(r.total_net, g.money, { scale, sign: true })}
-                      </td>
+                      <td className="r fig">{money(r.net, g.money, { scale, sign: true })}</td>
                     </tr>
                   ))}
                 </tbody>

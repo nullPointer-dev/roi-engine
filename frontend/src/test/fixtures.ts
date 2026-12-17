@@ -18,6 +18,7 @@ export function totals(over: Partial<S["TotalsOut"]> = {}): S["TotalsOut"] {
     penalties: -3000,
     waste: 50,
     successes: 80,
+    open: 0,
     ...over,
   };
   const cost = t.infra + t.labour;
@@ -180,6 +181,7 @@ export function outcomes(): S["OutcomesOut"] {
       row("success", 38279, 0.794, 1473000),
       row("errored", 1398, 0.029, -54000),
     ],
+    open: { count: 146, share: 0.003, cost: 2920 },
   };
 }
 

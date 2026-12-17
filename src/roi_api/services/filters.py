@@ -57,6 +57,9 @@ class Filters:
             value = getattr(self, name)
             if value is not None:
                 query = query.where(getattr(ResultRow, name) == value)
+        if self.outcome is not None or self.custom_label is not None:
+            # Open transactions have no outcome yet; find them with status=open.
+            query = query.where(ResultRow.status != "open")
         if self.team is not None:
             query = query.where(
                 exists(

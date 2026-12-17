@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -160,6 +161,21 @@ def test_upload_jsonl_and_csv(client: TestClient, db: Session):
         "tags": [1, 2],
     }
     assert body["results"][0]["outcome_value"] == 2.4
+
+
+def test_open_transactions_count_as_open_not_as_an_outcome(client: TestClient, db: Session):
+    client.post("/transactions", json=ev("q", "quiet", ago=timedelta(minutes=5), compute_ms=10))
+    (row,) = results(db, "quiet")
+    assert (row.status, row.outcome_value, row.value_rule_id) == ("open", 0.0, None)
+    assert row.cost_to_serve > 0  # its cost so far
+    economics = client.get("/roi/outcomes", params={"industry": "ecommerce"}).json()
+    assert economics["rows"] == [] and economics["open"]["count"] == 1
+    assert economics["open"]["cost"] == pytest.approx(row.cost_to_serve)
+    summary = client.get("/roi/summary", params={"industry": "ecommerce"}).json()["total"]
+    assert (summary["count"], summary["open"], summary["penalties"]) == (1, 1, 0.0)
+    by_outcome = client.get("/transactions", params={"outcome": row.outcome}).json()
+    assert by_outcome["total"] == 0  # an outcome filter never finds an open transaction
+    assert client.get("/transactions", params={"status": "open"}).json()["total"] == 1
 
 
 def test_idle_sweep_closes_quiet_transactions(client: TestClient, db: Session):

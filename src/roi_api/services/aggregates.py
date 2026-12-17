@@ -44,6 +44,10 @@ GROUPABLE = (
 )
 
 PENALTY = case((ResultRow.outcome_value < 0, ResultRow.outcome_value), else_=0.0)
+IS_OPEN = ResultRow.status == "open"
+SUCCESS = case(((ResultRow.outcome == "success") & ~IS_OPEN, 1), else_=0)
+"""Open transactions have no outcome yet: never a success, grouped under "open"."""
+OUTCOME = case((IS_OPEN, "open"), else_=ResultRow.outcome)
 SUMS = (
     func.count(ResultRow.id),
     func.coalesce(func.sum(ResultRow.infra), 0.0),
@@ -51,12 +55,13 @@ SUMS = (
     func.coalesce(func.sum(ResultRow.outcome_value), 0.0),
     func.coalesce(func.sum(PENALTY), 0.0),
     func.coalesce(func.sum(ResultRow.waste), 0.0),
-    func.coalesce(func.sum(case((ResultRow.outcome == "success", 1), else_=0)), 0),
+    func.coalesce(func.sum(SUCCESS), 0),
+    func.coalesce(func.sum(case((IS_OPEN, 1), else_=0)), 0),
 )
 
 
 def to_totals(row: Sequence[Any]) -> Totals:
-    count, infra, labour, value, penalties, waste, successes = row
+    count, infra, labour, value, penalties, waste, successes, open_ = row
     return Totals(
         count=int(count),
         infra=float(infra),
@@ -65,6 +70,7 @@ def to_totals(row: Sequence[Any]) -> Totals:
         penalties=float(penalties),
         waste=float(waste),
         successes=int(successes),
+        open=int(open_),
     )
 
 
@@ -77,6 +83,8 @@ def _column(dim: str, period: Period) -> Col:
         return {"day": ResultRow.day, "week": ResultRow.week, "month": ResultRow.month}[period]
     if dim not in GROUPABLE or dim == "team":
         raise ValueError(f"cannot group by {dim!r}; choose from {', '.join(GROUPABLE)}")
+    if dim == "outcome":
+        return OUTCOME
     col: Col = getattr(ResultRow, dim)
     return col
 
@@ -132,7 +140,8 @@ def team_group(
             ResultRow.primary_team,
             *extra,
             func.count(ResultRow.id),
-            func.coalesce(func.sum(case((ResultRow.outcome == "success", 1), else_=0)), 0),
+            func.coalesce(func.sum(SUCCESS), 0),
+            func.coalesce(func.sum(case((IS_OPEN, 1), else_=0)), 0),
             func.coalesce(func.sum(ResultRow.outcome_value), 0.0),
             func.coalesce(func.sum(PENALTY), 0.0),
             func.coalesce(func.sum(ResultRow.waste), 0.0),
@@ -145,10 +154,13 @@ def team_group(
     ).group_by(ResultRow.primary_team, *extra)
     for team, *rest in session.execute(primary):
         keys = rest[: len(extra)]
-        count, successes, value, penalties, waste, free_value, free_penalties = rest[len(extra) :]
+        count, successes, open_, value, penalties, waste, free_value, free_penalties = rest[
+            len(extra) :
+        ]
         t = out[(team, *keys)]
         t.count += int(count)
         t.successes += int(successes)
+        t.open += int(open_)
         if split == "primary":
             t.value += float(value)
             t.penalties += float(penalties)
@@ -207,9 +219,9 @@ def dimensions(session: Session, f: Filters) -> Dimensions:
 
 def loop_counts(session: Session, f: Filters, period: Period) -> dict[str, int]:
     col = _column("period", period)
-    q = f.apply(select(col, func.sum(case((ResultRow.outcome == "looped", 1), else_=0)))).group_by(
-        col
-    )
+    q = f.apply(
+        select(col, func.sum(case(((ResultRow.outcome == "looped") & ~IS_OPEN, 1), else_=0)))
+    ).group_by(col)
     return {str(k): int(v or 0) for k, v in session.execute(q)}
 
 

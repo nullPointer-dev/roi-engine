@@ -304,6 +304,8 @@ class TotalsOut(BaseModel):
     net: float
     roi: float | None
     successes: int
+    open: int
+    """Still open: they carry their cost so far but no outcome, value or penalty yet."""
     cost_per_success: float | None
     net_per_transaction: float | None
     waste: float
@@ -382,11 +384,20 @@ class OutcomeEconomicsRow(BaseModel):
     """Average value or penalty over the baseline's, e.g. a loop's penalty is 5x an error's."""
 
 
+class OpenOut(BaseModel):
+    count: int
+    share: float
+    cost: float
+    """Their cost so far; no value or penalty until they close."""
+
+
 class OutcomesOut(BaseModel):
     industry: str | None
     currency: str | None
     baseline: str
     rows: list[OutcomeEconomicsRow]
+    """Closed transactions, by outcome. Shares are of every transaction, open included."""
+    open: OpenOut
 
 
 class HandlingModeRow(BaseModel):
@@ -469,6 +480,7 @@ def totals_out(t: Totals) -> TotalsOut:
         net=t.net,
         roi=t.roi,
         successes=t.successes,
+        open=t.open,
         cost_per_success=t.cost_per_success,
         net_per_transaction=t.net_per_transaction,
         waste=t.waste,

@@ -94,6 +94,7 @@ def test_sql_matches_engine(db: Session, data):
         assert sql[key].cost == pytest.approx(t.cost) and sql[key].net == pytest.approx(t.net)
         assert sql[key].roi == pytest.approx(t.roi)
         assert sql[key].penalties == pytest.approx(t.penalties)
+        assert (sql[key].open, sql[key].successes) == (t.open, t.successes)
     for split in ("cost_share", "primary"):
         sql_teams = {k[0]: v for k, v in agg.team_group(db, f, [], split=split).items()}
         ref_teams = team_totals(results, split)

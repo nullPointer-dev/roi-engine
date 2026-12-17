@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from roi_engine.models import Outcome, Result
+from roi_engine.models import Outcome, Result, State
 from roi_engine.roi import roi as roi_of
 
 Period = Literal["day", "week", "month"]
@@ -52,6 +52,8 @@ class Totals:
     """The negative part of `value`: what failed transactions cost the business (<= 0)."""
     waste: float = 0.0
     successes: int = 0
+    open: int = 0
+    """Still open: they carry their cost so far but no outcome, value or penalty yet."""
 
     @property
     def cost(self) -> float:
@@ -86,7 +88,10 @@ class Totals:
         self.value += r.outcome_value
         self.penalties += min(r.outcome_value, 0.0)
         self.waste += r.waste
-        self.successes += r.outcome is Outcome.SUCCESS
+        if r.state is State.OPEN:
+            self.open += 1
+        else:
+            self.successes += r.outcome is Outcome.SUCCESS
 
 
 def total(results: Iterable[Result]) -> Totals:
@@ -94,6 +99,10 @@ def total(results: Iterable[Result]) -> Totals:
     for r in results:
         t.add(r)
     return t
+
+
+OPEN = "open"
+"""What an open transaction groups under by outcome: it has none yet."""
 
 
 def bucket(ts: datetime, period: Period, tz: str) -> str:
@@ -116,6 +125,8 @@ def _key_fn(by: str, period: Period, tz: str) -> Callable[[Result], str | None]:
         raise ValueError(f"cannot group by {by!r}; teams use team_totals()")
 
     def key(r: Result) -> str | None:
+        if by == "outcome" and r.state is State.OPEN:
+            return OPEN  # no outcome yet
         v = getattr(r, by)
         return None if v is None else str(v)
 
@@ -202,16 +213,21 @@ def _ratio(a: float, b: float) -> float | None:
 
 
 def outcome_economics(results: Iterable[Result], baseline: Outcome) -> list[OutcomeRow]:
-    """Per outcome: average cost, value or penalty, net, and multiples of a baseline outcome."""
+    """Per outcome: average cost, value or penalty, net, and multiples of a baseline outcome.
+    Open transactions have no outcome yet and are left out."""
     groups: dict[Outcome, Totals] = defaultdict(Totals)
     for r in results:
-        groups[r.outcome].add(r)
+        if r.state is not State.OPEN:
+            groups[r.outcome].add(r)
     return outcome_rows(groups, baseline)
 
 
-def outcome_rows(groups: Mapping[Outcome, Totals], baseline: Outcome) -> list[OutcomeRow]:
-    """Outcome economics from totals already grouped by outcome (the API's SQL path)."""
-    n = sum(t.count for t in groups.values())
+def outcome_rows(
+    groups: Mapping[Outcome, Totals], baseline: Outcome, total: int | None = None
+) -> list[OutcomeRow]:
+    """Outcome economics from totals already grouped by outcome (the API's SQL path).
+    Shares are of `total` when given (e.g. including open transactions)."""
+    n = total or sum(t.count for t in groups.values())
     base = groups.get(baseline)
     base_net = base.net / base.count if base and base.count else 0.0
     base_value = base.value / base.count if base and base.count else 0.0

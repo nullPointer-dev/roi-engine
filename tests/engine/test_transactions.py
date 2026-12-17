@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from roi_engine import Outcome, Status, score
+from roi_engine.aggregate import outcome_economics, total
 from roi_engine.merge import merge_signals, sort_events
 from roi_engine.models import ClosedBy, Event, State
 from tests.conftest import BASIC, T0, config_from_yaml, event
@@ -80,8 +81,13 @@ def test_open_transactions_rescore_on_each_event(basic):
     assert r1.state is State.OPEN
     assert r1.status is Status.OPEN
     assert r1.signals["idle_closed"] is False
-    # an open transaction still has a provisional outcome, cost and ROI
-    assert r1.outcome is Outcome.NO_ANSWER and r1.cost_to_serve == 0.5
+    # an open transaction carries its cost so far, but no value or penalty until it closes
+    assert r1.cost_to_serve == 0.5
+    assert (r1.outcome_value, r1.value_rule_id, r1.waste) == (0.0, None, 0.0)
+    assert r1.net_value == -0.5
+    t = total([r1])
+    assert (t.count, t.open, t.successes, t.penalties) == (1, 1, 0, 0.0)
+    assert outcome_economics([r1], Outcome.ERRORED) == []  # no outcome yet
     r2 = score(
         [*first, event("t", minutes=6, calls=1, ok=True, status="done")],
         basic,

@@ -294,3 +294,16 @@ Trade-off: Coral's heat fills are transparent by design (the in-cell diverging b
 **Published versions never change.** `seed_from_dir` compares each config file with the text stored for its version. If a stored version's file has changed, the seed fails and names every changed file, because any edit must be a new version. The handling-mode labels added in Phase 3 were the one exception, made before anything shipped. Trade-off: a typo fix in a published file also needs a new version, which is the point of an append-only history.
 
 **True-up endpoint (an addition to SPEC §13).** `POST /reconciliation/true-up?industry=&period=&on=` re-runs a period's allocation against the bills already stored, with allocations scaled to match each bill (`on=true`) or with idle capacity shown (`on=false`). It records no bill, and it answers 409 when the period has none. It replaces Phase 3's approach of posting the same bills again, which duplicated actuals rows. Trade-off: one endpoint beyond SPEC §13, approved, in exchange for an actuals table that only ever holds real bills.
+
+**Open transactions have no outcome yet.**
+- **The bug:** an open transaction was priced like a closed one. On the seeded data, 146 in-progress insurance claims took the fallback's −₹2,500 penalty and counted as "no answer", and so did 59 shipments.
+- **Engine:** while a transaction is open, it carries its cost so far and nothing else, so no value, penalty, value rule or waste. `Totals` counts open transactions separately, and never as successes or failures. Outcome economics leaves them out. Grouping by outcome puts them under "open".
+- **SQL path:** it does the same, and the SQL-vs-engine test compares the open and success counts.
+- **Filters:** an outcome filter excludes open transactions, so an outcome's count still drills down exactly. `status=open` finds them.
+- **UI:**
+  - The outcome table has a "Still open" row with its cost so far.
+  - The Transactions select offers "Still open".
+  - The receipt shows "Still open" and "None until it closes".
+- **Kept:** the provisional classification stays on the row, so the receipt can say what it would be if it closed now.
+
+Trade-off: an open transaction's ROI is −100% (cost with no value yet). It is shown, but it never enters an outcome's figures.

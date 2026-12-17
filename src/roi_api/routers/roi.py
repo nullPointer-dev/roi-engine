@@ -16,6 +16,7 @@ from roi_api.schemas import (
     GroupRow,
     HandlingModeRow,
     HandlingModesOut,
+    OpenOut,
     OutcomeEconomicsRow,
     OutcomesOut,
     SummaryOut,
@@ -27,7 +28,7 @@ from roi_api.schemas import (
 )
 from roi_api.services import aggregates as agg
 from roi_api.services.configs import DbSource, live_version
-from roi_engine.aggregate import Totals, outcome_rows
+from roi_engine.aggregate import OPEN, Totals, outcome_rows
 from roi_engine.config.schema import IndustryConfig
 from roi_engine.models import Outcome
 
@@ -122,7 +123,10 @@ def outcomes(session: SessionDep, f: FiltersDep, baseline: Outcome | None = None
     multiples of a baseline outcome (default: the config's comparison.baseline_outcome)."""
     cfg = _config(session, f.industry)
     base = baseline or (cfg.comparison.baseline_outcome if cfg else Outcome.ERRORED)
-    grouped = {Outcome(str(k[0])): t for k, t in agg.group(session, f, ["outcome"]).items()}
+    raw = {str(k[0]): t for k, t in agg.group(session, f, ["outcome"]).items()}
+    still_open = raw.pop(OPEN, Totals())
+    grouped = {Outcome(k): t for k, t in raw.items()}
+    everything = sum(t.count for t in grouped.values()) + still_open.count
     return OutcomesOut(
         industry=f.industry,
         currency=cfg.currency if cfg else None,
@@ -140,8 +144,13 @@ def outcomes(session: SessionDep, f: FiltersDep, baseline: Outcome | None = None
                 net_multiple=row.net_multiple,
                 value_multiple=row.value_multiple,
             )
-            for row in outcome_rows(grouped, base)
+            for row in outcome_rows(grouped, base, everything)
         ],
+        open=OpenOut(
+            count=still_open.count,
+            share=still_open.count / everything if everything else 0.0,
+            cost=still_open.cost,
+        ),
     )
 
 
@@ -190,6 +199,7 @@ def teams(
         total.penalties += t.penalties
         total.waste += t.waste
         total.successes += t.successes
+        total.open += t.open
     return TeamsOut(
         industry=f.industry,
         currency=cfg.currency if cfg else None,

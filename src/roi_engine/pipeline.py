@@ -55,7 +55,7 @@ from roi_engine.models import (
 )
 from roi_engine.roi import roi, split_costs, waste
 from roi_engine.signals import derived_signals, detect_loops, loop_sequence
-from roi_engine.value import price
+from roi_engine.value import Priced, price
 
 
 @dataclass(slots=True)
@@ -319,9 +319,14 @@ def _result(s: _Scored) -> Result:
     c = s.classification
     infra, labour = split_costs(s.lines)
     cost = infra + labour
-    priced = price(s.ctx, c.outcome, c.custom_label, cc)
-    net = priced.value - cost
     txn = s.txn
+    # An open transaction has no outcome yet: it carries its cost so far, but no value,
+    # penalty or waste until it closes.
+    is_open = txn.state is State.OPEN
+    priced = (
+        Priced(value=0.0, rule_id=None) if is_open else price(s.ctx, c.outcome, c.custom_label, cc)
+    )
+    net = priced.value - cost
     return Result(
         transaction_id=txn.transaction_id,
         tenant=txn.tenant,
@@ -348,7 +353,9 @@ def _result(s: _Scored) -> Result:
         outcome_value=priced.value,
         net_value=net,
         roi=roi(net, cost),
-        waste=waste(
+        waste=0.0
+        if is_open
+        else waste(
             c.outcome,
             cost,
             s.ctx,

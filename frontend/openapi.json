@@ -987,6 +987,29 @@
         "title": "NewConfig",
         "type": "object"
       },
+      "OpenOut": {
+        "properties": {
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "share",
+          "cost"
+        ],
+        "title": "OpenOut",
+        "type": "object"
+      },
       "Outcome": {
         "description": "The five canonical outcomes: the one fixed contract in code.",
         "enum": [
@@ -1179,6 +1202,9 @@
             ],
             "title": "Industry"
           },
+          "open": {
+            "$ref": "#/components/schemas/OpenOut"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/OutcomeEconomicsRow"
@@ -1191,7 +1217,8 @@
           "industry",
           "currency",
           "baseline",
-          "rows"
+          "rows",
+          "open"
         ],
         "title": "OutcomesOut",
         "type": "object"
@@ -2253,6 +2280,10 @@
             ],
             "title": "Net Per Transaction"
           },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
           "penalties": {
             "title": "Penalties",
             "type": "number"
@@ -2292,6 +2323,7 @@
           "net",
           "roi",
           "successes",
+          "open",
           "cost_per_success",
           "net_per_transaction",
           "waste"
