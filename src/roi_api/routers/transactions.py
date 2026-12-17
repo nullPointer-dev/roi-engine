@@ -18,16 +18,15 @@ from roi_api.schemas import (
     Receipt,
     RescoreOut,
     RuleOut,
-    TotalsOut,
     TransactionPage,
     TransactionRowOut,
     ValueRuleOut,
+    totals_out,
 )
 from roi_api.services import scoring
 from roi_api.services.aggregates import totals
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters, filters
-from roi_engine.aggregate import Totals
 from roi_engine.config.schema import CANONICAL, AllocatedDriver
 from roi_engine.dsl import describe
 
@@ -223,22 +222,6 @@ def late_outcome(
     session.flush()
     scoring.rescore(session, [(tenant, transaction_id)], trigger="late_outcome")
     return _receipt(session, transaction_id, tenant)
-
-
-def totals_out(t: Totals) -> TotalsOut:
-    return TotalsOut(
-        count=t.count,
-        infra=t.infra,
-        labour=t.labour,
-        cost=t.cost,
-        value=t.value,
-        net=t.net,
-        roi=t.roi,
-        successes=t.successes,
-        cost_per_success=t.cost_per_success,
-        net_per_transaction=t.net_per_transaction,
-        waste=t.waste,
-    )
 
 
 @router.post("/rescore", response_model=RescoreOut)

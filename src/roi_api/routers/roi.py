@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, status
 
 from roi_api.deps import SessionDep
-from roi_api.routers.transactions import FiltersDep, totals_out
+from roi_api.routers.transactions import FiltersDep
 from roi_api.schemas import (
     DataQualityOut,
     DimensionsOut,
@@ -23,6 +23,7 @@ from roi_api.schemas import (
     TeamsOut,
     TimeseriesOut,
     TimeseriesPoint,
+    totals_out,
 )
 from roi_api.services import aggregates as agg
 from roi_api.services.configs import DbSource, live_version

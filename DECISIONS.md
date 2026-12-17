@@ -153,3 +153,5 @@ Trade-off: the cursor is an opaque offset, not a keyset. That's simple and works
 - **Data quality:** cost by provenance, missing signals, open, fallback and needs-review counts, unknown types and channels, and duplicate events ignored.
 
 Trade-off: two queries per team view, against a simpler but slower Python rollup.
+
+**Config preview, and publishing with a re-score.** POST `/configs/{industry}/preview` takes a draft (YAML not yet saved, or a saved draft version) and re-scores the industry's stored transactions in a window without saving anything. The default window is the 30 days up to the latest data. It uses the same stored allocation rates and human labels as the live results, so the difference is the draft's alone. It returns current and draft totals, the number of transactions whose net changes, and the change per outcome. Publish and rollback accept `rescore: true` to re-price stored transactions from the version's effective date, with history kept (trigger `publish`). Trade-off: preview re-reads the window's events each time, which takes about a second at the demo scale. The Phase 4 slider may need a faster value-only path.

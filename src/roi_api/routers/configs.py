@@ -3,21 +3,29 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy import select
 
-from roi_api.db.tables import ConfigRow
+from roi_api.db.tables import ConfigRow, ResultRow
 from roi_api.deps import SessionDep
 from roi_api.schemas import (
     ConfigDiff,
     ConfigSummary,
     DiffChange,
+    ImpactOut,
     NewConfig,
     OutcomeCategory,
+    OutcomeImpactOut,
+    PreviewRequest,
     PublishRequest,
     RollbackRequest,
     VersionDetail,
     VersionInfo,
+    totals_out,
 )
 from roi_api.services import configs as store
+from roi_api.services import preview as preview_svc
+from roi_api.services import scoring
+from roi_api.services.filters import Filters
 from roi_engine.config import resolved_diff, text_diff
 from roi_engine.config.schema import CANONICAL
 from roi_engine.models import Outcome
@@ -152,14 +160,52 @@ def version_detail(industry: str, version: int, session: SessionDep) -> VersionD
     )
 
 
+def _rescore_from(session: SessionDep, row: ConfigRow) -> int:
+    f = Filters(industry=row.name, date_from=row.effective_from)
+    keys = [
+        (t, x)
+        for t, x in session.execute(f.apply(select(ResultRow.tenant, ResultRow.transaction_id)))
+    ]
+    scoring.rescore(session, keys, trigger="publish")
+    return len(keys)
+
+
 @router.post("/{industry}/publish", response_model=VersionInfo)
 def publish(industry: str, body: PublishRequest, session: SessionDep) -> VersionInfo:
-    """Publish a draft. It applies to transactions from its effective date on;
-    use POST /rescore to re-price stored transactions."""
+    """Publish a draft. It applies to transactions from its effective date on; with
+    `rescore`, stored transactions from that date are re-priced now (history kept)."""
     row = store.publish(
         session, industry, body.version, author=body.author, change_note=body.change_note
     )
-    return _info(row, None)
+    info = _info(row, None)
+    if body.rescore:
+        info.rescored = _rescore_from(session, row)
+    return info
+
+
+@router.post("/{industry}/preview", response_model=ImpactOut)
+def preview(industry: str, body: PreviewRequest, session: SessionDep) -> ImpactOut:
+    """Re-score stored transactions with a draft (YAML or a saved draft version) and
+    return the impact against the live results. Nothing is saved."""
+    source = store.DbSource(session, include_drafts=True)
+    _require(source, industry)
+    draft = preview_svc.draft_config(session, industry, text=body.yaml, version=body.version)
+    impact = preview_svc.preview(session, industry, draft, body.date_from, body.date_to)
+    return ImpactOut(
+        industry=industry,
+        draft_version=impact.draft_version,
+        date_from=impact.date_from,
+        date_to=impact.date_to,
+        current=totals_out(impact.current),
+        draft=totals_out(impact.draft),
+        changed=impact.changed,
+        by_outcome=[
+            OutcomeImpactOut(
+                outcome=o.outcome, current=totals_out(o.current), draft=totals_out(o.draft)
+            )
+            for o in impact.by_outcome
+        ],
+    )
 
 
 @router.post(
@@ -171,4 +217,7 @@ def rollback(
     """Publish an earlier version again, as a new version. History is append-only."""
     body = body or RollbackRequest()
     row = store.rollback(session, industry, to, author=body.author, change_note=body.change_note)
-    return _info(row, None)
+    info = _info(row, None)
+    if body.rescore:
+        info.rescored = _rescore_from(session, row)
+    return info

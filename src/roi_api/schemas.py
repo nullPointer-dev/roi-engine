@@ -8,6 +8,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from roi_engine.aggregate import Totals
+
 
 class Problem(BaseModel):
     detail: str
@@ -55,6 +57,8 @@ class VersionInfo(BaseModel):
     rolled_back_from: int | None
     created_at: datetime
     live: bool
+    rescored: int | None = None
+    """Transactions re-scored by this publish or rollback, when asked for."""
 
 
 class VersionDetail(VersionInfo):
@@ -90,11 +94,15 @@ class PublishRequest(BaseModel):
     version: int
     author: str | None = None
     change_note: str | None = None
+    rescore: bool = Field(
+        default=False, description="Re-score stored transactions from its effective date."
+    )
 
 
 class RollbackRequest(BaseModel):
     author: str | None = None
     change_note: str | None = None
+    rescore: bool = False
 
 
 # ------------------------------------------------------------------ ingestion
@@ -411,3 +419,46 @@ class DataQualityOut(BaseModel):
     unknown_types: dict[str, int]
     unknown_channels: dict[str, int]
     duplicates_ignored: int
+
+
+# ------------------------------------------------------------------ preview
+
+
+class PreviewRequest(BaseModel):
+    yaml: str | None = Field(default=None, description="A draft's YAML, not yet saved.")
+    version: int | None = Field(default=None, description="Or a saved draft version.")
+    date_from: date | None = Field(default=None, alias="from")
+    date_to: date | None = Field(default=None, alias="to")
+
+
+class OutcomeImpactOut(BaseModel):
+    outcome: str
+    current: TotalsOut
+    draft: TotalsOut
+
+
+class ImpactOut(BaseModel):
+    industry: str
+    draft_version: int
+    date_from: date
+    date_to: date
+    current: TotalsOut
+    draft: TotalsOut
+    changed: int
+    by_outcome: list[OutcomeImpactOut]
+
+
+def totals_out(t: Totals) -> TotalsOut:
+    return TotalsOut(
+        count=t.count,
+        infra=t.infra,
+        labour=t.labour,
+        cost=t.cost,
+        value=t.value,
+        net=t.net,
+        roi=t.roi,
+        successes=t.successes,
+        cost_per_success=t.cost_per_success,
+        net_per_transaction=t.net_per_transaction,
+        waste=t.waste,
+    )
