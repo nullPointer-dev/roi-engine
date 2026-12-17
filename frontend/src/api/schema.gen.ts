@@ -308,6 +308,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Queue
+         * @description Transactions that need a person, least confident first, with what was said.
+         */
+        get: operations["review_queue_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/review/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Review
+         * @description A person's label: re-scores the transaction (history kept) and is stored, with
+         *     the text the person read, for retraining the classifier.
+         */
+        post: operations["post_review_review__transaction_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roi/handling-modes": {
         parameters: {
             query?: never;
@@ -1187,6 +1228,66 @@ export interface components {
             /** Transaction Id */
             transaction_id: string;
         };
+        /** ReviewItem */
+        ReviewItem: {
+            /** Channel */
+            channel: string | null;
+            /** Confidence */
+            confidence: number;
+            /** Custom Label */
+            custom_label: string | null;
+            /** Journey */
+            journey: string | null;
+            /** Method */
+            method: string;
+            /** Outcome */
+            outcome: string;
+            /** Reason */
+            reason: string;
+            /** Reply */
+            reply: string | null;
+            /** Said */
+            said: string | null;
+            /** Tenant */
+            tenant: string;
+            /** Transaction Id */
+            transaction_id: string;
+            /** Transaction Type */
+            transaction_type: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+        };
+        /** ReviewLabel */
+        ReviewLabel: {
+            /** Author */
+            author?: string | null;
+            /**
+             * Outcome
+             * @description A canonical outcome or one of the industry's custom labels.
+             */
+            outcome: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Tenant
+             * @default default
+             */
+            tenant: string;
+        };
+        /** ReviewQueue */
+        ReviewQueue: {
+            /** Items */
+            items: components["schemas"]["ReviewItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Threshold */
+            threshold: number | null;
+            /** Total */
+            total: number;
+        };
         /** RollbackRequest */
         RollbackRequest: {
             /** Author */
@@ -2005,6 +2106,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RescoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_queue_review_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                industry?: string | null;
+                journey?: string | null;
+                channel?: string | null;
+                /** @description Has a cost line owned by this team. */
+                team?: string | null;
+                primary_team?: string | null;
+                transaction_type?: string | null;
+                outcome?: string | null;
+                custom_label?: string | null;
+                status?: string | null;
+                method?: string | null;
+                handling_mode?: string | null;
+                modality?: string | null;
+                /** @description The Monday a week starts on. */
+                week?: string | null;
+                /** @description YYYY-MM */
+                month?: string | null;
+                from?: string | null;
+                to?: string | null;
+                /** @description Transaction id prefix. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewQueue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_review_review__transaction_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewLabel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
                 };
             };
             /** @description Validation Error */

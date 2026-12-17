@@ -362,3 +362,15 @@ At the demo's scale November reads: ROI 103% (design 106%), Support L1 âˆ’29% (â
 **Re-scoring fallback transactions:** `roi rescore INDUSTRY --only-fallback` re-scores every transaction the fallback decided, now that a classifier can read them. A fresh seed scores with the classifier from the start.
 
 Trade-off: the classifier reads the reply alone, so an on-topic but wrong reply (a delivery date that is simply false) is beyond it. The low-confidence ones go to review, which is the point of the queue.
+
+**Review.**
+- **The queue:** `GET /review` lists transactions that need a person (below the review threshold, or left to the fallback), least confident first. Each item shows what the customer last said and what came back, read through the config's field names (`loop_detection.source` and `ml_text`).
+- **Labelling:** `POST /review/{id}` stores the label with the text the person read, and re-scores the transaction with their outcome (method `human`, history kept). Late outcomes share the same path. `scripts/train.py --with-reviews` adds review labels to the training set.
+- **The Review page:**
+  - who decided outcomes: hold-out accuracy and macro F1, plus live shares by rule, classifier, person and fallback;
+  - per-class metrics, titled with the outcome hardest to catch;
+  - the confusion matrix, shaded by share of row, with the costliest mistake outlined (a failure scored as a success, because it hides a penalty and flatters ROI);
+  - the queue, with Confirm and Mark buttons.
+- **The tab** shows how many transactions wait.
+
+Trade-off: the queue offers only the lean and success-or-wrong as one-click labels, the common case. Any other outcome goes through the late-outcome endpoint.

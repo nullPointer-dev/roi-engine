@@ -340,3 +340,65 @@ export function group(
 ): S["GroupRow"] {
   return { key: keys, totals: totals(t), previous: null };
 }
+
+export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOut"] {
+  const zero = { success: 0, wrong: 0, looped: 0, errored: 0, no_answer: 0 };
+  return {
+    industry: "alpha_ops",
+    evaluation: {
+      transactions: 1200,
+      accuracy: 0.943,
+      macro_f1: 0.92,
+      per_class: {
+        success: { precision: 0.96, recall: 0.97, f1: 0.97, support: 812 },
+        wrong: { precision: 0.85, recall: 0.78, f1: 0.81, support: 126 },
+        looped: { precision: 0.92, recall: 0.91, f1: 0.92, support: 148 },
+        errored: { precision: 1, recall: 1, f1: 1, support: 54 },
+        no_answer: { precision: 0.88, recall: 0.95, f1: 0.91, support: 60 },
+      },
+      confusion: {
+        success: { ...zero, success: 788, wrong: 14, looped: 6, no_answer: 4 },
+        wrong: { ...zero, success: 22, wrong: 98, looped: 4, no_answer: 2 },
+        looped: { ...zero, success: 8, wrong: 3, looped: 135, no_answer: 2 },
+        errored: { ...zero, errored: 54 },
+        no_answer: { ...zero, success: 1, looped: 2, no_answer: 57 },
+      },
+      decided_by: { rule: 0.86, ml: 0.14 },
+      model: "TF-IDF and logistic regression",
+      loop_similarity: "embedding",
+      held_out_templates: 40,
+    },
+    decided_by: { rule: 864, ml: 129, human: 7 },
+    needs_review: 2,
+    labels: 412,
+    ...over,
+  };
+}
+
+export function reviewQueue(): S["ReviewQueue"] {
+  const item = (
+    id: string,
+    outcome: string,
+    confidence: number,
+  ): S["ReviewQueue"]["items"][number] => ({
+    transaction_id: id,
+    tenant: "default",
+    ts: "2026-11-28T10:00:00Z",
+    journey: "journey_a",
+    channel: "web",
+    transaction_type: "type_a",
+    outcome,
+    custom_label: null,
+    method: "ml",
+    confidence,
+    reason: "the classifier reads the reply as wrong (0.54)",
+    said: "It says delivered but I do not have it",
+    reply: "Your order was delivered on 28 Nov.",
+  });
+  return {
+    items: [item("r-1", "wrong", 0.54), item("r-2", "success", 0.58)],
+    total: 2,
+    threshold: 0.6,
+    next_cursor: null,
+  };
+}

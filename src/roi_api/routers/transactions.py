@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, nulls_last, select
 
-from roi_api.db.tables import CostLineRow, LabelRow, ResultRow, TransactionRow
+from roi_api.db.tables import CostLineRow, ResultRow, TransactionRow
 from roi_api.deps import SessionDep
 from roi_api.schemas import (
     CostLineOut,
@@ -23,11 +23,11 @@ from roi_api.schemas import (
     ValueRuleOut,
     totals_out,
 )
-from roi_api.services import scoring
+from roi_api.services import review, scoring
 from roi_api.services.aggregates import totals
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters, filters
-from roi_engine.config.schema import CANONICAL, AllocatedDriver
+from roi_engine.config.schema import AllocatedDriver
 from roi_engine.dsl import describe
 
 router = APIRouter(tags=["transactions"])
@@ -194,33 +194,18 @@ def late_outcome(
 ) -> Receipt:
     """Record an outcome learned later (for example, found wrong weeks after). The
     transaction is re-scored and its earlier result stays in the history."""
-    current = session.scalar(
-        select(ResultRow).where(
-            ResultRow.tenant == tenant,
-            ResultRow.transaction_id == transaction_id,
-            ResultRow.is_current,
-        )
-    )
-    if current is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"no transaction {transaction_id!r}")
-    cfg = DbSource(session).resolve(current.config_name, current.config_version).config
-    if body.outcome not in CANONICAL and body.outcome not in cfg.outcomes.custom_labels:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, f"unknown outcome {body.outcome!r}"
-        )
-    session.add(
-        LabelRow(
-            tenant=tenant,
-            transaction_id=transaction_id,
-            result_id=current.id,
-            label=body.outcome,
+    try:
+        review.label(
+            session,
+            tenant,
+            transaction_id,
+            body.outcome,
             source="late_outcome",
             author=body.author,
             reason=body.reason or "outcome reported later",
         )
-    )
-    session.flush()
-    scoring.rescore(session, [(tenant, transaction_id)], trigger="late_outcome")
+    except review.UnknownOutcomeError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     return _receipt(session, transaction_id, tenant)
 
 

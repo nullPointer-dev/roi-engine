@@ -481,6 +481,40 @@ class MlMetricsOut(BaseModel):
     """People's labels so far: each one re-scores ROI and joins the training set."""
 
 
+class ReviewItem(BaseModel):
+    transaction_id: str
+    tenant: str
+    ts: datetime
+    journey: str | None
+    channel: str | None
+    transaction_type: str
+    outcome: str
+    """The decision so far: what the classifier leans to (or the fallback's outcome)."""
+    custom_label: str | None
+    method: str
+    confidence: float
+    reason: str
+    said: str | None
+    """What the customer last said, from the field the config names for loop detection."""
+    reply: str | None
+    """What came back, from `signals.ml_text`."""
+
+
+class ReviewQueue(BaseModel):
+    items: list[ReviewItem]
+    total: int
+    threshold: float | None
+    """The industry's review_threshold: decisions below it wait here."""
+    next_cursor: str | None
+
+
+class ReviewLabel(BaseModel):
+    outcome: str = Field(description="A canonical outcome or one of the industry's custom labels.")
+    tenant: str = "default"
+    author: str | None = None
+    reason: str | None = None
+
+
 # ------------------------------------------------------------------ preview
 
 

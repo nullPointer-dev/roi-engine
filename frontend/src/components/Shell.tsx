@@ -6,7 +6,8 @@
 import { useEffect, useMemo } from "react";
 import { Link, NavLink, Outlet, useSearchParams } from "react-router";
 
-import { useConfigs, useDimensions, useReconciliation } from "../api/queries";
+import { useConfigs, useDataQuality, useDimensions, useReconciliation } from "../api/queries";
+import { count } from "../lib/format";
 import { monthLabel, monthName, monthRange } from "../lib/dates";
 import {
   BUCKETS,
@@ -106,6 +107,17 @@ function useResolvedGlobal(): {
   return { global, state: global ? "ready" : "loading", error: null, retry: () => undefined };
 }
 
+/** How many decisions wait for a person in the period, on the Review tab. */
+function ReviewCount({ global }: { global: Global }) {
+  const dq = useDataQuality(global.scope());
+  if (!dq.data?.needs_review) return null;
+  return (
+    <span className="count" aria-label={`${dq.data.needs_review} waiting`}>
+      {count(dq.data.needs_review, global.money.locale)}
+    </span>
+  );
+}
+
 function TopBar({ global }: { global: Global | null }) {
   const [, setParams] = useSearchParams();
   const link = (path: string) => (global ? global.linkTo(path) : path);
@@ -128,6 +140,7 @@ function TopBar({ global }: { global: Global | null }) {
           {TABS.map((t) => (
             <NavLink key={t.path} className="tab" to={link(t.path)} end={t.path === "/"}>
               {t.label}
+              {t.path === "/review" && global && <ReviewCount global={global} />}
             </NavLink>
           ))}
         </nav>

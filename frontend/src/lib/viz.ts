@@ -8,7 +8,7 @@ const cache = new Map<string, string>();
 
 /** Resolve any CSS colour to an RGBA string through a 1px canvas, so ECharts can parse oklch tokens. */
 function toRgba(colour: string): string | null {
-  if (typeof document === "undefined") return null;
+  if (typeof document === "undefined" || navigator.userAgent.includes("jsdom")) return null;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   let ctx: CanvasRenderingContext2D | null = null;

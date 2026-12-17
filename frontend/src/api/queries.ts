@@ -94,3 +94,18 @@ export function useReceipt(id: string | null, tenant: string | undefined) {
     enabled: Boolean(id),
   });
 }
+
+export function useMlMetrics(params: Params) {
+  return useQuery({
+    queryKey: ["ml-metrics", params],
+    queryFn: ({ signal }) => get<S["MlMetricsOut"]>("/ml/metrics", params, signal),
+  });
+}
+
+export function useReview(params: Params) {
+  return useQuery({
+    queryKey: ["review", params],
+    queryFn: ({ signal }) => get<S["ReviewQueue"]>("/review", params, signal),
+    placeholderData: keepPreviousData,
+  });
+}

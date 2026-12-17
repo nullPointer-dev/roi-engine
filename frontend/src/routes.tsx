@@ -7,6 +7,7 @@ import { ComparePage } from "./pages/Compare";
 import { CostsPage } from "./pages/Costs";
 import { NotFoundPage } from "./pages/NotFound";
 import { OverviewPage } from "./pages/Overview";
+import { ReviewPage } from "./pages/Review";
 import { TransactionsPage } from "./pages/Transactions";
 
 export const routes: RouteObject[] = [
@@ -18,6 +19,7 @@ export const routes: RouteObject[] = [
       { path: "compare", element: <ComparePage /> },
       { path: "transactions", element: <TransactionsPage /> },
       { path: "costs", element: <CostsPage /> },
+      { path: "review", element: <ReviewPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
