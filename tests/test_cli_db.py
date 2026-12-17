@@ -64,3 +64,20 @@ def test_cli_errors(database: Path):
     broken.mkdir(parents=True)
     (broken / "v1.yaml").write_text("version: 1\n")
     assert runner.invoke(app, ["config", "load", str(database / "configs")]).exit_code == 1
+
+
+def test_cli_seed(database: Path):
+    run("db", "upgrade")
+    out = run(
+        "seed",
+        "--scale",
+        "0.02",
+        "--days",
+        "10",
+        "--industry",
+        "voice_agent",
+        "--labelled",
+        str(database / "l.jsonl"),
+    )
+    assert "seeded" in out and "voice_agent" in out
+    assert "already exist" in run("seed", "--if-empty", "--labelled", str(database / "l.jsonl"))

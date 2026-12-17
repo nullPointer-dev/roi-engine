@@ -189,3 +189,11 @@ Bills scale with SEED_SCALE and are prorated for the partial first month, so per
 - **Other stories:** the 22 November errored spike, the hospital's no-answer week (9 to 15 November), and insurance AI triage being cheaper per success but wrong approvals costing far more.
 
 `tests/engine/test_demo_stories.py` pins every story, so a config tweak can't silently break the demo. Trade-off: the numbers are tuned, not discovered. Every value and penalty is a stated assumption in YAML, which is the point.
+
+**Seeding.** `roi seed` (and `make seed`) loads the configs, then generates 90 days ending now for every industry whose latest version has a simulation block.
+- **Scoring:** events go in with bulk inserts, and each month is scored on its own. A first pass measures the month's usage, `plan_actuals` turns that into bills for completed months, and a second pass allocates those bills and is persisted with the allocation runs. Memory stays bounded by one month, at any scale.
+- **Labelled set:** the replies are written to `data/labelled.jsonl` for Phase 4.
+- **`--if-empty`:** makes it safe for Docker to seed on every start.
+- **Without a database:** `scripts/generate_data.py` writes the same events and bills as files, ready for the upload and actuals endpoints.
+
+At SEED_SCALE=0.25 it seeds about 52k transactions and 117k events in about 25 seconds on SQLite. Trade-off: each completed month is scored twice, the price of deriving realistic bills from the generated usage.

@@ -10,7 +10,8 @@ run:
 	uv run uvicorn roi_api.main:app --reload --port 8000
 
 seed:
-	@echo "Seeding needs the database and the demo data generator, which arrive in phase 2."
+	uv run roi db upgrade
+	uv run roi seed
 
 test:
 	uv run pytest --cov

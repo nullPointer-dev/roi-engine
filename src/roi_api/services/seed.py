@@ -1,0 +1,174 @@
+"""Seeding the demo: configs, 90 days of generated traffic, bills, and scored results.
+
+Every industry whose latest published version has a `simulation:` block gets data,
+so an industry added from YAML alone is seeded with no code change. Each month is
+scored on its own: a first pass measures what the month used, `plan_actuals` turns
+that into the month's bills (completed months only), and a second pass allocates
+those bills and is persisted. Events go in with bulk inserts.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import exists, insert, select
+from sqlalchemy.orm import Session
+
+from roi_api.db.tables import ActualRow, AllocationRow, EventRow
+from roi_api.services.configs import DbSource, seed_from_dir
+from roi_api.services.scoring import persist
+from roi_engine.config.resolve import ResolvedConfig
+from roi_engine.pipeline import score_batch
+from roi_engine.simulate import completed_periods, plan_actuals, simulate
+
+CHUNK = 5000
+
+
+@dataclass(slots=True)
+class SeedSummary:
+    skipped: bool = False
+    configs: list[str] = field(default_factory=list)
+    industries: dict[str, int] = field(default_factory=dict)
+    """Transactions per industry."""
+    events: int = 0
+    bills: int = 0
+    labelled: int = 0
+    seconds: float = 0.0
+
+
+def has_data(session: Session) -> bool:
+    return bool(session.scalar(select(exists().where(EventRow.event_id.is_not(None)))))
+
+
+def insert_events(session: Session, events: Sequence[dict[str, Any]]) -> None:
+    for i in range(0, len(events), CHUNK):
+        session.execute(
+            insert(EventRow),
+            [
+                {
+                    "event_id": e["event_id"],
+                    "tenant": e.get("tenant", "default"),
+                    "transaction_id": e["transaction_id"],
+                    "industry": e["industry"],
+                    "modality": e.get("modality"),
+                    "transaction_type": e["transaction_type"],
+                    "journey": e.get("journey"),
+                    "channel": e.get("channel"),
+                    "team": e.get("team"),
+                    "timestamp": datetime.fromisoformat(e["timestamp"]),
+                    "signals": e["signals"],
+                }
+                for e in events[i : i + CHUNK]
+            ],
+        )
+
+
+def _latest_with_simulation(versions: Sequence[ResolvedConfig]) -> ResolvedConfig | None:
+    for v in sorted(versions, key=lambda v: v.version, reverse=True):
+        if v.config.simulation is not None:
+            return v
+    return None
+
+
+def seed(
+    session: Session,
+    *,
+    config_dir: Path,
+    scale: float,
+    days: int = 90,
+    seed_value: int = 7,
+    end: datetime | None = None,
+    if_empty: bool = False,
+    labelled_path: Path | None = None,
+    industries: Sequence[str] | None = None,
+) -> SeedSummary:
+    started = time.perf_counter()
+    summary = SeedSummary()
+    summary.configs = seed_from_dir(session, config_dir)
+    if if_empty and has_data(session):
+        summary.skipped = True
+        return summary
+    end = (end or datetime.now(UTC)).astimezone(UTC)
+    versions = DbSource(session).all_published()
+    labelled: list[dict[str, Any]] = []
+    for industry, vs in sorted(versions.items()):
+        if industries and industry not in industries:
+            continue
+        latest = _latest_with_simulation(vs)
+        if latest is None:
+            continue
+        cfg = latest.config
+        generated = simulate(industry, cfg, end=end, days=days, scale=scale, seed=seed_value)
+        insert_events(session, generated.events)
+        zone = ZoneInfo(cfg.timezone)
+        by_txn: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for e in generated.events:
+            by_txn[e["transaction_id"]].append(e)
+        by_period: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for events in by_txn.values():
+            first = min(datetime.fromisoformat(e["timestamp"]) for e in events)
+            by_period[first.astimezone(zone).strftime("%Y-%m")].extend(events)
+        start = (end - timedelta(days=days - 1)).astimezone(zone).date()
+        completed = completed_periods(start, end.astimezone(zone).date())
+        for period, events in sorted(by_period.items()):
+            bills = []
+            if period in completed:
+                measured = score_batch(events, {industry: vs}, now=end)
+                bills = plan_actuals(
+                    measured.results,
+                    cfg,
+                    periods={period: completed[period]},
+                    scale=scale,
+                    seed=seed_value,
+                )
+                for b in bills:
+                    session.add(
+                        ActualRow(
+                            industry=industry,
+                            period=b.period,
+                            pool=b.pool,
+                            amount=b.amount,
+                            currency=b.currency,
+                            capacity_units=b.capacity_units,
+                        )
+                    )
+            report = score_batch(
+                events, {industry: vs}, now=end, actuals={industry: bills} if bills else None
+            )
+            persist(session, report.results, versions, "seed")
+            for line in report.reconciliation.get(industry, []):
+                session.add(
+                    AllocationRow(
+                        industry=industry,
+                        period=line.period,
+                        pool=line.pool,
+                        category=line.category,
+                        method=line.method,
+                        actual=line.actual,
+                        driver_units=line.driver_units,
+                        capacity_units=line.capacity_units,
+                        rate=line.rate,
+                        attributed=line.attributed,
+                        idle=line.idle,
+                        trued_up=line.trued_up,
+                    )
+                )
+            summary.bills += len(bills)
+        session.commit()
+        summary.industries[industry] = generated.transactions
+        summary.events += len(generated.events)
+        labelled.extend(generated.labelled)
+    if labelled_path is not None:
+        labelled_path.parent.mkdir(parents=True, exist_ok=True)
+        labelled_path.write_text("".join(json.dumps(row) + "\n" for row in labelled))
+        summary.labelled = len(labelled)
+    summary.seconds = time.perf_counter() - started
+    return summary

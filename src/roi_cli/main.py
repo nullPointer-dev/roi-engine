@@ -10,6 +10,7 @@ Against the database (DATABASE_URL):
     roi config publish NAME [VERSION]   publish a draft, or --file a new version
     roi config rollback NAME --to N     publish version N again as a new version
     roi rescore INDUSTRY                re-score stored transactions (history kept)
+    roi seed                            load configs and generate the demo data
 """
 
 from __future__ import annotations
@@ -300,6 +301,50 @@ def rescore_cmd(
             date.fromisoformat(date_to) if date_to else None,
             "rescore",
         )
+
+
+@app.command("seed")
+def seed_cmd(
+    root: Annotated[Path, typer.Option(help="Config folder.")] = Path("configs"),
+    scale: Annotated[
+        float | None, typer.Option(help="Volume multiplier (default: SEED_SCALE).")
+    ] = None,
+    days: Annotated[int, typer.Option()] = 90,
+    seed: Annotated[int, typer.Option(help="Random seed: the same seed gives the same data.")] = 7,
+    if_empty: Annotated[bool, typer.Option(help="Do nothing if events already exist.")] = False,
+    labelled: Annotated[Path, typer.Option(help="Where to write the labelled reply set.")] = Path(
+        "data/labelled.jsonl"
+    ),
+    industry: Annotated[list[str] | None, typer.Option(help="Only these industries.")] = None,
+) -> None:
+    """Load configs, then generate and score demo data for every industry with a
+    simulation block: 90 days ending now, bills for completed months."""
+    from roi_api.services.seed import seed as run_seed
+    from roi_api.settings import get_settings
+
+    with _session() as session:
+        try:
+            summary = run_seed(
+                session,
+                config_dir=root,
+                scale=scale if scale is not None else get_settings().seed_scale,
+                days=days,
+                seed_value=seed,
+                if_empty=if_empty,
+                labelled_path=labelled,
+                industries=industry,
+            )
+        except ConfigError as exc:
+            _fail(exc.render())
+    if summary.skipped:
+        typer.echo("events already exist: demo data not generated (configs loaded)")
+        return
+    per = ", ".join(f"{k} {v:,}" for k, v in summary.industries.items())
+    typer.echo(f"seeded {sum(summary.industries.values()):,} transactions ({per})")
+    typer.echo(
+        f"{summary.events:,} events, {summary.bills} bills, {summary.labelled:,} labelled replies "
+        f"in {summary.seconds:.1f}s"
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover
