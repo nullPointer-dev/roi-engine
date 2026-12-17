@@ -1,0 +1,97 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Dusk (deal 2/3, seed per-transaction-roi-dashboard-operations-3226·97d2761c·2026-12-16·r0) · redesign: full
+ * nav: top bar, wordmark, seven tabs, industry and period selects · signature: the November statement, value down to net return, reused as each transaction's receipt · states: full, loading, empty, error · dusk: no photograph (app screen)/periwinkle-apricot/well for the receipt
+ * axes: dark/grotesk-sans/cool · posture: committed · contrast: pass · data: sample · scope: app · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: H, dark panels flatten the hierarchy; the statement and the receipt carry the only light well, so the eye lands on the money first */
+
+:root {
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: oklch(17.5% 0.014 268); --color-paper-2: oklch(21% 0.016 268); --color-paper-3: oklch(25% 0.017 268);
+  --color-ink: oklch(96% 0.006 75); --color-ink-2: oklch(85% 0.010 262); --color-muted: oklch(70% 0.016 262);
+  --color-rule: oklch(30% 0.016 266); --color-light: oklch(100% 0 0); --color-shade: oklch(10% 0.022 268);
+  --color-accent: oklch(77% 0.10 274); --color-accent-ink: oklch(19% 0.035 274); --color-accent-hi: oklch(84% 0.085 274);
+  --color-accent-deep: oklch(44% 0.13 274); --color-accent-soft: oklch(91% 0.038 274); --color-focus: oklch(80% 0.10 274);
+  --color-accent-2: oklch(83% 0.095 62); --color-dusk: oklch(70% 0.12 330);
+  --color-day-ink: oklch(22% 0.022 268); --color-day-muted: oklch(38% 0.022 266); --color-fog: oklch(94% 0.012 70);
+  --color-well: oklch(95.5% 0.008 75); --color-well-2: oklch(92% 0.010 75); --color-well-ink: oklch(21% 0.016 268); --color-well-muted: oklch(47% 0.016 265); --color-well-rule: oklch(87.5% 0.009 75); --color-card: oklch(99.5% 0.003 75);
+  --glass: oklch(22% 0.018 268 / 0.58); --glass-blur: 22px;
+  --glass-hi: inset 0 1px 0 oklch(100% 0 0 / 0.10), inset 0 0 0 1px oklch(100% 0 0 / 0.06);
+  --shadow-card: 0 1px 0 oklch(100% 0 0 / 0.06) inset, 0 40px 80px -32px oklch(8% 0.02 268 / 0.7);
+  --font-display: "Wix Madefor Display", ui-sans-serif, system-ui, sans-serif; --font-body: "Wix Madefor Text", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 18px; --radius-inner: 10px; --radius-pill: 999px; --rule-hair: 1px;
+  --tracking-display: -0.022em; --display-weight: 500;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scrollbar-color: var(--color-muted) var(--color-paper); scroll-padding-top: var(--space-3xl); }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.55; -webkit-font-smoothing: antialiased; caret-color: var(--color-accent); }
+::selection { background: color-mix(in oklab, var(--color-accent) 22%, transparent); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.16em; }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight, 700); font-synthesis: none; letter-spacing: var(--tracking-display); line-height: 1.05; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+h1 { max-width: 20ch; font-size: var(--text-display); } h2 { max-width: 30ch; font-size: var(--text-section); } h3 { max-width: 40ch; font-size: var(--text-title); line-height: 1.2; }
+.lead { font-size: var(--text-lead); line-height: 1.45; max-width: 52ch; }
+p { margin: 0; text-wrap: pretty; }
+p:not([class]) { max-width: 65ch; }
+img, video { max-width: 100%; height: auto; display: block; }
+svg { display: block; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; }
+.container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); box-sizing: border-box; }
+.num, .figure, td.num { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-slot] { position: relative; overflow: hidden; background: linear-gradient(160deg, var(--color-paper-2, var(--color-paper)), var(--color-paper-3, var(--color-paper))); }
+[data-slot] > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+[data-slot]:has(> img) > :not(img):not([data-keep]) { display: none !important; }
+@media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
+@media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }
+@media (prefers-reduced-motion: reduce) { *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+/* photographs: natural con=4 vib=6 */
+[data-slot] > img { filter: contrast(1.04) saturate(1.03); }
+
+/* Semantic tokens and theme material for the ROI Engine screens */
+:root {
+  --font-fig: var(--font-body); --font-code: ui-monospace, "SF Mono", Menlo, monospace;
+  --surface-page: var(--color-paper); --surface-bar: var(--color-paper-2); --bar-rule: var(--rule-hair); --color-bar-rule: var(--color-rule);
+  --surface-panel: var(--color-paper-2); --panel-border-w: var(--rule-hair); --panel-border: var(--color-rule); --radius-panel: var(--radius-card); --shadow-panel: var(--glass-hi);
+  --surface-hover: var(--color-paper-3); --surface-select: color-mix(in oklab, var(--color-accent) 16%, var(--color-paper-2)); --surface-skeleton: var(--color-paper-3); --surface-callout: color-mix(in oklab, var(--color-accent-2) 22%, var(--color-well));
+  --color-link: var(--color-accent-hi); --color-link-line: color-mix(in oklab, var(--color-accent) 55%, transparent);
+  --ctl-h: 40px; --ctl-bg: var(--color-paper-3); --ctl-border: oklch(50% 0.016 262); --ctl-border-hover: var(--color-muted); --ctl-border-w: var(--rule-hair); --radius-ctl: var(--radius-inner);
+  --btn-bg: color-mix(in oklab, var(--color-light) 5%, transparent); --btn-bg-hover: color-mix(in oklab, var(--color-light) 10%, transparent); --btn-ink: var(--color-ink); --btn-border: var(--color-rule); --btn-weight: 500; --radius-btn: var(--radius-pill);
+  --btn-primary-bg: var(--color-accent); --btn-primary-hover: var(--color-accent-hi); --btn-primary-ink: var(--color-accent-ink);
+  --toggle-on-bg: var(--color-accent); --toggle-on-ink: var(--color-accent-ink);
+  --seg-bg: var(--color-paper-3); --seg-border-w: 0px; --seg-border: transparent; --radius-seg: var(--radius-pill); --radius-seg-item: var(--radius-pill); --seg-h: 34px;
+  --seg-on-bg: var(--color-ink); --seg-on-ink: var(--color-accent-ink); --seg-on-shadow: none;
+  --tab-current-bg: transparent; --tab-current-ink: var(--color-ink); --tab-current-line: inset 0 -2px 0 var(--color-accent);
+  --color-range: var(--color-accent);
+  --th-rule: var(--rule-hair); --th-rule-color: var(--color-rule); --total-rule: var(--rule-hair); --color-total-rule: var(--color-muted); --net-weight: 500; --rule-bar-2: 2px;
+  --color-settled: var(--color-accent-hi);
+  --radius-tag: var(--radius-pill); --radius-bar: 2px; --radius-sw: 999px; --radius-cell: var(--radius-inner);
+  --viz-main: var(--color-accent); --viz-hi: var(--color-accent-2); --viz-ctx: oklch(56% 0.02 262); --viz-ok: var(--color-accent);
+  --viz-r1: oklch(62% 0.02 262); --viz-r2: oklch(44% 0.02 262); --viz-r3: oklch(74% 0.018 262);
+  --viz-track: var(--color-paper-3); --viz-grid: var(--color-rule); --viz-base: oklch(42% 0.016 266); --viz-label: var(--color-muted);
+  --viz-node: var(--color-ink-2); --viz-link: oklch(56% 0.02 262); --halo: var(--color-paper-2);
+  --hm-ink: var(--color-ink); --hm-cellbar: none;
+  --hm-n3: color-mix(in oklab, var(--color-accent-2) 78%, var(--color-paper-2)); --hm-n2: color-mix(in oklab, var(--color-accent-2) 50%, var(--color-paper-2)); --hm-n1: color-mix(in oklab, var(--color-accent-2) 26%, var(--color-paper-2));
+  --hm-z: var(--color-paper-3);
+  --hm-p1: color-mix(in oklab, var(--color-accent) 18%, var(--color-paper-2)); --hm-p2: color-mix(in oklab, var(--color-accent) 36%, var(--color-paper-2)); --hm-p3: color-mix(in oklab, var(--color-accent) 56%, var(--color-paper-2));
+  --hm-n3-ink: var(--color-accent-ink); --hm-p3-ink: var(--color-ink);
+  --cm-0: transparent; --cm-1: var(--color-paper-3); --cm-2: color-mix(in oklab, var(--color-accent) 22%, var(--color-paper-2)); --cm-3: color-mix(in oklab, var(--color-accent) 45%, var(--color-paper-2)); --cm-3-ink: var(--color-ink);
+  --cm-4: var(--color-accent); --cm-4-ink: var(--color-accent-ink);
+  --code-bg: var(--color-paper); --diff-add: color-mix(in oklab, var(--color-accent) 18%, var(--color-paper)); --diff-del: var(--color-paper-3);
+}
+.t-dusk h1, .t-dusk h2 { font-family: var(--font-display); font-weight: var(--display-weight); }
+.t-dusk .netfig { font-family: var(--font-display); font-size: 2.5rem; letter-spacing: var(--tracking-display); }
+.t-dusk .btn--primary { box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-light) 35%, transparent); }
+.t-dusk .receipt { background: var(--color-well); border-color: var(--color-well-rule); box-shadow: var(--shadow-card);
+  --color-ink: var(--color-well-ink); --color-ink-2: var(--color-day-ink); --color-muted: var(--color-well-muted); --color-rule: var(--color-well-rule);
+  --color-total-rule: var(--color-well-muted); --color-link: var(--color-accent-deep); --color-settled: var(--color-accent-deep); }
+.t-dusk .receipt .tag { border-color: var(--color-well-muted); }

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review, ROI Engine (Wayfind)</title>
+<meta name="description" content="How outcomes were decided, how well the judge performs and what waits for a person.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wayfind.css">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-wayfind">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Wayfind-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Wayfind-Overview.dc.html">Overview</a>
+<a class="tab" href="Wayfind-Flows.dc.html">Flows</a>
+<a class="tab" href="Wayfind-Compare.dc.html">Compare</a>
+<a class="tab" href="Wayfind-Transactions.dc.html">Transactions</a>
+<a class="tab" href="Wayfind-Costs.dc.html">Costs</a>
+<a class="tab" href="Wayfind-Config.dc.html">Config</a>
+<a class="tab" href="Wayfind-Review.dc.html" aria-current="page">Review <span class="count">96</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="false">Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>Review</h1>
+<p class="sub">Rules decide where they can, the ML judge decides where it takes judgement, and people decide when the judge isn’t sure.</p>
+</div>
+</div>
+
+<section class="panel" aria-labelledby="who">
+<div class="panel__head"><div><h2 id="who">Who decided November’s outcomes</h2><p class="note">Held-out test set of 1,200 labelled transactions</p></div></div>
+<dl class="stats">
+<div><dt>Accuracy</dt><dd class="fig">94.3%</dd></div>
+<div><dt>Macro F1</dt><dd class="fig">0.92</dd></div>
+<div><dt>Decided by a rule</dt><dd class="fig">86.4%</dd></div>
+<div><dt>Decided by the judge</dt><dd class="fig">12.9%</dd></div>
+<div><dt>Decided by a person</dt><dd class="fig">0.7%</dd></div>
+<div><dt>The judge’s own cost</dt><dd class="fig">₹1,870</dd></div>
+</dl>
+</section>
+
+<div class="grid">
+<section class="panel span-6" aria-labelledby="cls">
+<div class="panel__head"><div><h2 id="cls">Wrong answers are the hardest to catch</h2><p class="note">Recall 0.78 on the held-out set</p></div></div>
+<table class="tbl" style="width:100%">
+<thead><tr><th scope="col" style="width:22%">Outcome</th><th scope="col" class="r" style="width:14%">Precision</th><th scope="col" class="r" style="width:12%">Recall</th><th scope="col" style="width:28%">F1</th><th scope="col" class="r" style="width:10%"><span class="visually-hidden">F1 value</span></th><th scope="col" class="r" style="width:14%">Support</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="sw m-ok"></span>Success</th><td class="r fig">0.96</td><td class="r fig">0.97</td><td><span class="bar bar--thin"><span class="bar__fill m-main" style="width:97%"></span></span></td><td class="r fig">0.97</td><td class="r fig">812</td></tr>
+<tr><th scope="row"><span class="sw m-r1"></span>Wrong</th><td class="r fig">0.85</td><td class="r fig"><strong>0.78</strong></td><td><span class="bar bar--thin"><span class="bar__fill m-main" style="width:81%"></span></span></td><td class="r fig">0.81</td><td class="r fig">126</td></tr>
+<tr><th scope="row"><span class="sw m-hi"></span>Looped</th><td class="r fig">0.92</td><td class="r fig">0.91</td><td><span class="bar bar--thin"><span class="bar__fill m-main" style="width:92%"></span></span></td><td class="r fig">0.92</td><td class="r fig">148</td></tr>
+<tr><th scope="row"><span class="sw m-r2"></span>Errored</th><td class="r fig">1.00</td><td class="r fig">1.00</td><td><span class="bar bar--thin"><span class="bar__fill m-main" style="width:100%"></span></span></td><td class="r fig">1.00</td><td class="r fig">54</td></tr>
+<tr><th scope="row"><span class="sw m-r3"></span>No answer</th><td class="r fig">0.88</td><td class="r fig">0.95</td><td><span class="bar bar--thin"><span class="bar__fill m-main" style="width:91%"></span></span></td><td class="r fig">0.91</td><td class="r fig">60</td></tr>
+</tbody>
+</table>
+<p class="prose">Errored and no answer come from fixed rules, so they score near perfect. The judge earns its place on wrong and looped.</p>
+</section>
+<section class="panel span-6" aria-labelledby="cm">
+<div class="panel__head"><div><h2 id="cm">22 wrong answers were scored as successes</h2><p class="note">Rows are the true outcome, columns the decision. Shade is the share of the row.</p></div></div>
+<table class="hm cm" style="width:100%">
+<thead><tr><th scope="col" style="width:20%; text-align:left">True outcome</th><th scope="col" style="width:16%">Success</th><th scope="col" style="width:16%">Wrong</th><th scope="col" style="width:16%">Looped</th><th scope="col" style="width:16%">Errored</th><th scope="col" style="width:16%">No answer</th></tr></thead>
+<tbody>
+<tr><th scope="row">Success</th><td class="cm-4 fig">788</td><td class="cm-1 fig">14</td><td class="cm-1 fig">6</td><td class="cm-0 fig">0</td><td class="cm-1 fig">4</td></tr>
+<tr><th scope="row">Wrong</th><td class="cm-2 cm-flag fig">22</td><td class="cm-3 fig">98</td><td class="cm-1 fig">4</td><td class="cm-0 fig">0</td><td class="cm-1 fig">2</td></tr>
+<tr><th scope="row">Looped</th><td class="cm-2 fig">8</td><td class="cm-1 fig">3</td><td class="cm-4 fig">135</td><td class="cm-0 fig">0</td><td class="cm-1 fig">2</td></tr>
+<tr><th scope="row">Errored</th><td class="cm-0 fig">0</td><td class="cm-0 fig">0</td><td class="cm-0 fig">0</td><td class="cm-4 fig">54</td><td class="cm-0 fig">0</td></tr>
+<tr><th scope="row">No answer</th><td class="cm-1 fig">1</td><td class="cm-0 fig">0</td><td class="cm-1 fig">2</td><td class="cm-0 fig">0</td><td class="cm-4 fig">57</td></tr>
+</tbody>
+</table>
+<p class="prose">A wrong answer scored as a success hides a ₹50 penalty and flatters ROI. The outlined cell is the costliest mistake.</p>
+</section>
+</div>
+
+<section class="panel" aria-labelledby="queue">
+<div class="panel__head"><div><h2 id="queue">Waiting for a person</h2><p class="note">96 transactions under the 0.60 confidence line. Each label re-scores ROI and joins the training set, 412 labels so far.</p></div><a href="Wayfind-Transactions.dc.html">Open in transactions</a></div>
+<div class="wrap-x">
+<table class="tbl" style="width:100%; min-width:860px">
+<thead><tr><th scope="col" style="width:20%">Transaction</th><th scope="col" style="width:38%">What was said</th><th scope="col" style="width:14%">Judge leans</th><th scope="col" class="r" style="width:28%">Your label</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="fig">txn_8F2K41</span><span class="note" style="display:block">Order tracking, app chat</span></th><td><p class="prose">“It says delivered but I don’t have it.”</p><p class="note">Your order was delivered on 28 Nov. Anything else?</p></td><td>Wrong <span class="fig">0.54</span></td><td class="r"><div class="tools" style="justify-content:flex-end"><button class="btn" type="button">Confirm wrong</button><button class="btn" type="button">Mark success</button></div></td></tr>
+<tr><th scope="row"><span class="fig">txn_8F1Z0A</span><span class="note" style="display:block">Returns, web chat</span></th><td><p class="prose">“Can I return a gift without the receipt?”</p><p class="note">Yes, gifts can be returned for store credit within 30 days.</p></td><td>Success <span class="fig">0.58</span></td><td class="r"><div class="tools" style="justify-content:flex-end"><button class="btn" type="button">Confirm success</button><button class="btn" type="button">Mark wrong</button></div></td></tr>
+<tr><th scope="row"><span class="fig">txn_8F1Y7C</span><span class="note" style="display:block">Refund status, WhatsApp</span></th><td><p class="prose">“Where is my refund?”</p><p class="note">I still haven’t got my money back. (turn 5)</p></td><td>Looped <span class="fig">0.57</span></td><td class="r"><div class="tools" style="justify-content:flex-end"><button class="btn" type="button">Confirm looped</button><button class="btn" type="button">Mark success</button></div></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1340}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transactions, ROI Engine (Coral)</title>
+<meta name="description" content="Every scored transaction with its ROI, filtered by journey, channel, team and outcome, and a receipt for the one you choose.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./coral.css">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&family=Geist+Mono:wght@400&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-coral">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Coral-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Coral-Overview.dc.html">Overview</a>
+<a class="tab" href="Coral-Flows.dc.html">Flows</a>
+<a class="tab" href="Coral-Compare.dc.html">Compare</a>
+<a class="tab" href="Coral-Transactions.dc.html" aria-current="page">Transactions</a>
+<a class="tab" href="Coral-Costs.dc.html">Costs</a>
+<a class="tab" href="Coral-Config.dc.html">Config</a>
+<a class="tab" href="Coral-Review.dc.html">Review <span class="count">96</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="false">Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>Transactions</h1>
+<p class="sub">Every transaction, scored. Choose one to read its receipt: why it ended the way it did, and where each rupee went.</p>
+</div>
+</div>
+
+<div class="grid">
+<section class="panel span-8" aria-labelledby="list">
+<div class="panel__head">
+<div><h2 id="list">Newest first</h2><p class="note">10 of 48,210 transactions</p></div>
+<label class="field"><span class="visually-hidden">Search transactions</span><input class="input" type="search" name="q" placeholder="ID or signal"></label>
+</div>
+<div class="tools" role="group" aria-label="Filter transactions">
+<label class="field"><span class="visually-hidden">Journey</span><select class="select" name="journey"><option>Any journey</option><option>Refund status</option><option>Order tracking</option><option>Returns</option><option>Account and login</option><option>Product questions</option></select></label>
+<label class="field"><span class="visually-hidden">Channel</span><select class="select" name="channel"><option>Any channel</option><option>Web chat</option><option>App chat</option><option>Voice</option><option>WhatsApp</option></select></label>
+<label class="field"><span class="visually-hidden">Owner team</span><select class="select" name="team"><option>Any team</option><option>Support L1</option><option>Support L2</option><option>AI platform</option><option>Platform</option></select></label>
+<label class="field"><span class="visually-hidden">Ended as</span><select class="select" name="outcome"><option>Any outcome</option><option>Success</option><option>Wrong</option><option>Looped</option><option>Errored</option><option>No answer</option><option>Needs review</option></select></label>
+</div>
+<div class="wrap-x">
+<table class="tbl" style="width:100%; min-width:760px">
+<thead><tr><th scope="col" style="width:13%">Transaction</th><th scope="col" style="width:19%">Journey</th><th scope="col" style="width:10%">Channel</th><th scope="col" style="width:15%">Ended as</th><th scope="col" style="width:10%">Decided by</th><th scope="col" class="r" style="width:8%">Cost</th><th scope="col" class="r" style="width:9%">Value</th><th scope="col" class="r" style="width:8%">Net</th><th scope="col" class="r" style="width:8%">ROI</th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="10">
+<tr class="{{row.cls}}">
+<td><button class="rowbtn" type="button" aria-pressed="{{row.pressed}}" onClick="{{row.pick}}">{{row.id}}</button></td>
+<td>{{row.journey}}</td>
+<td>{{row.channel}}</td>
+<td><span class="sw {{row.mark}}"></span>{{row.label}}<sc-if value="{{row.review}}" hint-placeholder-val="{{false}}"> <span class="tag">Review</span></sc-if></td>
+<td>{{row.method}}</td>
+<td class="r fig">{{row.cost}}</td>
+<td class="r fig">{{row.value}}</td>
+<td class="r fig">{{row.net}}</td>
+<td class="r fig">{{row.roi}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<div class="panel__head"><p class="note">Page 1 of 4,821</p><div class="tools"><button class="btn" type="button" disabled>Previous</button><button class="btn" type="button">Next</button></div></div>
+</section>
+
+<aside class="panel receipt span-4" aria-labelledby="receipt">
+<div class="panel__head">
+<div><h2 id="receipt">Receipt</h2><p class="receipt__id">{{r.id}}</p><p class="note">30 November 2026 at {{r.time}}</p></div>
+<span class="tag">{{r.status}}</span>
+</div>
+<dl class="kv">
+<dt>Journey</dt><dd>{{r.journey}}</dd>
+<dt>Channel</dt><dd>{{r.channel}}</dd>
+<dt>Primary team</dt><dd>{{r.team}}</dd>
+<dt>Ended as</dt><dd><span class="sw {{r.mark}}"></span>{{r.label}}</dd>
+</dl>
+<div class="receipt__net">
+<div class="receipt__fig"><span class="note">Net return</span><span class="netfig fig">{{r.net}}</span></div>
+<div class="receipt__fig receipt__fig--end"><span class="note">ROI</span><span class="netfig fig">{{r.roi}}</span></div>
+</div>
+<div>
+<h3>Why it ended this way</h3>
+<p class="prose">{{r.why}}</p>
+<p class="note">Decided by {{r.methodLower}}, confidence {{r.conf}}</p>
+</div>
+<table class="statement" style="width:100%">
+<tbody>
+<sc-for list="{{r.lines}}" as="l" hint-placeholder-count="3">
+<tr><th scope="row">{{l.name}}<span class="detail">{{l.cat}}, {{l.prov}}, owned by {{l.team}}</span></th><td class="r fig">{{l.amt}}</td></tr>
+</sc-for>
+</tbody>
+<tfoot>
+<tr><th scope="row">Cost to serve</th><td class="r fig">{{r.cost}}</td></tr>
+<tr><th scope="row">Value or penalty<span class="detail">{{r.rule}}</span></th><td class="r fig">{{r.value}}</td></tr>
+</tfoot>
+</table>
+<sc-if value="{{hasWaste}}" hint-placeholder-val="{{true}}"><p class="callout">Waste: {{r.waste}}</p></sc-if>
+<div>
+<h3>Signals</h3>
+<dl class="kv">
+<sc-for list="{{r.signals}}" as="s" hint-placeholder-count="4">
+<dt class="fig">{{s.k}}</dt><dd class="fig">{{s.v}}</dd>
+</sc-for>
+</dl>
+</div>
+<p class="note">Scored with chatbot config v3, sha a91f2c3</p>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1440}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 0 };
+    const L = (name, cat, prov, team, amt) => ({ name, cat, prov, team, amt });
+    const S = (pairs) => pairs.map(([k, v]) => ({ k, v }));
+    this.data = [
+      { id: 'txn_8F2K91', time: '18:42', journey: 'Refund status', channel: 'Voice', team: 'Support L1', o: 'looped', method: 'Rule', conf: '1.00', cost: '₹38.48', value: '−₹120.00', net: '−₹158.48', roi: '−412%', status: 'Final',
+        why: 'loop_score 0.91 met the 0.85 rule, the second of six. The customer asked the same question from turn 4.', rule: 'Looped on voice, the most specific rule', waste: '₹19.70 spent after the loop began, turns 5 to 9.',
+        signals: S([['turns', '9'], ['loop_score', '0.91'], ['agent_minutes', '3.2'], ['tokens_in', '6,840']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹4.10'), L('Speech to text', 'Infra', 'measured', 'AI platform', '₹6.20'), L('Compute', 'Infra', 'allocated', 'Platform', '₹1.30'), L('Agent time, 3.2 min', 'Labour', 'allocated', 'Support L1', '₹26.88')] },
+      { id: 'txn_8F2K7C', time: '18:40', journey: 'Order tracking', channel: 'Web chat', team: 'AI platform', o: 'success', method: 'Rule', conf: '1.00', cost: '₹6.20', value: '+₹42.00', net: '+₹35.80', roi: '+577%', status: 'Final',
+        why: 'order_status_sent was true, the fifth of six rules.', rule: 'Order tracking, success', waste: '',
+        signals: S([['turns', '3'], ['tokens_in', '1,920'], ['api_calls', '2']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹1.40'), L('Order API, 2 calls', 'Infra', 'measured', 'Platform', '₹0.90'), L('Compute', 'Infra', 'allocated', 'Platform', '₹3.90')] },
+      { id: 'txn_8F2K75', time: '18:39', journey: 'Returns', channel: 'App chat', team: 'AI platform', o: 'wrong', method: 'ML judge', conf: '0.82', cost: '₹9.10', value: '−₹50.00', net: '−₹59.10', roi: '−649%', status: 'Final',
+        why: 'The bot said the return window had closed. The policy allows 30 days, so the judge marked it wrong.', rule: 'Any journey, wrong', waste: '',
+        signals: S([['turns', '4'], ['tokens_in', '2,600'], ['policy_days', '30']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹1.90'), L('ML judge tokens', 'Infra', 'measured', 'AI platform', '₹0.30'), L('Returns API, 3 calls', 'Infra', 'measured', 'Platform', '₹3.00'), L('Compute', 'Infra', 'allocated', 'Platform', '₹3.90')] },
+      { id: 'txn_8F2K6A', time: '18:37', journey: 'Account and login', channel: 'WhatsApp', team: 'AI platform', o: 'success', method: 'Rule', conf: '1.00', cost: '₹3.40', value: '+₹38.00', net: '+₹34.60', roi: '+1,018%', status: 'Final',
+        why: 'password_reset_sent was true, the fifth of six rules.', rule: 'Account and login, success', waste: '',
+        signals: S([['turns', '2'], ['tokens_in', '880']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹0.60'), L('WhatsApp message fee', 'Infra', 'measured', 'Platform', '₹0.80'), L('Compute', 'Infra', 'allocated', 'Platform', '₹2.00')] },
+      { id: 'txn_8F2K63', time: '18:36', journey: 'Refund status', channel: 'Web chat', team: 'Support L2', o: 'success', method: 'Person', conf: '1.00', cost: '₹75.70', value: '+₹60.00', net: '−₹15.70', roi: '−21%', status: 'Final',
+        why: 'An L2 agent confirmed the refund. A success that still lost money.', rule: 'Refund status, success', waste: '',
+        signals: S([['turns', '11'], ['agent_minutes', '6.0'], ['escalated', 'true']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹2.10'), L('Compute', 'Infra', 'allocated', 'Platform', '₹2.80'), L('Agent time, 6.0 min', 'Labour', 'allocated', 'Support L2', '₹70.80')] },
+      { id: 'txn_8F2K5D', time: '18:35', journey: 'Product questions', channel: 'Web chat', team: 'AI platform', o: 'no_answer', method: 'Rule', conf: '1.00', cost: '₹2.80', value: '−₹25.00', net: '−₹27.80', roi: '−993%', status: 'Final',
+        why: 'abandoned was true: no reply within 120 seconds, the third of six rules.', rule: 'Any journey, no answer', waste: '',
+        signals: S([['turns', '1'], ['tokens_in', '640']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹0.70'), L('Compute', 'Infra', 'allocated', 'Platform', '₹2.10')] },
+      { id: 'txn_8F2K52', time: '18:33', journey: 'Order tracking', channel: 'Voice', team: 'AI platform', o: 'errored', method: 'Rule', conf: '1.00', cost: '₹7.60', value: '−₹25.00', net: '−₹32.60', roi: '−429%', status: 'Final',
+        why: 'The payments API answered 502, so the first rule matched.', rule: 'Any journey, errored', waste: '',
+        signals: S([['turns', '2'], ['http_status', '502']]),
+        lines: [L('Speech to text', 'Infra', 'measured', 'AI platform', '₹2.40'), L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹0.90'), L('Compute', 'Infra', 'allocated', 'Platform', '₹4.30')] },
+      { id: 'txn_8F2K4E', time: '18:31', journey: 'Refund status', channel: 'App chat', team: 'Support L1', o: 'looped', method: 'Rule', conf: '1.00', cost: '₹16.52', value: '−₹90.00', net: '−₹106.52', roi: '−645%', status: 'Final',
+        why: 'loop_score 0.88 met the 0.85 rule, the second of six.', rule: 'Any journey, looped', waste: '₹8.10 spent after the loop began, turns 4 to 7.',
+        signals: S([['turns', '7'], ['loop_score', '0.88'], ['agent_minutes', '0.8']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹5.20'), L('Compute', 'Infra', 'allocated', 'Platform', '₹4.60'), L('Agent time, 0.8 min', 'Labour', 'allocated', 'Support L1', '₹6.72')] },
+      { id: 'txn_8F2K47', time: '18:30', journey: 'Returns', channel: 'Web chat', team: 'AI platform', o: 'success', method: 'ML judge', conf: '0.94', cost: '₹5.90', value: '+₹55.00', net: '+₹49.10', roi: '+832%', status: 'Final',
+        why: 'The judge confirmed the return label was issued correctly.', rule: 'Returns, success', waste: '',
+        signals: S([['turns', '4'], ['tokens_in', '2,310']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹1.70'), L('ML judge tokens', 'Infra', 'measured', 'AI platform', '₹0.30'), L('Compute', 'Infra', 'allocated', 'Platform', '₹3.90')] },
+      { id: 'txn_8F2K41', time: '18:28', journey: 'Order tracking', channel: 'App chat', team: 'AI platform', o: 'wrong', method: 'ML judge', conf: '0.54', cost: '₹7.30', value: '−₹50.00', net: '−₹57.30', roi: '−785%', status: 'Needs review', review: true,
+        why: 'The judge leans wrong at 0.54, under the 0.60 review line. It stays provisional until a person confirms.', rule: 'Any journey, wrong, provisional', waste: '',
+        signals: S([['turns', '3'], ['tokens_in', '1,760']]),
+        lines: [L('LLM tokens', 'Infra', 'measured', 'AI platform', '₹1.60'), L('ML judge tokens', 'Infra', 'measured', 'AI platform', '₹0.30'), L('Order API, 2 calls', 'Infra', 'measured', 'Platform', '₹0.90'), L('Compute', 'Infra', 'allocated', 'Platform', '₹4.50')] },
+    ];
+  }
+  renderVals() {
+    const O = { success: ['Success', 'm-ok'], wrong: ['Wrong', 'm-r1'], looped: ['Looped', 'm-hi'], errored: ['Errored', 'm-r2'], no_answer: ['No answer', 'm-r3'] };
+    const sel = this.state.sel;
+    const rows = this.data.map((d, i) => ({
+      ...d,
+      label: O[d.o][0],
+      mark: O[d.o][1],
+      review: !!d.review,
+      methodLower: d.method === 'ML judge' ? 'the ML judge' : d.method === 'Person' ? 'a person' : 'a rule',
+      cls: i === sel ? 'is-selected' : '',
+      pressed: i === sel ? 'true' : 'false',
+      pick: () => this.setState({ sel: i }),
+    }));
+    const r = rows[sel];
+    return { rows, r, hasWaste: !!r.waste };
+  }
+}
+</script>
+</body>
+</html>

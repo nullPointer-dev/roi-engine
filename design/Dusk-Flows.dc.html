@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flows, ROI Engine (Dusk)</title>
+<meta name="description" content="Where November’s cost to serve went, from channel to journey to how each transaction ended.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./dusk.css">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@400;500;600&family=Wix+Madefor+Text:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-dusk">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Dusk-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Dusk-Overview.dc.html">Overview</a>
+<a class="tab" href="Dusk-Flows.dc.html" aria-current="page">Flows</a>
+<a class="tab" href="Dusk-Compare.dc.html">Compare</a>
+<a class="tab" href="Dusk-Transactions.dc.html">Transactions</a>
+<a class="tab" href="Dusk-Costs.dc.html">Costs</a>
+<a class="tab" href="Dusk-Config.dc.html">Config</a>
+<a class="tab" href="Dusk-Review.dc.html">Review <span class="count">96</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="false">Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>Flows</h1>
+<p class="sub">Every rupee of November’s cost to serve, from the channel a customer used, through the journey, to how it ended.</p>
+</div>
+<div class="seg" role="group" aria-label="Size flows by"><button type="button" aria-pressed="true">Cost to serve</button><button type="button" aria-pressed="false">Net return</button><button type="button" aria-pressed="false">Transactions</button></div>
+</div>
+
+<section class="panel" aria-labelledby="flow">
+<div class="panel__head"><div><h2 id="flow">Refund status sends ₹0.78L of cost straight into loops</h2><p class="note">₹6.42L cost to serve in November. Hover a band for its exact value.</p></div></div>
+<svg class="chart" viewBox="0 0 1080 500" role="img" aria-label="Sankey of November cost to serve, 6.42 lakh rupees, from channel to journey to outcome. Refund status sends 0.78 lakh into loops.">
+<text x="224" y="12" text-anchor="end">Channel</text><text x="572" y="12">Journey</text><text x="934" y="12">How it ended</text>
+<path class="l-ctx" d="M224.0,33.0 C398.0,33.0 398.0,24.0 572.0,24.0 L572.0,74.9 C398.0,74.9 398.0,83.9 224.0,83.9 Z"><title>Web chat to Refund status: ₹0.86L</title></path>
+<path class="l-ctx" d="M224.0,83.9 C398.0,83.9 398.0,171.0 572.0,171.0 L572.0,203.6 C398.0,203.6 398.0,116.5 224.0,116.5 Z"><title>Web chat to Order tracking: ₹0.55L</title></path>
+<path class="l-ctx" d="M224.0,116.5 C398.0,116.5 398.0,286.1 572.0,286.1 L572.0,315.7 C398.0,315.7 398.0,146.1 224.0,146.1 Z"><title>Web chat to Returns: ₹0.50L</title></path>
+<path class="l-ctx" d="M224.0,146.1 C398.0,146.1 398.0,379.3 572.0,379.3 L572.0,398.8 C398.0,398.8 398.0,165.6 224.0,165.6 Z"><title>Web chat to Account and login: ₹0.33L</title></path>
+<path class="l-ctx" d="M224.0,165.6 C398.0,165.6 398.0,439.3 572.0,439.3 L572.0,455.3 C398.0,455.3 398.0,181.6 224.0,181.6 Z"><title>Web chat to Product questions: ₹0.27L</title></path>
+<path class="l-ctx" d="M224.0,199.6 C398.0,199.6 398.0,74.9 572.0,74.9 L572.0,100.9 C398.0,100.9 398.0,225.6 224.0,225.6 Z"><title>App chat to Refund status: ₹0.44L</title></path>
+<path class="l-ctx" d="M224.0,225.6 C398.0,225.6 398.0,203.6 572.0,203.6 L572.0,225.5 C398.0,225.5 398.0,247.5 224.0,247.5 Z"><title>App chat to Order tracking: ₹0.37L</title></path>
+<path class="l-ctx" d="M224.0,247.5 C398.0,247.5 398.0,315.7 572.0,315.7 L572.0,332.3 C398.0,332.3 398.0,264.1 224.0,264.1 Z"><title>App chat to Returns: ₹0.28L</title></path>
+<path class="l-ctx" d="M224.0,264.1 C398.0,264.1 398.0,398.8 572.0,398.8 L572.0,409.5 C398.0,409.5 398.0,274.7 224.0,274.7 Z"><title>App chat to Account and login: ₹0.18L</title></path>
+<path class="l-ctx" d="M224.0,274.7 C398.0,274.7 398.0,455.3 572.0,455.3 L572.0,464.8 C398.0,464.8 398.0,284.2 224.0,284.2 Z"><title>App chat to Product questions: ₹0.16L</title></path>
+<path class="l-ctx" d="M224.0,302.2 C398.0,302.2 398.0,100.9 572.0,100.9 L572.0,143.0 C398.0,143.0 398.0,344.2 224.0,344.2 Z"><title>Voice to Refund status: ₹0.71L</title></path>
+<path class="l-ctx" d="M224.0,344.2 C398.0,344.2 398.0,225.5 572.0,225.5 L572.0,259.8 C398.0,259.8 398.0,378.6 224.0,378.6 Z"><title>Voice to Order tracking: ₹0.58L</title></path>
+<path class="l-ctx" d="M224.0,378.6 C398.0,378.6 398.0,332.3 572.0,332.3 L572.0,351.8 C398.0,351.8 398.0,398.1 224.0,398.1 Z"><title>Voice to Returns: ₹0.33L</title></path>
+<path class="l-ctx" d="M224.0,398.1 C398.0,398.1 398.0,409.5 572.0,409.5 L572.0,416.6 C398.0,416.6 398.0,405.2 224.0,405.2 Z"><title>Voice to Account and login: ₹0.12L</title></path>
+<path class="l-ctx" d="M224.0,405.2 C398.0,405.2 398.0,464.8 572.0,464.8 L572.0,471.9 C398.0,471.9 398.0,412.3 224.0,412.3 Z"><title>Voice to Product questions: ₹0.12L</title></path>
+<path class="l-ctx" d="M224.0,430.3 C398.0,430.3 398.0,143.0 572.0,143.0 L572.0,153.0 C398.0,153.0 398.0,440.4 224.0,440.4 Z"><title>WhatsApp to Refund status: ₹0.17L</title></path>
+<path class="l-ctx" d="M224.0,440.4 C398.0,440.4 398.0,259.8 572.0,259.8 L572.0,268.1 C398.0,268.1 398.0,448.7 224.0,448.7 Z"><title>WhatsApp to Order tracking: ₹0.14L</title></path>
+<path class="l-ctx" d="M224.0,448.7 C398.0,448.7 398.0,351.8 572.0,351.8 L572.0,361.3 C398.0,361.3 398.0,458.1 224.0,458.1 Z"><title>WhatsApp to Returns: ₹0.16L</title></path>
+<path class="l-ctx" d="M224.0,458.1 C398.0,458.1 398.0,416.6 572.0,416.6 L572.0,421.3 C398.0,421.3 398.0,462.9 224.0,462.9 Z"><title>WhatsApp to Account and login: ₹0.08L</title></path>
+<path class="l-ctx" d="M224.0,462.9 C398.0,462.9 398.0,471.9 572.0,471.9 L572.0,476.0 C398.0,476.0 398.0,467.0 224.0,467.0 Z"><title>WhatsApp to Product questions: ₹0.07L</title></path>
+<path class="l-ok" d="M586.0,24.0 C760.0,24.0 760.0,24.0 934.0,24.0 L934.0,86.1 C760.0,86.1 760.0,86.1 586.0,86.1 Z"><title>Refund status to Success: ₹1.05L</title></path>
+<path class="l-r" d="M586.0,86.1 C760.0,86.1 760.0,289.4 934.0,289.4 L934.0,298.9 C760.0,298.9 760.0,95.6 586.0,95.6 Z"><title>Refund status to Wrong: ₹0.16L</title></path>
+<path class="l-hi2" d="M586.0,95.6 C760.0,95.6 760.0,338.2 934.0,338.2 L934.0,384.4 C760.0,384.4 760.0,141.8 586.0,141.8 Z"><title>Refund status to Looped: ₹0.78L</title></path>
+<path class="l-r" d="M586.0,141.8 C760.0,141.8 760.0,427.8 934.0,427.8 L934.0,432.0 C760.0,432.0 760.0,145.9 586.0,145.9 Z"><title>Refund status to Errored: ₹0.07L</title></path>
+<path class="l-r" d="M586.0,145.9 C760.0,145.9 760.0,457.1 934.0,457.1 L934.0,464.2 C760.0,464.2 760.0,153.0 586.0,153.0 Z"><title>Refund status to No answer: ₹0.12L</title></path>
+<path class="l-ok" d="M586.0,171.0 C760.0,171.0 760.0,86.1 934.0,86.1 L934.0,161.3 C760.0,161.3 760.0,246.2 586.0,246.2 Z"><title>Order tracking to Success: ₹1.27L</title></path>
+<path class="l-r" d="M586.0,246.2 C760.0,246.2 760.0,298.9 934.0,298.9 L934.0,306.0 C760.0,306.0 760.0,253.3 586.0,253.3 Z"><title>Order tracking to Wrong: ₹0.12L</title></path>
+<path class="l-hi" d="M586.0,253.3 C760.0,253.3 760.0,384.4 934.0,384.4 L934.0,393.8 C760.0,393.8 760.0,262.8 586.0,262.8 Z"><title>Order tracking to Looped: ₹0.16L</title></path>
+<path class="l-r" d="M586.0,262.8 C760.0,262.8 760.0,432.0 934.0,432.0 L934.0,434.3 C760.0,434.3 760.0,265.1 586.0,265.1 Z"><title>Order tracking to Errored: ₹0.04L</title></path>
+<path class="l-r" d="M586.0,265.1 C760.0,265.1 760.0,464.2 934.0,464.2 L934.0,467.1 C760.0,467.1 760.0,268.1 586.0,268.1 Z"><title>Order tracking to No answer: ₹0.05L</title></path>
+<path class="l-ok" d="M586.0,286.1 C760.0,286.1 760.0,161.3 934.0,161.3 L934.0,214.0 C760.0,214.0 760.0,338.8 586.0,338.8 Z"><title>Returns to Success: ₹0.89L</title></path>
+<path class="l-r" d="M586.0,338.8 C760.0,338.8 760.0,306.0 934.0,306.0 L934.0,313.7 C760.0,313.7 760.0,346.5 586.0,346.5 Z"><title>Returns to Wrong: ₹0.13L</title></path>
+<path class="l-hi" d="M586.0,346.5 C760.0,346.5 760.0,393.8 934.0,393.8 L934.0,403.3 C760.0,403.3 760.0,356.0 586.0,356.0 Z"><title>Returns to Looped: ₹0.16L</title></path>
+<path class="l-r" d="M586.0,356.0 C760.0,356.0 760.0,434.3 934.0,434.3 L934.0,436.1 C760.0,436.1 760.0,357.7 586.0,357.7 Z"><title>Returns to Errored: ₹0.03L</title></path>
+<path class="l-r" d="M586.0,357.7 C760.0,357.7 760.0,467.1 934.0,467.1 L934.0,470.7 C760.0,470.7 760.0,361.3 586.0,361.3 Z"><title>Returns to No answer: ₹0.06L</title></path>
+<path class="l-ok" d="M586.0,379.3 C760.0,379.3 760.0,214.0 934.0,214.0 L934.0,245.4 C760.0,245.4 760.0,410.6 586.0,410.6 Z"><title>Account and login to Success: ₹0.53L</title></path>
+<path class="l-r" d="M586.0,410.6 C760.0,410.6 760.0,313.7 934.0,313.7 L934.0,317.2 C760.0,317.2 760.0,414.2 586.0,414.2 Z"><title>Account and login to Wrong: ₹0.06L</title></path>
+<path class="l-hi" d="M586.0,414.2 C760.0,414.2 760.0,403.3 934.0,403.3 L934.0,406.9 C760.0,406.9 760.0,417.8 586.0,417.8 Z"><title>Account and login to Looped: ₹0.06L</title></path>
+<path class="l-r" d="M586.0,417.8 C760.0,417.8 760.0,436.1 934.0,436.1 L934.0,437.9 C760.0,437.9 760.0,419.5 586.0,419.5 Z"><title>Account and login to Errored: ₹0.03L</title></path>
+<path class="l-r" d="M586.0,419.5 C760.0,419.5 760.0,470.7 934.0,470.7 L934.0,472.4 C760.0,472.4 760.0,421.3 586.0,421.3 Z"><title>Account and login to No answer: ₹0.03L</title></path>
+<path class="l-ok" d="M586.0,439.3 C760.0,439.3 760.0,245.4 934.0,245.4 L934.0,271.4 C760.0,271.4 760.0,465.3 586.0,465.3 Z"><title>Product questions to Success: ₹0.44L</title></path>
+<path class="l-r" d="M586.0,465.3 C760.0,465.3 760.0,317.2 934.0,317.2 L934.0,320.2 C760.0,320.2 760.0,468.3 586.0,468.3 Z"><title>Product questions to Wrong: ₹0.05L</title></path>
+<path class="l-hi" d="M586.0,468.3 C760.0,468.3 760.0,406.9 934.0,406.9 L934.0,409.8 C760.0,409.8 760.0,471.3 586.0,471.3 Z"><title>Product questions to Looped: ₹0.05L</title></path>
+<path class="l-r" d="M586.0,471.3 C760.0,471.3 760.0,437.9 934.0,437.9 L934.0,439.1 C760.0,439.1 760.0,472.4 586.0,472.4 Z"><title>Product questions to Errored: ₹0.02L</title></path>
+<path class="l-r" d="M586.0,472.4 C760.0,472.4 760.0,472.4 934.0,472.4 L934.0,476.0 C760.0,476.0 760.0,476.0 586.0,476.0 Z"><title>Product questions to No answer: ₹0.06L</title></path>
+<rect class="node" x="210" y="33.0" width="14" height="148.6"></rect>
+<rect class="node" x="210" y="199.6" width="14" height="84.6"></rect>
+<rect class="node" x="210" y="302.2" width="14" height="110.1"></rect>
+<rect class="node" x="210" y="430.3" width="14" height="36.7"></rect>
+<rect class="node" x="572" y="24.0" width="14" height="129.0"></rect>
+<rect class="node" x="572" y="171.0" width="14" height="97.1"></rect>
+<rect class="node" x="572" y="286.1" width="14" height="75.2"></rect>
+<rect class="node" x="572" y="379.3" width="14" height="42.0"></rect>
+<rect class="node" x="572" y="439.3" width="14" height="36.7"></rect>
+<rect class="n-ok" x="934" y="24.0" width="14" height="247.4"></rect>
+<rect class="n-r1" x="934" y="289.4" width="14" height="30.8"></rect>
+<rect class="n-hi" x="934" y="338.2" width="14" height="71.6"></rect>
+<rect class="n-r2" x="934" y="427.8" width="14" height="11.2"></rect>
+<rect class="n-r3" x="934" y="457.1" width="14" height="18.9"></rect>
+<text class="t-ink" x="198" y="105.3" text-anchor="end">Web chat</text><text x="198" y="122.3" text-anchor="end">₹2.51L</text><text class="t-ink" x="198" y="239.9" text-anchor="end">App chat</text><text x="198" y="256.9" text-anchor="end">₹1.43L</text><text class="t-ink" x="198" y="355.3" text-anchor="end">Voice</text><text x="198" y="372.3" text-anchor="end">₹1.86L</text><text class="t-ink" x="198" y="446.7" text-anchor="end">WhatsApp</text><text x="198" y="463.7" text-anchor="end">₹0.62L</text><text class="t-ink halo" x="594" y="86.5">Refund status</text><text class="halo" x="594" y="103.5">₹2.18L</text><text class="t-ink halo" x="594" y="217.6">Order tracking</text><text class="halo" x="594" y="234.6">₹1.64L</text><text class="t-ink halo" x="594" y="321.7">Returns</text><text class="halo" x="594" y="338.7">₹1.27L</text><text class="t-ink halo" x="594" y="398.3">Account and login</text><text class="halo" x="594" y="415.3">₹0.71L</text><text class="t-ink halo" x="594" y="455.7">Product questions</text><text class="halo" x="594" y="472.7">₹0.62L</text><text class="t-ink" x="958" y="145.7">Success</text><text x="958" y="162.7">₹4.18L</text><text class="t-ink" x="958" y="302.8">Wrong</text><text x="958" y="319.8">₹0.52L</text><text class="t-ink" x="958" y="372.0">Looped</text><text x="958" y="389.0">₹1.21L</text><text class="t-ink" x="958" y="431.4">Errored</text><text x="958" y="448.4">₹0.19L</text><text class="t-ink" x="958" y="464.5">No answer</text><text x="958" y="481.5">₹0.32L</text>
+</svg>
+<div class="legend"><span><span class="sw m-ok"></span>Success</span><span><span class="sw m-hi"></span>Looped</span><span><span class="sw m-r1"></span>Wrong, errored or no answer</span><span><span class="sw m-ctx"></span>Channel to journey</span></div>
+</section>
+
+<section class="panel" aria-labelledby="leaks">
+<div class="panel__head"><div><h2 id="leaks">Biggest leaks</h2><p class="note">Cost to serve plus the penalty for how it ended, ranked by total loss</p></div></div>
+<div class="wrap-x">
+<table class="tbl" style="width:100%; min-width:760px">
+<thead><tr><th scope="col" style="width:18%">Journey</th><th scope="col" style="width:14%">Ended as</th><th scope="col" class="r" style="width:12%">Transactions</th><th scope="col" class="r" style="width:13%">Cost to serve</th><th scope="col" class="r" style="width:11%">Penalties</th><th scope="col" style="width:20%">Share of the worst</th><th scope="col" class="r" style="width:12%">Total loss</th></tr></thead>
+<tbody>
+<tr><th scope="row">Refund status</th><td><span class="sw m-hi"></span>Looped</td><td class="r fig">1,486</td><td class="r fig">₹0.78L</td><td class="r fig">₹1.37L</td><td><span class="bar bar--thin"><span class="bar__fill m-hi" style="width:100%"></span></span></td><td class="r fig">−₹2.15L</td></tr>
+<tr><th scope="row">Returns</th><td><span class="sw m-hi"></span>Looped</td><td class="r fig">880</td><td class="r fig">₹0.16L</td><td class="r fig">₹0.80L</td><td><span class="bar bar--thin"><span class="bar__fill m-hi" style="width:44.7%"></span></span></td><td class="r fig">−₹0.96L</td></tr>
+<tr><th scope="row">Order tracking</th><td><span class="sw m-hi"></span>Looped</td><td class="r fig">812</td><td class="r fig">₹0.16L</td><td class="r fig">₹0.74L</td><td><span class="bar bar--thin"><span class="bar__fill m-hi" style="width:41.9%"></span></span></td><td class="r fig">−₹0.90L</td></tr>
+<tr><th scope="row">Refund status</th><td><span class="sw m-r1"></span>Wrong</td><td class="r fig">325</td><td class="r fig">₹0.16L</td><td class="r fig">₹0.16L</td><td><span class="bar bar--thin"><span class="bar__fill m-hi" style="width:14.9%"></span></span></td><td class="r fig">−₹0.32L</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1340}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

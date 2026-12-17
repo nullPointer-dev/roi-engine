@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>System, ROI Engine (Wayfind)</title>
+<meta name="description" content="The tokens, type and controls behind the ROI Engine screens.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wayfind.css">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-wayfind">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Wayfind-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Wayfind-Overview.dc.html">Overview</a>
+<a class="tab" href="Wayfind-Flows.dc.html">Flows</a>
+<a class="tab" href="Wayfind-Compare.dc.html">Compare</a>
+<a class="tab" href="Wayfind-Transactions.dc.html">Transactions</a>
+<a class="tab" href="Wayfind-Costs.dc.html">Costs</a>
+<a class="tab" href="Wayfind-Config.dc.html">Config</a>
+<a class="tab" href="Wayfind-Review.dc.html">Review <span class="count">96</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="false">Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>System</h1>
+<p class="sub">The tokens and controls these screens are built from. Every colour, face and space comes from the theme file; app.css holds the components.</p>
+</div>
+</div>
+
+<div class="grid">
+<section class="panel span-6" aria-labelledby="surf">
+<div class="panel__head"><div><h2 id="surf">Surfaces and ink</h2></div></div>
+<div class="grid" style="grid-template-columns: repeat(3, minmax(0, 1fr))"><div class="swatch"><span class="swatch__chip" style="background: var(--surface-page)"></span><span>Page</span><code>--surface-page</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--surface-bar)"></span><span>Top bar</span><code>--surface-bar</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--surface-panel)"></span><span>Panel</span><code>--surface-panel</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--color-ink)"></span><span>Ink</span><code>--color-ink</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--color-muted)"></span><span>Muted</span><code>--color-muted</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--color-rule)"></span><span>Rule</span><code>--color-rule</code></div></div>
+</section>
+<section class="panel span-6" aria-labelledby="viz">
+<div class="panel__head"><div><h2 id="viz">Chart colour</h2><p class="note">One series argues, the rest stay quiet</p></div></div>
+<div class="grid" style="grid-template-columns: repeat(3, minmax(0, 1fr))"><div class="swatch"><span class="swatch__chip" style="background: var(--viz-main)"></span><span>Main series</span><code>--viz-main</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--viz-hi)"></span><span>The problem</span><code>--viz-hi</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--viz-ok)"></span><span>Success</span><code>--viz-ok</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--viz-r1)"></span><span>Wrong</span><code>--viz-r1</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--viz-r2)"></span><span>Errored</span><code>--viz-r2</code></div><div class="swatch"><span class="swatch__chip" style="background: var(--viz-r3)"></span><span>No answer</span><code>--viz-r3</code></div></div>
+</section>
+
+<section class="panel span-6" aria-labelledby="type">
+<div class="panel__head"><div><h2 id="type">Type</h2></div></div>
+<table class="tbl" style="width:100%">
+<tbody>
+<tr><th scope="row" style="width:34%">Page title</th><td style="width:66%"><span style="font-family: var(--font-display); font-size: var(--text-2xl); font-weight: var(--display-weight); letter-spacing: var(--tracking-display)">Overview</span></td></tr>
+<tr><th scope="row">Panel title</th><td><span style="font-family: var(--font-display); font-size: var(--text-lg); font-weight: var(--display-weight)">November statement</span></td></tr>
+<tr><th scope="row">Net figure</th><td><span class="netfig fig">₹6.78L</span></td></tr>
+<tr><th scope="row">Body</th><td>Tables, notes and controls, sentence case.</td></tr>
+<tr><th scope="row">Figures</th><td class="fig">₹18,91,000, 48,210 and 106%</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="panel span-6" aria-labelledby="controls">
+<div class="panel__head"><div><h2 id="controls">Controls</h2><p class="note">40px app controls, one primary on a screen</p></div></div>
+<div class="specimen"><button class="btn btn--primary" type="button">Publish v4</button><button class="btn" type="button">Run true-up</button><button class="btn" type="button" aria-pressed="true">Live</button><button class="btn" type="button" disabled>Previous</button></div>
+<div class="specimen"><div class="seg" role="group" aria-label="Bucket"><button type="button" aria-pressed="true">Day</button><button type="button" aria-pressed="false">Week</button><button type="button" aria-pressed="false">Month</button></div><label class="field">Period <select class="select" name="p2"><option>November 2026</option></select></label></div>
+<div class="specimen"><label class="field" style="flex:1"><span class="visually-hidden">Search</span><input class="input" type="search" placeholder="ID, journey or signal"></label></div>
+<div class="specimen"><span class="settled"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Reconciled to invoices</span><span class="tag">Draft</span><span class="tag">Review</span></div>
+</section>
+
+<section class="panel span-12" aria-labelledby="statement">
+<div class="panel__head"><div><h2 id="statement">The signature: a statement</h2><p class="note">Value created, less infra, labour and penalties, down to net return. The receipt uses the same object for one transaction.</p></div></div>
+<table class="statement" style="width:100%">
+<tbody>
+<tr><th scope="row" style="width:40%">Value created<span class="detail">38,279 successful transactions</span></th><td class="barcell" style="width:40%"><span class="bar"><span class="bar__fill m-main" style="width:100%"></span></span></td><td class="r fig" style="width:20%">₹18.91L</td></tr>
+<tr><th scope="row">Penalties<span class="detail">9,931 transactions that failed</span></th><td class="barcell"><span class="bar"><span class="bar__fill m-hi" style="width:30.2%"></span></span></td><td class="r fig">−₹5.71L</td></tr>
+</tbody>
+<tfoot><tr><th scope="row">Net return</th><td class="barcell"><span class="bar"><span class="bar__fill m-main" style="width:35.9%"></span></span></td><td class="r"><span class="netfig fig">₹6.78L</span></td></tr></tfoot>
+</table>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

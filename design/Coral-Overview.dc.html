@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overview, ROI Engine (Coral)</title>
+<meta name="description" content="November’s statement for the chatbot: value created, costs and penalties down to net return and ROI, and what to fix first.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./coral.css">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&family=Geist+Mono:wght@400&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-coral">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Coral-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Coral-Overview.dc.html" aria-current="page">Overview</a>
+<a class="tab" href="Coral-Flows.dc.html">Flows</a>
+<a class="tab" href="Coral-Compare.dc.html">Compare</a>
+<a class="tab" href="Coral-Transactions.dc.html">Transactions</a>
+<a class="tab" href="Coral-Costs.dc.html">Costs</a>
+<a class="tab" href="Coral-Config.dc.html">Config</a>
+<a class="tab" href="Coral-Review.dc.html">Review <span class="count">96</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="false">Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>Overview</h1>
+<p class="sub">Chatbot transactions from 1 to 30 November 2026, compared with October.</p>
+</div>
+<div class="seg" role="group" aria-label="Time bucket"><button type="button" aria-pressed="true">Day</button><button type="button" aria-pressed="false">Week</button><button type="button" aria-pressed="false">Month</button></div>
+</div>
+
+<div class="grid">
+<section class="panel span-7" aria-labelledby="statement">
+<div class="panel__head"><div><h2 id="statement">November statement</h2><p class="note">Scored with chatbot config v3</p></div><span class="settled"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Reconciled to invoices</span></div>
+<table class="statement" style="width:100%">
+<tbody>
+<tr><th scope="row" style="width:40%">Value created<span class="detail">38,279 successful transactions</span></th><td class="barcell" style="width:38%"><span class="bar"><span class="bar__fill m-main" style="width:100%"></span></span></td><td class="r fig" style="width:22%">₹18.91L</td></tr>
+<tr><th scope="row">Infra<span class="detail">Tokens, compute and speech</span></th><td class="barcell"><span class="bar"><span class="bar__fill m-ctx" style="width:10.5%"></span></span></td><td class="r fig">−₹1.98L</td></tr>
+<tr><th scope="row">Labour<span class="detail">Agent handle time</span></th><td class="barcell"><span class="bar"><span class="bar__fill m-ctx" style="width:23.5%"></span></span></td><td class="r fig">−₹4.44L</td></tr>
+<tr><th scope="row">Penalties<span class="detail">9,931 transactions that failed</span></th><td class="barcell"><span class="bar"><span class="bar__fill m-hi" style="width:30.2%"></span></span></td><td class="r fig">−₹5.71L</td></tr>
+</tbody>
+<tfoot>
+<tr><th scope="row">Net return<span class="detail">Down 12.4% on October</span></th><td class="barcell"><span class="bar"><span class="bar__fill m-main" style="width:35.9%"></span></span></td><td class="r"><span class="netfig fig">₹6.78L</span></td></tr>
+</tfoot>
+</table>
+<dl class="stats">
+<div><dt>ROI</dt><dd class="fig">106%</dd></div>
+<div><dt>Cost to serve</dt><dd class="fig">₹6.42L</dd></div>
+<div><dt>Cost per success</dt><dd class="fig">₹16.77</dd></div>
+<div><dt>Transactions</dt><dd class="fig">48,210</dd></div>
+</dl>
+</section>
+
+<section class="panel span-5" aria-labelledby="first">
+<div class="panel__head"><div><h2 id="first">Fix these first</h2><p class="note">Savings re-scored on November’s transactions</p></div></div>
+<ol class="actions">
+<li><div class="actions__fig fig">₹1.12L<small>a month</small></div><div><h3>Hand refund-status chats to a person after two repeats</h3><p>21% of them loop today, and the journey lost ₹1.84L in November.</p><p class="links"><a href="Coral-Config.dc.html">Simulate in config</a><a href="Coral-Transactions.dc.html">See the 1,486 loops</a></p></div></li>
+<li><div class="actions__fig fig">₹46K<small>a month</small></div><div><h3>Send order-tracking callers a link by SMS</h3><p>A successful voice lookup costs ₹31, against ₹11 on chat.</p><p class="links"><a href="Coral-Compare.dc.html">Compare channels</a></p></div></li>
+<li><div class="actions__fig fig">9.8%<small>errored on 22 Nov</small></div><div><h3>Check the payment API timeouts</h3><p>Errored runs at 2.9% on a normal day. The spike cost ₹19K and was flagged at a z-score of 4.1.</p><p class="links"><a href="Coral-Transactions.dc.html">See that day</a></p></div></li>
+</ol>
+</section>
+
+<section class="panel span-7" aria-labelledby="trend">
+<div class="panel__head"><div><h2 id="trend">Net return fell to ₹9.6K on 22 November</h2><p class="note">Daily net return in ₹ thousands. The flat rule is November’s average.</p></div></div>
+<svg class="chart" viewBox="0 0 760 214" role="img" aria-label="Daily net return for November, between 20 and 26 thousand rupees a day, falling to 9.6 thousand on 22 November">
+<line class="g" x1="48" x2="752" y1="16" y2="16"></line><line class="g" x1="48" x2="752" y1="70.7" y2="70.7"></line><line class="g" x1="48" x2="752" y1="125.3" y2="125.3"></line>
+<line class="g0" x1="48" x2="752" y1="180" y2="180"></line>
+<g text-anchor="end"><text x="40" y="20">30</text><text x="40" y="74.7">20</text><text x="40" y="129.3">10</text><text x="40" y="184">0</text></g>
+<g text-anchor="middle"><text x="48" y="202" text-anchor="start">1 Nov</text><text x="217" y="202">8 Nov</text><text x="385.9" y="202">15 Nov</text><text x="554.9" y="202">22 Nov</text><text x="748" y="202" text-anchor="end">30 Nov</text></g>
+<line class="avg" x1="48" x2="752" y1="56.5" y2="56.5"></line>
+<text x="752" y="49.5" text-anchor="end">average 22.6</text>
+<polyline class="line" points="48.0,48.3 72.1,49.9 96.3,42.2 120.4,45.5 144.6,54.8 168.7,61.4 192.8,51.5 217.0,44.4 241.1,40.1 265.2,47.2 289.4,49.3 313.5,57.5 337.7,53.7 361.8,48.8 385.9,42.8 410.1,45.0 434.2,51.0 458.3,55.4 482.5,60.3 506.6,57.0 530.8,52.1 554.9,127.5 579.0,66.3 603.2,63.0 627.3,59.7 651.4,64.1 675.6,67.4 699.7,62.5 723.9,65.7 748.0,60.8"></polyline>
+<circle class="mark" cx="554.9" cy="127.5" r="5"></circle>
+<text class="t-hi halo" x="566.9" y="139.5">9.6 on 22 Nov</text>
+<text class="halo" x="566.9" y="156.5">payment API timeouts</text>
+</svg>
+</section>
+
+<section class="panel span-5" aria-labelledby="ended">
+<div class="panel__head"><div><h2 id="ended">How November’s transactions ended</h2><p class="note">Net impact is the value or penalty, less the cost to serve</p></div></div>
+<div class="mix" role="img" aria-label="Success 79.4%, wrong 6.1%, looped 7.8%, errored 2.9%, no answer 3.8%"><span class="m-ok" style="width:79.4%"></span><span class="m-r1" style="width:6.1%"></span><span class="m-hi" style="width:7.8%"></span><span class="m-r2" style="width:2.9%"></span><span class="m-r3" style="width:3.8%"></span></div>
+<table class="tbl" style="width:100%">
+<thead><tr><th scope="col" style="width:34%">Outcome</th><th scope="col" class="r" style="width:24%">Transactions</th><th scope="col" class="r" style="width:16%">Share</th><th scope="col" class="r" style="width:26%">Net impact</th></tr></thead>
+<tbody>
+<tr><th scope="row"><span class="sw m-ok"></span>Success</th><td class="r fig">38,279</td><td class="r fig">79.4%</td><td class="r fig">+₹14.73L</td></tr>
+<tr><th scope="row"><span class="sw m-r1"></span>Wrong</th><td class="r fig">2,941</td><td class="r fig">6.1%</td><td class="r fig">−₹1.99L</td></tr>
+<tr><th scope="row"><span class="sw m-hi"></span>Looped</th><td class="r fig">3,760</td><td class="r fig">7.8%</td><td class="r fig">−₹4.64L</td></tr>
+<tr><th scope="row"><span class="sw m-r2"></span>Errored</th><td class="r fig">1,398</td><td class="r fig">2.9%</td><td class="r fig">−₹0.54L</td></tr>
+<tr><th scope="row"><span class="sw m-r3"></span>No answer</th><td class="r fig">1,832</td><td class="r fig">3.8%</td><td class="r fig">−₹0.78L</td></tr>
+</tbody>
+</table>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

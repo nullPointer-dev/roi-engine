@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Config, ROI Engine (Wayfind)</title>
+<meta name="description" content="What the chatbot config defines, its versions, the v4 draft and its impact on November, and adding an industry from YAML.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./wayfind.css">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-wayfind">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Wayfind-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Wayfind-Overview.dc.html">Overview</a>
+<a class="tab" href="Wayfind-Flows.dc.html">Flows</a>
+<a class="tab" href="Wayfind-Compare.dc.html">Compare</a>
+<a class="tab" href="Wayfind-Transactions.dc.html">Transactions</a>
+<a class="tab" href="Wayfind-Costs.dc.html">Costs</a>
+<a class="tab" href="Wayfind-Config.dc.html" aria-current="page">Config</a>
+<a class="tab" href="Wayfind-Review.dc.html">Review <span class="count">96</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="false">Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>Config</h1>
+<p class="sub">Add an industry, or change its transaction types, outcomes, cost drivers and penalties, without touching code. See what a change does to November before you publish it.</p>
+</div>
+<div class="tools"><button class="btn" type="button">New industry from YAML</button></div>
+</div>
+
+<div class="grid">
+<section class="panel span-3" aria-labelledby="versions">
+<div class="panel__head"><div><h2 id="versions">Chatbot config</h2></div></div>
+<div class="defines">
+<h3>What live v3 defines</h3>
+<dl class="kv">
+<dt>Transaction types</dt><dd class="fig">5</dd>
+<dt>Outcome categories, 1 custom</dt><dd class="fig">6</dd>
+<dt>Cost drivers</dt><dd class="fig">7</dd>
+<dt>Values and penalties</dt><dd class="fig">10</dd>
+</dl>
+</div>
+<h3 class="defines__h">Versions</h3>
+<ol class="rlist">
+<li><div class="row"><span class="current fig">v4</span><span class="tag">Draft</span></div><span class="note">Loop penalty raised to ₹120. Yours, edited just now.</span></li>
+<li><div class="row"><span class="fig">v3</span><span class="settled"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Live</span></div><span class="note">Voice loops cost more. Live since 1 Nov 2026.</span></li>
+<li><div class="row"><span class="fig">v2</span><span class="note">October</span></div><span class="note">Adds WhatsApp message fees.</span></li>
+<li><div class="row"><span class="fig">v1</span><span class="note">September</span></div><span class="note">The first chatbot config.</span></li>
+</ol>
+<p class="note">Every result keeps the version that scored it, so history never changes quietly.</p>
+</section>
+
+<section class="panel span-5" aria-labelledby="diff">
+<div class="panel__head"><div><h2 id="diff">v3 to the v4 draft</h2><p class="note">configs/chatbot/v4.yaml, three lines changed</p></div><div class="seg" role="group" aria-label="View"><button type="button" aria-pressed="true">Diff</button><button type="button" aria-pressed="false">Full file</button></div></div>
+<div class="code" role="region" aria-label="Changes from v3 to v4">
+<div class="ln ln--del"><b>1</b><i>−</i><span>version: 3</span></div>
+<div class="ln ln--add"><b>1</b><i>+</i><span>version: 4</span></div>
+<div class="ln ln--del"><b>2</b><i>−</i><span>effective_from: 2026-11-01</span></div>
+<div class="ln ln--add"><b>2</b><i>+</i><span>effective_from: 2027-01-01</span></div>
+<div class="ln"><b>3</b><i></i><span>extends: [_shared/llm_pricing@v7, _modalities/chat@v2]</span></div>
+<div class="ln ln--skip"><b></b><i></i><span>18 unchanged lines</span></div>
+<div class="ln"><b>22</b><i></i><span>value_rules:</span></div>
+<div class="ln"><b>23</b><i></i><span>  - {type: refund_status, outcome: success, value: 60}</span></div>
+<div class="ln ln--del"><b>24</b><i>−</i><span>  - {type: "*", outcome: looped, value: -90}</span></div>
+<div class="ln ln--add"><b>24</b><i>+</i><span>  - {type: "*", outcome: looped, value: -120}</span></div>
+<div class="ln"><b>25</b><i></i><span>  - {type: "*", outcome: looped, channel: voice, value: -120}</span></div>
+<div class="ln"><b>26</b><i></i><span>  - {type: "*", outcome: wrong, value: -50}</span></div>
+<div class="ln"><b>27</b><i></i><span>  - {type: "*", outcome: errored, value: -25}</span></div>
+<div class="ln"><b>28</b><i></i><span>  - {type: "*", outcome: no_answer, value: -25}</span></div>
+</div>
+<p class="note">Schema valid. No unreachable rules. Inherits llm_pricing v7 and chat v2.</p>
+</section>
+
+<section class="panel span-4" aria-labelledby="impact">
+<div class="panel__head"><div><h2 id="impact">What v4 does to November</h2><p class="note">All 48,210 transactions re-scored with the draft</p></div></div>
+<div>
+<div class="panel__head"><label for="loopPenalty">Loop penalty, all channels</label><span class="fig">−₹{{p}}</span></div>
+<input class="range" id="loopPenalty" type="range" min="60" max="200" step="5" value="{{p}}" onChange="{{onP}}">
+<div class="panel__head"><span class="note fig">−₹60</span><span class="note">v3 uses −₹90</span><span class="note fig">−₹200</span></div>
+</div>
+<table class="statement" style="width:100%">
+<thead><tr><th scope="col" style="width:46%"><span class="visually-hidden">Measure</span></th><th scope="col" class="r" style="width:27%">v3</th><th scope="col" class="r" style="width:27%">Draft</th></tr></thead>
+<tbody>
+<tr><th scope="row">Net return</th><td class="r fig">₹6.78L</td><td class="r fig">{{net}}</td></tr>
+<tr><th scope="row">ROI</th><td class="r fig">106%</td><td class="r fig">{{roi}}</td></tr>
+<tr><th scope="row">Cost of failure</th><td class="r fig">₹5.71L</td><td class="r fig">{{failure}}</td></tr>
+<tr><th scope="row">Refund status journey</th><td class="r fig">−₹1.84L</td><td class="r fig">{{refund}}</td></tr>
+</tbody>
+</table>
+<p class="note">Net return changes by {{delta}}. A penalty is a judgement about what a failure costs the business: it re-ranks the problems and never changes what was spent.</p>
+<label class="field" for="note">Change note</label>
+<textarea class="input" id="note" name="note" rows="2">Loops now cost more than wrong answers, which matches the churn data.</textarea>
+<div class="tools"><button class="btn btn--primary" type="button">Publish v4</button><button class="btn" type="button">Discard draft</button></div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { p: 120 };
+  }
+  renderVals() {
+    const p = this.state.p;
+    const extra = 3607 * (p - 90);
+    const lakh = (x) => (x < 0 ? '−' : '') + '₹' + (Math.abs(x) / 100000).toFixed(2) + 'L';
+    const net = 678000 - extra;
+    const d = (net - 678000) / 678000 * 100;
+    return {
+      p,
+      onP: (e) => this.setState({ p: Number(e.target.value) }),
+      net: lakh(net),
+      delta: (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(1) + '%',
+      roi: (net < 0 ? '−' : '') + Math.abs(Math.round(net / 642000 * 100)) + '%',
+      failure: lakh(571000 + extra),
+      refund: lakh(-184000 - 1366 * (p - 90)),
+    };
+  }
+}
+</script>
+</body>
+</html>
