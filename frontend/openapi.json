@@ -167,6 +167,89 @@
         "title": "ClassMetric",
         "type": "object"
       },
+      "ClassifierEval": {
+        "description": "The wrong classifier on held-out templates, for one industry (docs/ml.md).",
+        "properties": {
+          "automatic": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "brier": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "calibration": {
+            "title": "Calibration",
+            "type": "string"
+          },
+          "chosen": {
+            "title": "Chosen",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "examples": {
+            "title": "Examples",
+            "type": "integer"
+          },
+          "hi": {
+            "title": "Hi",
+            "type": "number"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JudgeEval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lo": {
+            "title": "Lo",
+            "type": "number"
+          },
+          "misattributed_per_1000": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "pr_auc": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "precision_wrong": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "recall_wrong": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "templates": {
+            "title": "Templates",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "chosen",
+          "examples",
+          "templates",
+          "calibration",
+          "lo",
+          "hi",
+          "pr_auc",
+          "brier",
+          "precision_wrong",
+          "recall_wrong",
+          "automatic",
+          "misattributed_per_1000",
+          "currency"
+        ],
+        "title": "ClassifierEval",
+        "type": "object"
+      },
       "ConfigDiff": {
         "properties": {
           "a": {
@@ -945,6 +1028,49 @@
         "title": "EvidenceOut",
         "type": "object"
       },
+      "Figure": {
+        "description": "One evaluation figure with its 95% bootstrap interval (resampling templates).",
+        "properties": {
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "Figure",
+        "type": "object"
+      },
       "GroupRow": {
         "properties": {
           "key": {
@@ -1288,8 +1414,88 @@
         "title": "InsightsOut",
         "type": "object"
       },
+      "JudgeEval": {
+        "description": "The LLM judge on the same held-out test split (scripts/evaluate_judge.py).",
+        "properties": {
+          "accuracy_with_judge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy With Judge"
+          },
+          "agreement_in_band": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement In Band"
+          },
+          "automatic_with_judge": {
+            "title": "Automatic With Judge",
+            "type": "number"
+          },
+          "cost_per_call": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Call"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "f1_wrong": {
+            "title": "F1 Wrong",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "review_share": {
+            "title": "Review Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model",
+          "f1_wrong",
+          "agreement_in_band",
+          "automatic_with_judge",
+          "accuracy_with_judge",
+          "review_share",
+          "cost_per_call",
+          "currency"
+        ],
+        "title": "JudgeEval",
+        "type": "object"
+      },
       "MlMetricsOut": {
         "properties": {
+          "classifier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassifierEval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "decided_by": {
             "additionalProperties": {
               "type": "integer"
@@ -1310,6 +1516,11 @@
           "industry": {
             "title": "Industry",
             "type": "string"
+          },
+          "judge_cost": {
+            "default": 0.0,
+            "title": "Judge Cost",
+            "type": "number"
           },
           "labels": {
             "title": "Labels",
@@ -5290,7 +5501,7 @@
     },
     "/ml/metrics": {
       "get": {
-        "description": "Per-class precision, recall and F1, accuracy, macro F1 and the confusion matrix\non the held-out set, plus, for the filtered transactions, who decided them.",
+        "description": "The whole chain on the held-out set (per-class precision, recall and F1, accuracy,\nmacro F1, the confusion matrix); the wrong classifier's key figures on held-out\ntemplates with 95% intervals, and the judge's; and, for the filtered transactions,\nwho decided them and what the judge cost.",
         "operationId": "ml_metrics_ml_metrics_get",
         "parameters": [
           {

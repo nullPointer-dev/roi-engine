@@ -277,8 +277,10 @@ export interface paths {
         };
         /**
          * Ml Metrics
-         * @description Per-class precision, recall and F1, accuracy, macro F1 and the confusion matrix
-         *     on the held-out set, plus, for the filtered transactions, who decided them.
+         * @description The whole chain on the held-out set (per-class precision, recall and F1, accuracy,
+         *     macro F1, the confusion matrix); the wrong classifier's key figures on held-out
+         *     templates with 95% intervals, and the judge's; and, for the filtered transactions,
+         *     who decided them and what the judge cost.
          */
         get: operations["ml_metrics_ml_metrics_get"];
         put?: never;
@@ -682,6 +684,35 @@ export interface components {
             /** Support */
             support: number;
         };
+        /**
+         * ClassifierEval
+         * @description The wrong classifier on held-out templates, for one industry (docs/ml.md).
+         */
+        ClassifierEval: {
+            automatic: components["schemas"]["Figure"];
+            brier: components["schemas"]["Figure"];
+            /** Calibration */
+            calibration: string;
+            /** Chosen */
+            chosen: string;
+            /** Currency */
+            currency: string;
+            /** Examples */
+            examples: number;
+            /** Hi */
+            hi: number;
+            judge?: components["schemas"]["JudgeEval"] | null;
+            /** Lo */
+            lo: number;
+            misattributed_per_1000: components["schemas"]["Figure"];
+            pr_auc: components["schemas"]["Figure"];
+            precision_wrong: components["schemas"]["Figure"];
+            recall_wrong: components["schemas"]["Figure"];
+            /** Templates */
+            templates: number;
+            /** Version */
+            version: string;
+        };
         /** ConfigDiff */
         ConfigDiff: {
             /** A */
@@ -934,6 +965,18 @@ export interface components {
             /** Value */
             value: unknown;
         };
+        /**
+         * Figure
+         * @description One evaluation figure with its 95% bootstrap interval (resampling templates).
+         */
+        Figure: {
+            /** High */
+            high?: number | null;
+            /** Low */
+            low?: number | null;
+            /** Value */
+            value: number | null;
+        };
         /** GroupRow */
         GroupRow: {
             /** Key */
@@ -1043,8 +1086,31 @@ export interface components {
             /** Scenarios */
             scenarios: components["schemas"]["ScenarioOut"][];
         };
+        /**
+         * JudgeEval
+         * @description The LLM judge on the same held-out test split (scripts/evaluate_judge.py).
+         */
+        JudgeEval: {
+            /** Accuracy With Judge */
+            accuracy_with_judge: number | null;
+            /** Agreement In Band */
+            agreement_in_band: number | null;
+            /** Automatic With Judge */
+            automatic_with_judge: number;
+            /** Cost Per Call */
+            cost_per_call: number | null;
+            /** Currency */
+            currency: string;
+            /** F1 Wrong */
+            f1_wrong: number;
+            /** Model */
+            model: string;
+            /** Review Share */
+            review_share: number;
+        };
         /** MlMetricsOut */
         MlMetricsOut: {
+            classifier?: components["schemas"]["ClassifierEval"] | null;
             /** Decided By */
             decided_by: {
                 [key: string]: number;
@@ -1052,6 +1118,11 @@ export interface components {
             evaluation: components["schemas"]["Evaluation"] | null;
             /** Industry */
             industry: string;
+            /**
+             * Judge Cost
+             * @default 0
+             */
+            judge_cost: number;
             /** Labels */
             labels: number;
             /** Needs Review */

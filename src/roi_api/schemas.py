@@ -540,15 +540,63 @@ class Evaluation(BaseModel):
     held_out_templates: int
 
 
+class Figure(BaseModel):
+    """One evaluation figure with its 95% bootstrap interval (resampling templates)."""
+
+    value: float | None
+    low: float | None = None
+    high: float | None = None
+
+
+class JudgeEval(BaseModel):
+    """The LLM judge on the same held-out test split (scripts/evaluate_judge.py)."""
+
+    model: str
+    f1_wrong: float
+    agreement_in_band: float | None
+    automatic_with_judge: float
+    accuracy_with_judge: float | None
+    review_share: float
+    cost_per_call: float | None
+    currency: str
+
+
+class ClassifierEval(BaseModel):
+    """The wrong classifier on held-out templates, for one industry (docs/ml.md)."""
+
+    version: str
+    chosen: str
+    examples: int
+    templates: int
+    calibration: str
+    lo: float
+    hi: float
+    """Below `lo` it calls success, at or above `hi` wrong; between goes to the judge."""
+    pr_auc: Figure
+    brier: Figure
+    precision_wrong: Figure
+    """Precision of the automatic wrong calls."""
+    recall_wrong: Figure
+    automatic: Figure
+    """Share decided without the judge or a person."""
+    misattributed_per_1000: Figure
+    """Money the automatic mistakes misattribute, per 1,000 transactions, in `currency`."""
+    currency: str
+    judge: JudgeEval | None = None
+
+
 class MlMetricsOut(BaseModel):
     industry: str
     evaluation: Evaluation | None
     """None until a model is trained and evaluated for the industry."""
+    classifier: ClassifierEval | None = None
     decided_by: dict[str, int]
-    """Live: how many current results each method decided (rule, ml, human, fallback)."""
+    """Live: how many current results each method decided (rule, ml, judge, human, fallback)."""
     needs_review: int
     labels: int
     """People's labels so far: each one re-scores ROI and joins the training set."""
+    judge_cost: float = 0.0
+    """The judge's own cost on the filtered transactions, in the reporting currency."""
 
 
 class ReviewItem(BaseModel):

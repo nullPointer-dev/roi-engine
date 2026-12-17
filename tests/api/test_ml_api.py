@@ -52,3 +52,87 @@ def test_ml_metrics_serve_the_evaluation_and_who_decided(client: TestClient, mod
     assert (body["needs_review"], body["labels"]) == (0, 0)
     none = client.get("/ml/metrics", params={"industry": "chatbot"}).json()
     assert none["evaluation"] is None  # no model evaluated for it
+
+
+CLASSIFIER = {
+    "version": "gbm-abc123",
+    "chosen": "gbm(max_leaf_nodes=15)",
+    "calibration": {"ecommerce": {"calibration": "platt", "lo": 0.1, "hi": 0.8}},
+    "test": {
+        "ecommerce": {
+            "examples": 575,
+            "templates": 7,
+            "pr_auc": 0.94,
+            "brier": 0.05,
+            "cascade": {
+                "precision_wrong": 0.97,
+                "recall_wrong": 0.6,
+                "automatic": 0.4,
+                "misattributed_per_1000": 105.0,
+            },
+            "intervals": {
+                "pr_auc": [0.86, 0.98],
+                "brier": [0.03, 0.08],
+                "precision_wrong": [0.95, 0.99],
+                "recall_wrong": None,
+                "automatic": [0.3, 0.5],
+                "misattributed_per_1000": [40.0, 200.0],
+            },
+            "currency": "USD",
+        }
+    },
+}
+JUDGE = {
+    "industries": {
+        "ecommerce": {
+            "model": "some/model",
+            "judge": {"wrong": {"f1": 0.93}},
+            "agreement_in_band": 0.71,
+            "cascade": {"automatic": 0.9, "accuracy": 0.95, "review": 0.1},
+            "cost": {"per_call": 0.00008, "currency": "USD"},
+        }
+    }
+}
+
+
+def test_ml_metrics_serve_the_classifier_with_intervals_and_the_judge(
+    client: TestClient, models: Path, db
+):
+    from sqlalchemy import select
+
+    from roi_api.db.tables import CostLineRow, ResultRow
+
+    (models / "classifier_metrics.json").write_text(json.dumps(CLASSIFIER))
+    (models / "judge_metrics.json").write_text(json.dumps(JUDGE))
+    client.post(
+        "/transactions",
+        json={
+            "event_id": "e1",
+            "transaction_id": "t1",
+            "industry": "ecommerce",
+            "transaction_type": "add_to_cart",
+            "timestamp": "2026-11-03T10:00:00+00:00",
+            "signals": {"cart_updated": True, "cart_value": 10, "status": "completed"},
+        },
+    )
+    result_id = db.scalar(select(ResultRow.id).where(ResultRow.is_current))
+    db.add(
+        CostLineRow(
+            result_id=result_id,
+            driver="judge",
+            category="infra",
+            provenance="measured",
+            owner_team="platform",
+            amount=0.25,
+        )
+    )
+    db.commit()
+    body = client.get("/ml/metrics", params={"industry": "ecommerce"}).json()
+    c = body["classifier"]
+    assert (c["version"], c["calibration"], c["lo"], c["hi"]) == ("gbm-abc123", "platt", 0.1, 0.8)
+    assert c["pr_auc"] == {"value": 0.94, "low": 0.86, "high": 0.98}
+    assert c["recall_wrong"] == {"value": 0.6, "low": None, "high": None}  # no interval
+    assert c["misattributed_per_1000"]["high"] == 200.0 and c["currency"] == "USD"
+    assert c["judge"]["agreement_in_band"] == 0.71 and c["judge"]["review_share"] == 0.1
+    assert body["judge_cost"] == pytest.approx(0.25)
+    assert client.get("/ml/metrics", params={"industry": "chatbot"}).json()["classifier"] is None

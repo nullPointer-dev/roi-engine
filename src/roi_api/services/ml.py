@@ -47,3 +47,59 @@ def metrics() -> dict[str, Any]:
         return {}
     data: dict[str, Any] = json.loads(path.read_text())
     return data
+
+
+def _read(name: str) -> dict[str, Any]:
+    path = get_settings().models_dir / name
+    if not path.exists():
+        return {}
+    data: dict[str, Any] = json.loads(path.read_text())
+    return data
+
+
+def classifier_eval(industry: str) -> dict[str, Any] | None:
+    """The classifier's held-out evaluation for one industry, with the judge's, shaped
+    for the API (`ClassifierEval`)."""
+    report = _read("classifier_metrics.json")
+    test = report.get("test", {}).get(industry)
+    cal = report.get("calibration", {}).get(industry)
+    if not test or not cal:
+        return None
+    intervals = test.get("intervals", {})
+    cascade = test["cascade"]
+
+    def figure(name: str, value: float | None) -> dict[str, float | None]:
+        lohi = intervals.get(name) or (None, None)
+        return {"value": value, "low": lohi[0], "high": lohi[1]}
+
+    out: dict[str, Any] = {
+        "version": report["version"],
+        "chosen": report["chosen"],
+        "examples": test["examples"],
+        "templates": test["templates"],
+        "calibration": cal["calibration"],
+        "lo": cal["lo"],
+        "hi": cal["hi"],
+        "pr_auc": figure("pr_auc", test["pr_auc"]),
+        "brier": figure("brier", test["brier"]),
+        "precision_wrong": figure("precision_wrong", cascade["precision_wrong"]),
+        "recall_wrong": figure("recall_wrong", cascade["recall_wrong"]),
+        "automatic": figure("automatic", cascade["automatic"]),
+        "misattributed_per_1000": figure(
+            "misattributed_per_1000", cascade["misattributed_per_1000"]
+        ),
+        "currency": test["currency"],
+    }
+    judged = _read("judge_metrics.json").get("industries", {}).get(industry)
+    if judged:
+        out["judge"] = {
+            "model": judged["model"],
+            "f1_wrong": judged["judge"]["wrong"]["f1"],
+            "agreement_in_band": judged["agreement_in_band"],
+            "automatic_with_judge": judged["cascade"]["automatic"],
+            "accuracy_with_judge": judged["cascade"]["accuracy"],
+            "review_share": judged["cascade"]["review"],
+            "cost_per_call": judged["cost"]["per_call"],
+            "currency": judged["cost"]["currency"],
+        }
+    return out

@@ -37,6 +37,36 @@ describe("review", () => {
     expect(within(cm).getByText("788")).toHaveClass("cm-4");
   });
 
+  it("shows the judge's share and cost, and the classifier's held-out figures with intervals", async () => {
+    serve();
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    const who = await screen.findByRole("region", { name: "Who decided November’s outcomes" });
+    await within(who).findByText("94.3%");
+    expect(within(who).getByText("Decided by the judge")).toBeInTheDocument();
+    expect(within(who).getByText("4.9%")).toBeInTheDocument(); // 49 of 1,000
+    expect(within(who).getByText("The judge’s own cost")).toBeInTheDocument();
+    expect(within(who).getByText("₹1,870.00")).toBeInTheDocument();
+    const clf = screen.getByRole("region", {
+      name: "When the classifier calls a reply wrong on its own, it is right 91% of the time",
+    });
+    const row = (name: string) =>
+      within(clf).getByRole("rowheader", { name }).closest("tr")!.textContent!.replace(/\s+/g, " ");
+    expect(row("PR-AUC, wrong as the positive class")).toContain("0.890.82 to 0.95");
+    expect(row("Money its mistakes misattribute, per 1,000")).toContain("₹6,081.00");
+    expect(within(clf).getByText(/19 reply templates it never saw/)).toBeInTheDocument();
+    expect(within(clf).getByText(/below 0.15 and wrong from 0.72/)).toBeInTheDocument();
+    expect(within(clf).getByText(/8% goes to review/)).toBeInTheDocument();
+  });
+
+  it("says when no classifier has been evaluated", async () => {
+    serve([], mlMetrics({ classifier: null }));
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    const clf = await screen.findByRole("region", {
+      name: "The wrong classifier on held-out templates",
+    });
+    expect(await within(clf).findByText(/No classifier evaluated/)).toBeInTheDocument();
+  });
+
   it("labels a decision from the queue, and counts what waits on the tab", async () => {
     const posts = serve();
     renderApp("/review?industry=alpha_ops&period=2026-11");

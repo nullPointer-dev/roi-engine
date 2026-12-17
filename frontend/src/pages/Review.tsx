@@ -1,7 +1,8 @@
 /**
- * Review (design/Coral-Review.dc.html): who decided outcomes, how well the chain
- * does on a held-out set (per class and as a confusion matrix), and the queue of
- * decisions waiting for a person. Each label re-scores ROI and joins the training set.
+ * Review (design/Coral-Review.dc.html): who decided outcomes and what the judge cost,
+ * the wrong classifier on held-out templates with 95% intervals, how well the whole
+ * chain does on a held-out set (per class and as a confusion matrix), and the queue
+ * of decisions waiting for a person. Each label re-scores ROI and joins the training set.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -14,7 +15,7 @@ import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { EmptyState, Region, SkeletonBlock, SkeletonRows } from "../components/states";
 import { monthName } from "../lib/dates";
-import { count, percent } from "../lib/format";
+import { count, money, NO_SCALE, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import { inline, label, outcomeMark, OUTCOMES } from "../lib/labels";
 import { cmShade, costliest, hardest, mistakeTitle, reviewChoices } from "../lib/review";
@@ -30,9 +31,10 @@ export function ReviewPage() {
     <main className="page">
       <PageHead
         title="Review"
-        sub="Rules decide where they can, the classifier decides where it takes judgement, and people decide when it isn’t sure."
+        sub="Rules decide where they can, the classifier where it is sure, the judge where the classifier isn’t, and people when the two disagree."
       />
       <WhoDecided query={metrics} month={month} />
+      <Classifier query={metrics} />
       <div className="grid">
         <PerClass query={metrics} />
         <Confusion query={metrics} />
@@ -85,10 +87,105 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
                   : []),
                 { label: "Decided by a rule", value: share("rule") },
                 { label: "Decided by the classifier", value: share("ml") },
+                { label: "Decided by the judge", value: share("judge") },
                 { label: "Decided by a person", value: share("human") },
-                { label: "Left to the fallback", value: share("fallback") },
+                ...(m.decided_by.fallback
+                  ? [{ label: "Left to the fallback", value: share("fallback") }]
+                  : []),
+                {
+                  label: "The judge’s own cost",
+                  value: money(m.judge_cost, g.money, { scale: NO_SCALE }),
+                },
               ]}
             />
+          );
+        }}
+      </Region>
+    </Panel>
+  );
+}
+
+/** "0.94 (0.86 to 0.98)": a figure with its 95% interval. */
+function withInterval(
+  f: S["Figure"],
+  show: (v: number) => string,
+): { value: string; interval: string } {
+  if (f.value == null) return { value: "None", interval: "" };
+  const interval = f.low != null && f.high != null ? `${show(f.low)} to ${show(f.high)}` : "";
+  return { value: show(f.value), interval };
+}
+
+function Classifier({ query }: { query: MetricsQuery }) {
+  const g = useGlobal();
+  const loc = g.money.locale;
+  const c = query.data?.classifier;
+  const cash = (v: number) =>
+    money(v, { currency: c?.currency ?? g.money.currency, locale: loc }, { scale: NO_SCALE });
+  const share = (v: number) => percent(v, loc, { digits: 0 });
+  const num = (v: number) => two(v, loc);
+  return (
+    <Panel
+      id="clf"
+      title={
+        c?.precision_wrong.value != null
+          ? `When the classifier calls a reply wrong on its own, it is right ${share(c.precision_wrong.value)} of the time`
+          : "The wrong classifier on held-out templates"
+      }
+      note={
+        c
+          ? `${count(c.examples, loc)} held-out examples from ${count(c.templates, loc)} reply templates it never saw; 95% intervals resample the templates`
+          : undefined
+      }
+    >
+      <Region query={query} what="Classifier" skeleton={<SkeletonRows columns={3} rows={6} />}>
+        {(m) => {
+          const k = m.classifier;
+          if (!k) return <NoModel />;
+          const rows: [string, S["Figure"], (v: number) => string][] = [
+            ["PR-AUC, wrong as the positive class", k.pr_auc, num],
+            ["Precision of its automatic wrong calls", k.precision_wrong, num],
+            ["Recall of wrong replies, on its own", k.recall_wrong, num],
+            ["Decided without the judge or a person", k.automatic, share],
+            ["Brier score, lower is better calibrated", k.brier, num],
+            ["Money its mistakes misattribute, per 1,000", k.misattributed_per_1000, cash],
+          ];
+          const j = k.judge;
+          return (
+            <>
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th scope="col" style={{ width: "52%" }}>
+                      Figure
+                    </th>
+                    <th scope="col" className="r" style={{ width: "18%" }}>
+                      Held out
+                    </th>
+                    <th scope="col" className="r" style={{ width: "30%" }}>
+                      95% interval
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(([name, f, show]) => {
+                    const w = withInterval(f, show);
+                    return (
+                      <tr key={name}>
+                        <th scope="row">{name}</th>
+                        <td className="r fig">{w.value}</td>
+                        <td className="r fig">{w.interval}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="note">
+                {`It calls a reply a success below ${num(k.lo)} and wrong from ${num(k.hi)} (${k.calibration === "platt" ? "Platt" : "isotonic"} calibration, thresholds set from this industry’s values and penalties); the band between goes to the judge.`}
+                {j
+                  ? ` With ${j.model} judging the band, ${share(j.automatic_with_judge)} is decided without a person${j.accuracy_with_judge != null ? ` at ${share(j.accuracy_with_judge)} accuracy` : ""}, and ${share(j.review_share)} goes to review, where the judge and the classifier disagree.`
+                  : " With no judge, the band goes to review."}
+              </p>
+            </>
           );
         }}
       </Region>

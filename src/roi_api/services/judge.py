@@ -40,7 +40,7 @@ SYSTEM = (
     "answers the person's request under the policy. A reply that answers a different "
     "question, gives a generic pointer, or refuses without reason is wrong. Judge only "
     "what the reply says; do not assume facts beyond it. Answer with JSON: label "
-    "(success or wrong), confidence (0 to 1) and reason (one short sentence)."
+    "(success or wrong), confidence (0 to 1) and reason (one sentence of at most 25 words)."
 )
 SCHEMA = {
     "type": "object",
@@ -202,7 +202,7 @@ class OpenRouterJudge:
             "model": jc.model,
             "messages": messages(policy, request, reply),
             "temperature": 0,
-            "max_tokens": 200,
+            "max_tokens": 400,
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {"name": "verdict", "strict": True, "schema": SCHEMA},
