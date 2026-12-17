@@ -127,3 +127,12 @@ Trade-off: the store loads every config row per request. That's a few dozen smal
 - **Uploads:** JSONL or CSV. CSV cells are typed (booleans, numbers, JSON lists), and bad lines are reported with their line numbers instead of failing the upload.
 
 Trade-off: a batch re-scores whole transactions, so a 50-event transaction pays for all its events on each new one. That's fine at these sizes; a streaming system would keep running merge state instead.
+
+**Actuals and reconciliation.**
+- **Bills:** POST `/actuals` stores each bill (every upload is kept, and the latest per pool and period wins) and re-allocates the whole period through `score_batch`. Every transaction in it gets a new result version with allocated lines, and the allocation run is stored.
+- **Late arrivals:** a transaction that arrives after its period's bill is priced at that run's rate.
+- **Reconciliation** is computed live from the current cost lines: actual vs attributed, coverage, idle (unused capacity, or the unattributed gap on a measured pool) and the still-estimated remainder. It always agrees with what the transactions carry.
+- **Status:** a result is final only when every pool it touches has a bill, so one missing bill keeps the period's results provisional.
+- **Validation:** bad input (unknown pool, a currency the fx table lacks, a malformed period) returns every problem in one 422.
+
+Trade-off: a bill re-scores the whole period, about 12k transactions a month at the demo scale. That's fine as a batch job; at real scale it would run as a background job.

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 import roi_engine
 from roi_api.db.session import make_engine, session_factory
-from roi_api.routers import configs, ingest
+from roi_api.routers import configs, costs, ingest
 from roi_api.services.configs import ConflictError, NotFoundError
 from roi_api.services.scoring import sweep_idle
 from roi_api.settings import get_settings
@@ -78,6 +78,7 @@ def create_app(
 
     app.include_router(configs.router)
     app.include_router(ingest.router)
+    app.include_router(costs.router)
     return app
 
 

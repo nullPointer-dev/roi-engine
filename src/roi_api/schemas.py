@@ -130,3 +130,46 @@ class IngestResponse(BaseModel):
     rejected: list[RejectedEvent]
     results: list[ResultBrief]
     """The touched transactions' new results (first 100)."""
+
+
+# ------------------------------------------------------------------ actuals
+
+
+class ActualIn(BaseModel):
+    industry: str
+    period: str = Field(description="YYYY-MM, in the industry's timezone.")
+    pool: str
+    amount: float = Field(ge=0)
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    capacity_units: float | None = Field(default=None, gt=0)
+
+
+class PoolReconciliation(BaseModel):
+    pool: str
+    label: str | None
+    category: str
+    method: str
+    actual: float | None
+    attributed: float
+    estimated: float
+    idle: float | None
+    """Unused capacity (allocated pools) or the unattributed gap (measured pools)."""
+    coverage: float | None
+    rate: float | None
+    driver_units: float | None
+    capacity_units: float | None
+    trued_up: bool
+
+
+class PeriodReconciliationOut(BaseModel):
+    period: str
+    actual: float
+    attributed: float
+    idle: float
+    pools: list[PoolReconciliation]
+
+
+class ReconciliationOut(BaseModel):
+    industry: str
+    currency: str
+    periods: list[PeriodReconciliationOut]
