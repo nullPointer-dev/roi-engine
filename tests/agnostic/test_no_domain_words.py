@@ -1,6 +1,7 @@
-"""Guard test: no industry name or domain word in engine, API or CLI source.
+"""Guard test: no industry name or domain word in engine, API, CLI or SDK source.
 
-Phase 4 extends the scan to frontend/src.
+Phase 4 extends the scan to frontend/src. The examples folder is exempt: an
+instrumented example is about one industry by design.
 """
 
 from __future__ import annotations
@@ -10,7 +11,12 @@ from pathlib import Path
 
 from tests.conftest import ROOT
 
-SCANNED = [ROOT / "src" / "roi_engine", ROOT / "src" / "roi_api", ROOT / "src" / "roi_cli"]
+SCANNED = [
+    ROOT / "src" / "roi_engine",
+    ROOT / "src" / "roi_api",
+    ROOT / "src" / "roi_cli",
+    ROOT / "sdk",
+]
 _CAMEL = re.compile(r"(?<=[a-z])(?=[A-Z])")
 _WORD = re.compile(r"[A-Za-z]+")
 
@@ -48,7 +54,7 @@ def test_matching_is_whole_word():
     assert find("ORDER BY ordered rules, merge policy", {("x",)}) == set()
 
 
-def test_engine_api_and_cli_hold_no_domain_words():
+def test_engine_api_cli_and_sdk_hold_no_domain_words():
     phrases = banned_phrases()
     assert ("chatbot",) in phrases and ("ecommerce",) in phrases
     offenders = {}

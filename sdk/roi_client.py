@@ -3,7 +3,7 @@
     client = RoiClient("http://localhost:8000", industry="my_industry")
 
     with client.transaction("lookup", channel="web") as txn:
-        txn.event(tokens_in=812, turns=["where is my parcel"])
+        txn.event(tokens_in=812, turns=["how do I reset my password"])
         ...
         txn.finish(status="completed", response_text=answer)
 
