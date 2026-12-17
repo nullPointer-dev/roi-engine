@@ -1,0 +1,1172 @@
+{
+  "$defs": {
+    "AggregationConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "team_value_split": {
+          "default": "cost_share",
+          "enum": [
+            "cost_share",
+            "primary"
+          ],
+          "title": "Team Value Split",
+          "type": "string"
+        }
+      },
+      "title": "AggregationConfig",
+      "type": "object"
+    },
+    "AllocatedDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "owner_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Team that owns this cost. Default: the transaction's team.",
+          "title": "Owner Team"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "type": {
+          "const": "allocated",
+          "title": "Type",
+          "type": "string"
+        },
+        "pool": {
+          "title": "Pool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "type",
+        "pool"
+      ],
+      "title": "AllocatedDriver",
+      "type": "object"
+    },
+    "Category": {
+      "enum": [
+        "infra",
+        "labour"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "ClassificationConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/ClassificationRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "ml": {
+          "$ref": "#/$defs/MLConfig"
+        },
+        "fallback": {
+          "$ref": "#/$defs/Fallback"
+        }
+      },
+      "title": "ClassificationConfig",
+      "type": "object"
+    },
+    "ClassificationRule": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "outcome": {
+          "description": "A canonical outcome or a custom label.",
+          "title": "Outcome",
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/$defs/Condition"
+        },
+        "verify_with_ml": {
+          "default": false,
+          "title": "Verify With Ml",
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "One line shown on the receipt.",
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "outcome",
+        "when"
+      ],
+      "title": "ClassificationRule",
+      "type": "object"
+    },
+    "ComparisonConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline_outcome": {
+          "$ref": "#/$defs/Outcome",
+          "default": "errored"
+        }
+      },
+      "title": "ComparisonConfig",
+      "type": "object"
+    },
+    "Condition": {
+      "additionalProperties": false,
+      "description": "One node of a condition tree. Exactly one form may be used per node.",
+      "properties": {
+        "all": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Condition"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "All"
+        },
+        "any": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Condition"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Any"
+        },
+        "not": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Condition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Field"
+        },
+        "op": {
+          "anyOf": [
+            {
+              "enum": [
+                "eq",
+                "neq",
+                "gt",
+                "gte",
+                "lt",
+                "lte",
+                "in",
+                "exists"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Op"
+        },
+        "value": {
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "title": "Condition",
+      "type": "object"
+    },
+    "CostPool": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "method": {
+          "enum": [
+            "capacity",
+            "by_driver",
+            "equal_split",
+            "weighted",
+            "measured"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "driver_signal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Driver Signal"
+        },
+        "capacity_units": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capacity Units"
+        },
+        "estimate_monthly": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimate Monthly"
+        },
+        "expected_volume": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Volume"
+        },
+        "expected_units": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Units"
+        },
+        "weights": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Weights",
+          "type": "object"
+        },
+        "default_weight": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Default Weight",
+          "type": "number"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        },
+        "owner_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner Team"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "method"
+      ],
+      "title": "CostPool",
+      "type": "object"
+    },
+    "DeriveRule": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/$defs/Condition"
+        }
+      },
+      "required": [
+        "value",
+        "when"
+      ],
+      "title": "DeriveRule",
+      "type": "object"
+    },
+    "Fallback": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/Outcome",
+          "default": "no_answer"
+        },
+        "status": {
+          "const": "needs_review",
+          "default": "needs_review",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "Fallback",
+      "type": "object"
+    },
+    "FixedDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "owner_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Team that owns this cost. Default: the transaction's team.",
+          "title": "Owner Team"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "type": {
+          "const": "fixed",
+          "title": "Type",
+          "type": "string"
+        },
+        "amount": {
+          "minimum": 0,
+          "title": "Amount",
+          "type": "number"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "type",
+        "amount"
+      ],
+      "title": "FixedDriver",
+      "type": "object"
+    },
+    "HandlingModeRule": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "title": "Mode",
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/$defs/Condition"
+        }
+      },
+      "required": [
+        "mode",
+        "when"
+      ],
+      "title": "HandlingModeRule",
+      "type": "object"
+    },
+    "Lifecycle": {
+      "additionalProperties": false,
+      "properties": {
+        "terminal_when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Condition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "close_after_idle": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Close After Idle"
+        }
+      },
+      "title": "Lifecycle",
+      "type": "object"
+    },
+    "LoopDetection": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "embedding",
+            "sequence"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "source": {
+          "description": "The signal holding the turns (embedding) or the step (sequence).",
+          "title": "Source",
+          "type": "string"
+        },
+        "threshold": {
+          "default": 0.85,
+          "description": "embedding only: similarity at which a later turn counts as a repeat.",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "method",
+        "source"
+      ],
+      "title": "LoopDetection",
+      "type": "object"
+    },
+    "MLConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "wrong_classifier": {
+          "default": "rules",
+          "enum": [
+            "rules",
+            "sklearn",
+            "llm_judge"
+          ],
+          "title": "Wrong Classifier",
+          "type": "string"
+        },
+        "review_threshold": {
+          "default": 0.6,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Review Threshold",
+          "type": "number"
+        },
+        "rubric": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rubric"
+        }
+      },
+      "title": "MLConfig",
+      "type": "object"
+    },
+    "Outcome": {
+      "description": "The five canonical outcomes: the one fixed contract in code.",
+      "enum": [
+        "success",
+        "wrong",
+        "looped",
+        "errored",
+        "no_answer"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "OutcomesConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "custom_labels": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Outcome"
+          },
+          "description": "Industry labels mapped onto the five canonical outcomes.",
+          "title": "Custom Labels",
+          "type": "object"
+        }
+      },
+      "title": "OutcomesConfig",
+      "type": "object"
+    },
+    "PerUnitDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "owner_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Team that owns this cost. Default: the transaction's team.",
+          "title": "Owner Team"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "type": {
+          "const": "per_unit",
+          "title": "Type",
+          "type": "string"
+        },
+        "signal": {
+          "title": "Signal",
+          "type": "string"
+        },
+        "rate": {
+          "minimum": 0,
+          "title": "Rate",
+          "type": "number"
+        },
+        "per": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Per",
+          "type": "number"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        },
+        "reconcile_pool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A `measured` pool this cost is reconciled against.",
+          "title": "Reconcile Pool"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "type",
+        "signal",
+        "rate"
+      ],
+      "title": "PerUnitDriver",
+      "type": "object"
+    },
+    "RateByKeyDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "owner_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Team that owns this cost. Default: the transaction's team.",
+          "title": "Owner Team"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "type": {
+          "const": "rate_by_key",
+          "title": "Type",
+          "type": "string"
+        },
+        "signal": {
+          "title": "Signal",
+          "type": "string"
+        },
+        "key": {
+          "description": "The field whose value picks the rate.",
+          "title": "Key",
+          "type": "string"
+        },
+        "rates": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Rates",
+          "type": "object"
+        },
+        "default_rate": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Rate"
+        },
+        "per": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Per",
+          "type": "number"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "type",
+        "signal",
+        "key",
+        "rates"
+      ],
+      "title": "RateByKeyDriver",
+      "type": "object"
+    },
+    "SignalsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "merge": {
+          "additionalProperties": {
+            "enum": [
+              "sum",
+              "last",
+              "concat"
+            ],
+            "type": "string"
+          },
+          "description": "Per-signal merge policy. Unlisted: numbers sum, lists concat, others last.",
+          "title": "Merge",
+          "type": "object"
+        },
+        "loop_detection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LoopDetection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ml_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The text field the ML classifier reads.",
+          "title": "Ml Text"
+        },
+        "turn_tokens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-turn token counts, used to price the waste of a loop.",
+          "title": "Turn Tokens"
+        }
+      },
+      "title": "SignalsConfig",
+      "type": "object"
+    },
+    "ValueRule": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "type": {
+          "default": "*",
+          "description": "A transaction type, or * for any.",
+          "title": "Type",
+          "type": "string"
+        },
+        "outcome": {
+          "description": "A canonical outcome or a custom label.",
+          "title": "Outcome",
+          "type": "string"
+        },
+        "channel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channel"
+        },
+        "journey": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Journey"
+        },
+        "modality": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Modality"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "A number, or a safe formula over signals.",
+          "title": "Value"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "required": [
+        "outcome",
+        "value"
+      ],
+      "title": "ValueRule",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A fully resolved industry configuration (after `extends` is applied).",
+  "properties": {
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "effective_from": {
+      "format": "date",
+      "title": "Effective From",
+      "type": "string"
+    },
+    "extends": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Extends",
+      "type": "array"
+    },
+    "label": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Display name, e.g. for the industry select.",
+      "title": "Label"
+    },
+    "labels": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Display names for values such as journeys or teams.",
+      "title": "Labels",
+      "type": "object"
+    },
+    "currency": {
+      "description": "The reporting currency.",
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+    },
+    "locale": {
+      "default": "en-US",
+      "title": "Locale",
+      "type": "string"
+    },
+    "timezone": {
+      "default": "UTC",
+      "title": "Timezone",
+      "type": "string"
+    },
+    "fx": {
+      "additionalProperties": {
+        "exclusiveMinimum": 0,
+        "type": "number"
+      },
+      "description": "How many units of the reporting currency one unit of each key is worth.",
+      "title": "Fx",
+      "type": "object"
+    },
+    "signals": {
+      "$ref": "#/$defs/SignalsConfig"
+    },
+    "lifecycle": {
+      "$ref": "#/$defs/Lifecycle"
+    },
+    "derive": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/DeriveRule"
+        },
+        "type": "array"
+      },
+      "propertyNames": {
+        "enum": [
+          "journey",
+          "channel",
+          "team"
+        ]
+      },
+      "title": "Derive",
+      "type": "object"
+    },
+    "handling_mode": {
+      "items": {
+        "$ref": "#/$defs/HandlingModeRule"
+      },
+      "title": "Handling Mode",
+      "type": "array"
+    },
+    "transaction_types": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Transaction Types",
+      "type": "array"
+    },
+    "channels": {
+      "description": "Known channels. Others are accepted and counted.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Channels",
+      "type": "array"
+    },
+    "outcomes": {
+      "$ref": "#/$defs/OutcomesConfig"
+    },
+    "classification": {
+      "$ref": "#/$defs/ClassificationConfig"
+    },
+    "cost_drivers": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "allocated": "#/$defs/AllocatedDriver",
+            "fixed": "#/$defs/FixedDriver",
+            "per_unit": "#/$defs/PerUnitDriver",
+            "rate_by_key": "#/$defs/RateByKeyDriver"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/PerUnitDriver"
+          },
+          {
+            "$ref": "#/$defs/RateByKeyDriver"
+          },
+          {
+            "$ref": "#/$defs/FixedDriver"
+          },
+          {
+            "$ref": "#/$defs/AllocatedDriver"
+          }
+        ]
+      },
+      "title": "Cost Drivers",
+      "type": "array"
+    },
+    "cost_pools": {
+      "items": {
+        "$ref": "#/$defs/CostPool"
+      },
+      "title": "Cost Pools",
+      "type": "array"
+    },
+    "value_rules": {
+      "items": {
+        "$ref": "#/$defs/ValueRule"
+      },
+      "title": "Value Rules",
+      "type": "array"
+    },
+    "aggregation": {
+      "$ref": "#/$defs/AggregationConfig"
+    },
+    "comparison": {
+      "$ref": "#/$defs/ComparisonConfig"
+    },
+    "simulation": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Used only by the demo data generator.",
+      "title": "Simulation"
+    }
+  },
+  "required": [
+    "version",
+    "effective_from",
+    "currency",
+    "transaction_types"
+  ],
+  "title": "IndustryConfig",
+  "type": "object"
+}
