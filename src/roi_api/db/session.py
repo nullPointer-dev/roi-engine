@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from functools import lru_cache
 from typing import Any
 
+from fastapi import Request
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
-
-from roi_api.settings import get_settings
 
 
 def make_engine(url: str) -> Engine:
@@ -29,16 +27,12 @@ def make_engine(url: str) -> Engine:
     return engine
 
 
-@lru_cache
-def default_engine() -> Engine:
-    return make_engine(get_settings().database_url)
-
-
 def session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(engine, expire_on_commit=False)
 
 
-def get_session() -> Iterator[Session]:
-    """FastAPI dependency: one session per request."""
-    with session_factory(default_engine())() as session:
+def get_session(request: Request) -> Iterator[Session]:
+    """FastAPI dependency: one session per request, from the app's factory."""
+    factory: sessionmaker[Session] = request.app.state.session_factory
+    with factory() as session:
         yield session

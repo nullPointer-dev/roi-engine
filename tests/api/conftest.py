@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from roi_api.db.session import get_session, make_engine, session_factory
+from roi_api.db.session import make_engine, session_factory
 from roi_api.db.tables import Base
 from roi_api.main import create_app
 from roi_api.services.configs import seed_from_dir
@@ -29,13 +29,6 @@ def db(tmp_path: Path) -> Iterator[Session]:
 
 @pytest.fixture
 def client(db: Session) -> Iterator[TestClient]:
-    app = create_app()
-    factory = db.info["factory"]
-
-    def _session() -> Iterator[Session]:
-        with factory() as s:
-            yield s
-
-    app.dependency_overrides[get_session] = _session
+    app = create_app(db.info["factory"], sweep_seconds=0)
     with TestClient(app) as c:
         yield c

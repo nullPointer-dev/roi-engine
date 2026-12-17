@@ -95,3 +95,38 @@ class PublishRequest(BaseModel):
 class RollbackRequest(BaseModel):
     author: str | None = None
     change_note: str | None = None
+
+
+# ------------------------------------------------------------------ ingestion
+
+
+class RejectedEvent(BaseModel):
+    event_id: str | None
+    reason: str
+    line: int | None = None
+
+
+class ResultBrief(BaseModel):
+    transaction_id: str
+    industry: str
+    outcome: str
+    custom_label: str | None
+    status: str
+    method: str
+    cost_to_serve: float
+    outcome_value: float
+    net_value: float
+    roi: float | None
+    config_version: int
+
+
+class IngestResponse(BaseModel):
+    accepted: int
+    """New events stored."""
+    duplicates: int
+    """Events whose event_id was already stored: ignored, never double-counted."""
+    transactions: int
+    """Transactions re-scored."""
+    rejected: list[RejectedEvent]
+    results: list[ResultBrief]
+    """The touched transactions' new results (first 100)."""

@@ -117,3 +117,13 @@ Trade-offs: denormalising means a re-score must rewrite the dimensions, which it
 - **Errors:** an invalid config returns 422 with the full list of problems, already formatted as `path: message`.
 
 Trade-off: the store loads every config row per request. That's a few dozen small rows, and it keeps the code simple.
+
+**Ingestion and scoring with history.**
+- **Idempotent:** an event whose `event_id` is already stored, or repeated within one batch, is counted per industry and day as a duplicate and otherwise ignored.
+- **Unknown industries:** events for an industry with no published config are rejected with a reason and not stored. Unknown transaction types and channels are stored, scored and flagged.
+- **Re-scoring:** every touched transaction is re-scored from all of its stored events through `score_batch`, using the stored allocation rates for reconciled periods and any person's label.
+- **History:** while a transaction is open, its provisional result is overwritten in place; after it closes, every re-score adds a version (seq + 1) with its own cost lines.
+- **Idle sweep:** a background task every `SWEEP_SECONDS` (default 60) re-scores open transactions that have been quiet longer than their industry's shortest idle timeout. The engine decides whether each one closes.
+- **Uploads:** JSONL or CSV. CSV cells are typed (booleans, numbers, JSON lists), and bad lines are reported with their line numbers instead of failing the upload.
+
+Trade-off: a batch re-scores whole transactions, so a 50-event transaction pays for all its events on each new one. That's fine at these sizes; a streaming system would keep running merge state instead.

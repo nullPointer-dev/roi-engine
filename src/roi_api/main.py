@@ -2,23 +2,60 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
+from collections.abc import AsyncIterator
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session, sessionmaker
 
 import roi_engine
-from roi_api.routers import configs
+from roi_api.db.session import make_engine, session_factory
+from roi_api.routers import configs, ingest
 from roi_api.services.configs import ConflictError, NotFoundError
+from roi_api.services.scoring import sweep_idle
+from roi_api.settings import get_settings
 from roi_engine.config import ConfigError
 
+log = logging.getLogger("roi_api")
 
-def create_app() -> FastAPI:
+
+async def _sweeper(factory: sessionmaker[Session], every: int) -> None:
+    """Close transactions that went quiet, even when nobody sends another event."""
+    while True:
+        await asyncio.sleep(every)
+        try:
+            with factory() as session:
+                await asyncio.to_thread(sweep_idle, session)
+        except Exception:  # keep sweeping; one bad pass must not stop the loop
+            log.exception("idle sweep failed")
+
+
+def create_app(
+    factory: sessionmaker[Session] | None = None, *, sweep_seconds: int | None = None
+) -> FastAPI:
+    settings = get_settings()
+    factory = factory or session_factory(make_engine(settings.database_url))
+    every = settings.sweep_seconds if sweep_seconds is None else sweep_seconds
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(_sweeper(factory, every)) if every > 0 else None
+        yield
+        if task:
+            task.cancel()
+
     app = FastAPI(
         title="Transaction ROI Engine",
         version="0.2.0",
         description=(
             "Scores every transaction's outcome, cost, value and ROI from versioned config."
         ),
+        lifespan=lifespan,
     )
+    app.state.session_factory = factory
 
     @app.exception_handler(ConfigError)
     async def _config_error(_: Request, exc: ConfigError) -> JSONResponse:
@@ -40,6 +77,7 @@ def create_app() -> FastAPI:
         return {"status": "ok", "engine": roi_engine.__name__}
 
     app.include_router(configs.router)
+    app.include_router(ingest.router)
     return app
 
 
