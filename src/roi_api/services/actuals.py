@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from roi_api.db.tables import ActualRow, AllocationRow, CostLineRow, ResultRow, TransactionRow
-from roi_api.services.configs import DbSource, NotFoundError, live_version
+from roi_api.services.configs import ConflictError, DbSource, NotFoundError, live_version
 from roi_api.services.scoring import load_events, load_labels, load_rates, persist
 from roi_engine.allocation import Actual
 from roi_engine.config import ConfigError
@@ -155,6 +155,14 @@ def reallocate(
         )
     session.commit()
     return len(batch.results)
+
+
+def true_up(session: Session, industry: str, period: str, *, on: bool = True) -> int:
+    """Re-run a period's allocation against the bills already stored, scaled to match
+    them exactly (`on`) or not. No bill is recorded again."""
+    if not latest_actuals(session, industry, period):
+        raise ConflictError(f"{industry} has no bills for {period} to true up against")
+    return reallocate(session, industry, period, true_up=on)
 
 
 # ---------------------------------------------------------------- reconciliation

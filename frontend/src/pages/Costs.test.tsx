@@ -36,6 +36,10 @@ function serve(posts: { url: URL; body: unknown }[] = []) {
       posts.push({ url: new URL(request.url), body: await request.json() });
       return HttpResponse.json([recon], { status: 201 });
     }),
+    http.post(`${API}/reconciliation/true-up`, ({ request }) => {
+      posts.push({ url: new URL(request.url), body: null });
+      return HttpResponse.json(recon);
+    }),
   );
   return posts;
 }
@@ -79,21 +83,17 @@ describe("costs", () => {
     );
   });
 
-  it("runs a true-up by re-allocating the period's own bills", async () => {
+  it("runs a true-up on the stored bills without posting them again", async () => {
     const posts = serve();
     renderApp("/costs?industry=alpha_ops&period=2026-11");
     await userEvent.click(await screen.findByRole("button", { name: "Run true-up" }));
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]?.url.searchParams.get("true_up")).toBe("true");
-    expect(posts[0]?.body).toEqual([
-      {
-        industry: "alpha_ops",
-        period: "2026-11",
-        pool: "team_l1_payroll",
-        amount: 5000,
-        capacity_units: 595,
-      },
-    ]);
+    expect(posts[0]?.url.pathname).toBe("/api/reconciliation/true-up");
+    expect(Object.fromEntries(posts[0]?.url.searchParams ?? [])).toEqual({
+      industry: "alpha_ops",
+      period: "2026-11",
+      on: "true",
+    });
   });
 
   it("uploads bills for the period on screen", async () => {

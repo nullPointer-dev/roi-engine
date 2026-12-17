@@ -4,10 +4,10 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from roi_api.db.tables import CostLineRow, ResultRow
+from roi_api.db.tables import ActualRow, CostLineRow, ResultRow
 
 RATE = 310_000 / 36_900  # Support L1 payroll over its paid minutes
 
@@ -149,6 +149,35 @@ def test_true_up_matches_the_bill(client: TestClient, db: Session, november):
     payroll = next(p for p in rec["periods"][0]["pools"] if p["pool"] == "support_l1_payroll")
     assert payroll["trued_up"] and payroll["attributed"] == pytest.approx(1000)
     assert lines(db, current(db, "b"))["l1_time"].amount == pytest.approx(1000 * 10 / 13.2)
+
+
+def test_true_up_endpoint_reruns_the_stored_bills(client: TestClient, db: Session, november):
+    bill = {
+        "industry": "chatbot",
+        "period": "2026-11",
+        "pool": "support_l1_payroll",
+        "amount": 1000,
+    }
+    assert client.post("/actuals", json=[bill]).status_code == 201
+    n_bills = db.scalar(select(func.count(ActualRow.id)))
+
+    def payroll(rec: dict) -> dict:
+        return next(p for p in rec["periods"][0]["pools"] if p["pool"] == "support_l1_payroll")
+
+    on = client.post(
+        "/reconciliation/true-up", params={"industry": "chatbot", "period": "2026-11"}
+    ).json()
+    assert payroll(on)["trued_up"] and payroll(on)["attributed"] == pytest.approx(1000)
+    off = client.post(
+        "/reconciliation/true-up",
+        params={"industry": "chatbot", "period": "2026-11", "on": False},
+    ).json()
+    assert not payroll(off)["trued_up"] and payroll(off)["idle"] > 0
+    assert db.scalar(select(func.count(ActualRow.id))) == n_bills  # no bill recorded again
+    none = client.post(
+        "/reconciliation/true-up", params={"industry": "chatbot", "period": "2026-10"}
+    )
+    assert none.status_code == 409
 
 
 def test_reconciliation_endpoint_and_errors(client: TestClient, november):

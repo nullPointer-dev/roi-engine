@@ -98,8 +98,8 @@ export function CostsPage() {
 }
 
 /**
- * True-up scales allocations so a period's totals match its bills exactly. It re-runs
- * the allocation with the period's own bills, so it can be undone the same way.
+ * True-up scales allocations so a period's totals match its bills exactly. The API
+ * re-runs the allocation against the bills it already holds, so it can be undone.
  */
 function TrueUp({ period }: { period: Period | undefined }) {
   const g = useGlobal();
@@ -114,17 +114,11 @@ function TrueUp({ period }: { period: Period | undefined }) {
     setBusy(true);
     setError(null);
     try {
-      await post(
-        "/actuals",
-        billed.map((p) => ({
-          industry: g.industry,
-          period: period.period,
-          pool: p.pool,
-          amount: p.actual,
-          capacity_units: p.capacity_units,
-        })),
-        { true_up: !on },
-      );
+      await post("/reconciliation/true-up", null, {
+        industry: g.industry,
+        period: period.period,
+        on: !on,
+      });
       await client.invalidateQueries();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "true-up failed");

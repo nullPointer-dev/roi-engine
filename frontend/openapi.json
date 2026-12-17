@@ -4036,6 +4036,68 @@
         ]
       }
     },
+    "/reconciliation/true-up": {
+      "post": {
+        "description": "Re-run a period's allocation against its stored bills with true-up on (allocations\nscaled so attributed equals each bill) or off (idle capacity shown). No bill is\nrecorded again. 409 when the period has no bills.",
+        "operationId": "post_true_up_reconciliation_true_up_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "industry",
+            "required": true,
+            "schema": {
+              "title": "Industry",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "On",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post True Up",
+        "tags": [
+          "costs"
+        ]
+      }
+    },
     "/rescore": {
       "post": {
         "description": "Re-score a range after a back-dated config or a rule change. Each transaction is\npriced by the version now in effect at its time; history is kept.",

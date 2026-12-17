@@ -244,6 +244,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reconciliation/true-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post True Up
+         * @description Re-run a period's allocation against its stored bills with true-up on (allocations
+         *     scaled so attributed equals each bill) or off (idle capacity shown). No bill is
+         *     recorded again. 409 when the period has no bills.
+         */
+        post: operations["post_true_up_reconciliation_true_up_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rescore": {
         parameters: {
             query?: never;
@@ -1758,6 +1780,39 @@ export interface operations {
             query: {
                 industry: string;
                 period?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_true_up_reconciliation_true_up_post: {
+        parameters: {
+            query: {
+                industry: string;
+                period: string;
+                on?: boolean;
             };
             header?: never;
             path?: never;

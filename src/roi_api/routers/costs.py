@@ -44,6 +44,17 @@ def post_actuals(
     return [_out(session, industry, period) for industry, period in touched]
 
 
+@router.post("/reconciliation/true-up", response_model=ReconciliationOut)
+def post_true_up(
+    industry: str, period: str, session: SessionDep, on: bool = True
+) -> ReconciliationOut:
+    """Re-run a period's allocation against its stored bills with true-up on (allocations
+    scaled so attributed equals each bill) or off (idle capacity shown). No bill is
+    recorded again. 409 when the period has no bills."""
+    svc.true_up(session, industry, period, on=on)
+    return _out(session, industry, period)
+
+
 @router.get("/reconciliation", response_model=ReconciliationOut)
 def get_reconciliation(
     industry: str, session: SessionDep, period: str | None = None

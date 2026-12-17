@@ -285,12 +285,12 @@ Trade-off: Coral's heat fills are transparent by design (the in-cell diverging b
   - Provenance and data quality: the share from bills and the share fully costed.
 - **Team names** link to Transactions filtered by owner team, the same rule `/roi/teams` costs by. The value-split rule is stated under the table.
 - **Upload bills** is the page's one primary button. It takes a CSV or JSON of bills, posts them to `/actuals`, and lists every problem the API reports.
-- **Run true-up** re-posts the period's own bills with `true_up=true`, and "Undo true-up" posts them with `false`.
-
-Trade-off: true-up records the same bills again rather than calling a dedicated endpoint, which keeps SPEC §13's API unchanged but adds actuals rows (the latest per pool and period wins).
+- **Run true-up** calls `POST /reconciliation/true-up` (see below). "Undo true-up" calls it with `on=false`.
 
 **The web app in Docker Compose.** A `web` service builds the app with Node 24 and serves it from nginx on http://localhost:8080. nginx proxies `/api` to the API, the same path the Vite dev server proxies, and falls back to `index.html` for client-side routes. It waits for the API's health check, so the first screen never meets an API that is still seeding. Trade-off: two images instead of the API serving the built files, but the API stays a pure API and nginx caches hashed assets for a year.
 
 ## Before Phase 4: fixes from review
 
 **Published versions never change.** `seed_from_dir` compares each config file with the text stored for its version. If a stored version's file has changed, the seed fails and names every changed file, because any edit must be a new version. The handling-mode labels added in Phase 3 were the one exception, made before anything shipped. Trade-off: a typo fix in a published file also needs a new version, which is the point of an append-only history.
+
+**True-up endpoint (an addition to SPEC §13).** `POST /reconciliation/true-up?industry=&period=&on=` re-runs a period's allocation against the bills already stored, with allocations scaled to match each bill (`on=true`) or with idle capacity shown (`on=false`). It records no bill, and it answers 409 when the period has none. It replaces Phase 3's approach of posting the same bills again, which duplicated actuals rows. Trade-off: one endpoint beyond SPEC §13, approved, in exchange for an actuals table that only ever holds real bills.
