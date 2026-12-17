@@ -288,3 +288,5 @@ Trade-off: Coral's heat fills are transparent by design (the in-cell diverging b
 - **Run true-up** re-posts the period's own bills with `true_up=true`, and "Undo true-up" posts them with `false`.
 
 Trade-off: true-up records the same bills again rather than calling a dedicated endpoint, which keeps SPEC §13's API unchanged but adds actuals rows (the latest per pool and period wins).
+
+**The web app in Docker Compose.** A `web` service builds the app with Node 24 and serves it from nginx on http://localhost:8080. nginx proxies `/api` to the API, the same path the Vite dev server proxies, and falls back to `index.html` for client-side routes. It waits for the API's health check, so the first screen never meets an API that is still seeding. Trade-off: two images instead of the API serving the built files, but the API stays a pure API and nginx caches hashed assets for a year.

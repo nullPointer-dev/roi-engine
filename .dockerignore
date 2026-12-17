@@ -12,3 +12,4 @@ docs
 tests
 frontend/node_modules
 .env
+frontend

@@ -1,6 +1,6 @@
 # docker compose up: Postgres, then the API, which migrates, seeds demo data on the
-# first start (about a minute at SEED_SCALE=0.25) and serves http://localhost:8000/docs.
-# Phase 3 adds the web app.
+# first start (about a minute at SEED_SCALE=0.25) and serves http://localhost:8000/docs,
+# then the web app at http://localhost:8080 (nginx, proxying /api to the API).
 services:
   db:
     image: postgres:17-alpine
@@ -37,6 +37,14 @@ services:
       timeout: 3s
       retries: 30
       start_period: 120s
+
+  web:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
 
 volumes:
   pgdata:
