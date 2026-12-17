@@ -184,6 +184,9 @@ class ResultRow(Base):
     config_name: Mapped[str] = mapped_column(String(200))
     config_version: Mapped[int] = mapped_column(Integer)
     config_hash: Mapped[str] = mapped_column(String(64))
+    model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    """The trained model that scored it (when the classifier was asked), with its hash."""
+    model_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     missing_signals: Mapped[list[str]] = mapped_column(Json)
     unknown_type: Mapped[bool] = mapped_column(Boolean, default=False)
     unknown_channel: Mapped[bool] = mapped_column(Boolean, default=False)

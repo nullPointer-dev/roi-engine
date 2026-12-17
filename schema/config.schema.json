@@ -319,6 +319,29 @@
       "title": "Condition",
       "type": "object"
     },
+    "CorpusSpec": {
+      "additionalProperties": false,
+      "description": "The labelled training corpus generated from the simulation's templates.",
+      "properties": {
+        "size": {
+          "default": 3000,
+          "description": "Examples, half success, half wrong.",
+          "minimum": 100,
+          "title": "Size",
+          "type": "integer"
+        },
+        "label_noise": {
+          "default": 0.04,
+          "description": "Share of labels flipped.",
+          "maximum": 0.2,
+          "minimum": 0,
+          "title": "Label Noise",
+          "type": "number"
+        }
+      },
+      "title": "CorpusSpec",
+      "type": "object"
+    },
     "CostPool": {
       "additionalProperties": false,
       "properties": {
@@ -601,6 +624,63 @@
       "title": "InsightsConfig",
       "type": "object"
     },
+    "JudgeConfig": {
+      "additionalProperties": false,
+      "description": "The LLM judge for the classifier's uncertain band, through OpenRouter.",
+      "properties": {
+        "model": {
+          "description": "OpenRouter model id.",
+          "title": "Model",
+          "type": "string"
+        },
+        "price_in": {
+          "description": "Per million input tokens, in `currency`.",
+          "minimum": 0,
+          "title": "Price In",
+          "type": "number"
+        },
+        "price_out": {
+          "description": "Per million output tokens, in `currency`.",
+          "minimum": 0,
+          "title": "Price Out",
+          "type": "number"
+        },
+        "currency": {
+          "default": "USD",
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "owner_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Owner of the judge's cost line.",
+          "title": "Owner Team"
+        },
+        "policies": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What a correct reply must do, by journey; `*` for any other journey.",
+          "title": "Policies",
+          "type": "object"
+        }
+      },
+      "required": [
+        "model",
+        "price_in",
+        "price_out"
+      ],
+      "title": "JudgeConfig",
+      "type": "object"
+    },
     "Lifecycle": {
       "additionalProperties": false,
       "properties": {
@@ -694,9 +774,78 @@
           ],
           "default": null,
           "title": "Rubric"
+        },
+        "features": {
+          "$ref": "#/$defs/MLFeatures"
+        },
+        "review_cost": {
+          "default": 0.0,
+          "description": "What deciding one uncertain transaction costs (a person's check), in the reporting currency; the classifier's thresholds weigh it against mistakes.",
+          "minimum": 0,
+          "title": "Review Cost",
+          "type": "number"
+        },
+        "min_precision": {
+          "default": 0.8,
+          "description": "Lowest precision allowed on automatic wrong calls.",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Min Precision",
+          "type": "number"
+        },
+        "corpus": {
+          "$ref": "#/$defs/CorpusSpec"
+        },
+        "judge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/JudgeConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "title": "MLConfig",
+      "type": "object"
+    },
+    "MLFeatures": {
+      "additionalProperties": false,
+      "description": "The classifier's inputs, all named here: the request (a list signal gives its\nfirst item), the reply (`signals.ml_text`), and behaviour after the reply.",
+      "properties": {
+        "request": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Signal holding the request.",
+          "title": "Request"
+        },
+        "behaviour": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Behaviour kind -> the signal that carries it (a flag or a 0..1 score).",
+          "propertyNames": {
+            "enum": [
+              "rephrased",
+              "escalated",
+              "negative",
+              "recontacted"
+            ]
+          },
+          "title": "Behaviour",
+          "type": "object"
+        }
+      },
+      "title": "MLFeatures",
       "type": "object"
     },
     "Outcome": {

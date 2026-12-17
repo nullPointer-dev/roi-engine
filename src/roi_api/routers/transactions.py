@@ -197,6 +197,8 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         last_ts=txn.last_ts if txn else None,
         config_name=current.config_name,
         config_hash=current.config_hash,
+        model_version=current.model_version,
+        model_hash=current.model_hash,
         lineage=list(rc.lineage),
         history=[
             HistoryEntry(

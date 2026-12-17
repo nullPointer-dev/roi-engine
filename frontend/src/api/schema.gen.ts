@@ -1289,6 +1289,10 @@ export interface components {
             missing_signals: string[];
             /** Modality */
             modality: string | null;
+            /** Model Hash */
+            model_hash?: string | null;
+            /** Model Version */
+            model_version?: string | null;
             /** Net Value */
             net_value: number;
             /** Outcome */

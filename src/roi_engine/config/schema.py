@@ -138,10 +138,61 @@ class ClassificationRule(Strict):
     reason: str | None = Field(default=None, description="One line shown on the receipt.")
 
 
+BEHAVIOURS = ("rephrased", "escalated", "negative", "recontacted")
+"""What a person does after the reply, as the classifier reads it. The kinds are the
+engine's; which signal carries each one is the config's."""
+
+
+class MLFeatures(Strict):
+    """The classifier's inputs, all named here: the request (a list signal gives its
+    first item), the reply (`signals.ml_text`), and behaviour after the reply."""
+
+    request: str | None = Field(default=None, description="Signal holding the request.")
+    behaviour: dict[Literal["rephrased", "escalated", "negative", "recontacted"], str] = Field(
+        default_factory=dict,
+        description="Behaviour kind -> the signal that carries it (a flag or a 0..1 score).",
+    )
+
+
+class CorpusSpec(Strict):
+    """The labelled training corpus generated from the simulation's templates."""
+
+    size: int = Field(default=3000, ge=100, description="Examples, half success, half wrong.")
+    label_noise: float = Field(default=0.04, ge=0, le=0.2, description="Share of labels flipped.")
+
+
+class JudgeConfig(Strict):
+    """The LLM judge for the classifier's uncertain band, through OpenRouter."""
+
+    model: str = Field(description="OpenRouter model id.")
+    price_in: float = Field(ge=0, description="Per million input tokens, in `currency`.")
+    price_out: float = Field(ge=0, description="Per million output tokens, in `currency`.")
+    currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
+    owner_team: str | None = Field(default=None, description="Owner of the judge's cost line.")
+    policies: dict[str, str] = Field(
+        default_factory=dict,
+        description="What a correct reply must do, by journey; `*` for any other journey.",
+    )
+
+
 class MLConfig(Strict):
     wrong_classifier: Literal["rules", "sklearn", "llm_judge"] = "rules"
     review_threshold: float = Field(default=0.6, ge=0, le=1)
     rubric: str | None = None
+    features: MLFeatures = Field(default_factory=MLFeatures)
+    review_cost: float = Field(
+        default=0.0,
+        ge=0,
+        description=(
+            "What deciding one uncertain transaction costs (a person's check), in the "
+            "reporting currency; the classifier's thresholds weigh it against mistakes."
+        ),
+    )
+    min_precision: float = Field(
+        default=0.8, gt=0, le=1, description="Lowest precision allowed on automatic wrong calls."
+    )
+    corpus: CorpusSpec = Field(default_factory=CorpusSpec)
+    judge: JudgeConfig | None = None
 
 
 class Fallback(Strict):
@@ -443,6 +494,9 @@ class IndustryConfig(Strict):
             if not isinstance(d, AllocatedDriver) and d.currency:
                 currencies.add(d.currency)
         currencies |= {p.currency for p in self.cost_pools if p.currency}
+        judge = self.classification.ml.judge
+        if judge is not None:
+            currencies.add(judge.currency)
         for cur in sorted(currencies - {self.currency} - set(self.fx)):
             errors.append(f"currency {cur} is used but fx has no rate for it into {self.currency}")
 

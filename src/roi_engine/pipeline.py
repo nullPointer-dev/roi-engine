@@ -33,6 +33,7 @@ from roi_engine.allocation import (
 from roi_engine.classify import (
     AbstainingClassifier,
     Classifier,
+    Judge,
     classify,
     human_classification,
     ml_text_of,
@@ -51,6 +52,7 @@ from roi_engine.loops.text import normalise
 from roi_engine.merge import merge_signals, sort_events
 from roi_engine.models import (
     DERIVED_SIGNALS,
+    Category,
     Classification,
     CostLine,
     Event,
@@ -59,6 +61,7 @@ from roi_engine.models import (
     State,
     Status,
     Transaction,
+    Verdict,
     as_utc,
 )
 from roi_engine.roi import roi, split_costs, waste
@@ -334,6 +337,24 @@ def _apply_rates(
             )
 
 
+def judge_line(v: Verdict, cc: CompiledConfig) -> CostLine:
+    """The judge's own cost on the transaction it judged: its tokens at the configured
+    price, converted into the reporting currency."""
+    cfg = cc.cfg
+    jc = cfg.classification.ml.judge
+    amount, original, currency = to_reporting(v.cost, v.currency, cfg.currency, cfg.fx)
+    return CostLine(
+        driver="judge",
+        category=Category.INFRA,
+        provenance=Provenance.MEASURED,
+        owner_team=jc.owner_team if jc else None,
+        amount=amount,
+        units=float(v.tokens_in + v.tokens_out),
+        original_amount=original,
+        original_currency=currency,
+    )
+
+
 def _status(state: State, c: Classification, lines: Sequence[CostLine]) -> Status:
     if state is State.OPEN:
         return Status.OPEN
@@ -399,6 +420,8 @@ def _result(s: _Scored) -> Result:
         config_version=cc.resolved.version,
         config_hash=cc.resolved.hash,
         cost_lines=s.lines,
+        model_version=c.model.version if c.model else None,
+        model_hash=c.model.hash if c.model else None,
         signals=txn.signals,
         missing_signals=list(priced.missing),
         unknown_type=txn.unknown_type,
@@ -415,6 +438,7 @@ def _score_groups(
     classifier: Classifier | None,
     similarity: Similarity,
     labels: Mapping[TxnKey, HumanLabel],
+    judge: Judge | None = None,
 ) -> tuple[list[_Scored], list[Unscored]]:
     clf = classifier or AbstainingClassifier()
     at = as_utc(now) if now else datetime.now(UTC)
@@ -443,15 +467,18 @@ def _score_groups(
         c = (
             human_classification(label.outcome, label.reason, cc)
             if label
-            else classify(ctx, cc, clf)
+            else classify(ctx, cc, clf, judge)
         )
+        lines = build_cost_lines(ctx, cc, txn.team)
+        if c.verdict is not None:
+            lines.append(judge_line(c.verdict, cc))
         scored.append(
             _Scored(
                 txn,
                 ctx,
                 c,
                 loop_length,
-                build_cost_lines(ctx, cc, txn.team),
+                lines,
                 cc,
                 period_of(txn.first_ts, cc.cfg.timezone),
             )
@@ -493,6 +520,7 @@ def score_batch(
     classifier: Classifier | None = None,
     similarity: Similarity = difflib_similarity,
     true_up: bool = False,
+    judge: Judge | None = None,
 ) -> BatchReport:
     """Score transactions from any number of industries.
 
@@ -512,7 +540,13 @@ def score_batch(
     groups, duplicates = group_events(events)
     _prime(similarity, groups, pick)
     scored, unscored = _score_groups(
-        groups, pick, now=now, classifier=classifier, similarity=similarity, labels=labels or {}
+        groups,
+        pick,
+        now=now,
+        classifier=classifier,
+        similarity=similarity,
+        labels=labels or {},
+        judge=judge,
     )
     by_industry: dict[str, list[_Scored]] = defaultdict(list)
     for item in scored:
@@ -544,6 +578,7 @@ def score_report(
     similarity: Similarity = difflib_similarity,
     true_up: bool = False,
     labels: Mapping[TxnKey, HumanLabel] | None = None,
+    judge: Judge | None = None,
 ) -> ScoreReport:
     """Score every transaction in `events` under one config, whatever industry the
     events name."""
@@ -556,6 +591,7 @@ def score_report(
         classifier=classifier,
         similarity=similarity,
         labels=labels or {},
+        judge=judge,
     )
     report, _ = _apply_actuals(scored, actuals, true_up) if actuals else ([], set())
     return ScoreReport(
@@ -573,8 +609,15 @@ def score(
     actuals: Sequence[Actual] = (),
     classifier: Classifier | None = None,
     true_up: bool = False,
+    judge: Judge | None = None,
 ) -> list[Result]:
     """Score every transaction in `events` under one resolved config."""
     return score_report(
-        events, config, now=now, actuals=actuals, classifier=classifier, true_up=true_up
+        events,
+        config,
+        now=now,
+        actuals=actuals,
+        classifier=classifier,
+        true_up=true_up,
+        judge=judge,
     ).results

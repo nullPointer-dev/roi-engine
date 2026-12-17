@@ -319,6 +319,9 @@ class Receipt(TransactionRowOut):
     last_ts: datetime | None
     config_name: str
     config_hash: str
+    model_version: str | None = None
+    """The trained model that scored it, when the classifier was asked."""
+    model_hash: str | None = None
     lineage: list[str]
     history: list[HistoryEntry]
 

@@ -203,6 +203,8 @@ def persist(session: Session, results: Sequence[Result], versions: Versions, tri
                 "config_name": r.config_name,
                 "config_version": r.config_version,
                 "config_hash": r.config_hash,
+                "model_version": r.model_version,
+                "model_hash": r.model_hash,
                 "missing_signals": r.missing_signals,
                 "unknown_type": r.unknown_type,
                 "unknown_channel": r.unknown_channel,

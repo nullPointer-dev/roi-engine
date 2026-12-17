@@ -28,6 +28,7 @@ class Outcome(StrEnum):
 class Method(StrEnum):
     RULE = "rule"
     ML = "ml"
+    JUDGE = "judge"
     HUMAN = "human"
     FALLBACK = "fallback"
 
@@ -171,6 +172,29 @@ class CostLine:
 
 
 @dataclass(slots=True, frozen=True)
+class Verdict:
+    """The LLM judge's answer on one reply, with what asking it cost."""
+
+    outcome: Outcome
+    confidence: float
+    reason: str
+    model: str
+    tokens_in: int
+    tokens_out: int
+    cost: float
+    """In the judge's own currency (`judge.currency`)."""
+    currency: str
+
+
+@dataclass(slots=True, frozen=True)
+class ModelStamp:
+    """Which trained model scored a result, as the config version and hash do for config."""
+
+    version: str
+    hash: str
+
+
+@dataclass(slots=True, frozen=True)
 class Classification:
     outcome: Outcome
     custom_label: str | None
@@ -180,6 +204,9 @@ class Classification:
     provisional: bool
     rule_id: str | None
     reason: str
+    verdict: Verdict | None = None
+    """When the judge was asked: its answer and its cost, which becomes a cost line."""
+    model: ModelStamp | None = None
 
 
 @dataclass(slots=True)
@@ -218,6 +245,8 @@ class Result:
     config_version: int
     config_hash: str
     cost_lines: list[CostLine] = field(default_factory=list)
+    model_version: str | None = None
+    model_hash: str | None = None
     signals: dict[str, Any] = field(default_factory=dict)
     missing_signals: list[str] = field(default_factory=list)
     unknown_type: bool = False
