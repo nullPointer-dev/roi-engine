@@ -7,12 +7,16 @@ from dataclasses import asdict
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy import func, select
 
+from roi_api.db.tables import CostLineRow, ResultRow
 from roi_api.deps import SessionDep
 from roi_api.routers.transactions import FiltersDep
 from roi_api.schemas import (
     DataQualityOut,
     DimensionsOut,
+    DriverRow,
+    DriversOut,
     GroupRow,
     HandlingModeRow,
     HandlingModesOut,
@@ -209,6 +213,27 @@ def teams(
             for k, t in sorted(rows.items(), key=lambda kv: -kv[1].cost)
         ],
         total=totals_out(total),
+    )
+
+
+@router.get("/roi/drivers", response_model=DriversOut)
+def drivers(session: SessionDep, f: FiltersDep) -> DriversOut:
+    """Cost by cost driver (infra and labour lines), named by the config's labels."""
+    cfg = _config(session, f.industry)
+    names = {d.name: d.label for d in cfg.cost_drivers} if cfg else {}
+    q = f.apply(
+        select(CostLineRow.driver, CostLineRow.category, func.sum(CostLineRow.amount))
+        .select_from(ResultRow)
+        .join(CostLineRow, CostLineRow.result_id == ResultRow.id)
+    ).group_by(CostLineRow.driver, CostLineRow.category)
+    rows = [
+        DriverRow(driver=d, label=names.get(d), category=c, amount=float(a or 0.0))
+        for d, c, a in session.execute(q)
+    ]
+    return DriversOut(
+        industry=f.industry,
+        currency=cfg.currency if cfg else None,
+        rows=sorted(rows, key=lambda r: -r.amount),
     )
 
 

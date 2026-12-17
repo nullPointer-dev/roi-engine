@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+from dataclasses import asdict
 from datetime import date
 from typing import Annotated, Any
 
@@ -13,6 +14,7 @@ from roi_api.db.tables import CostLineRow, ResultRow, TransactionRow
 from roi_api.deps import SessionDep
 from roi_api.schemas import (
     CostLineOut,
+    EvidenceOut,
     HistoryEntry,
     OutcomeChange,
     Receipt,
@@ -28,7 +30,7 @@ from roi_api.services.aggregates import totals
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters, filters
 from roi_engine.config.schema import AllocatedDriver
-from roi_engine.dsl import describe
+from roi_engine.dsl import describe, explain
 
 router = APIRouter(tags=["transactions"])
 FiltersDep = Annotated[Filters, Depends(filters)]
@@ -91,6 +93,24 @@ def list_transactions(
     )
 
 
+DIMS = ("journey", "channel", "transaction_type", "modality")
+
+
+def _rule_out(
+    rule: Any, rules: list[Any], current: ResultRow, txn: TransactionRow | None
+) -> RuleOut:
+    """The matched rule, its place in the ordered list, and the values that made it match."""
+    ctx = dict(txn.signals) if txn else {}
+    ctx.update({k: getattr(current, k) for k in DIMS})
+    return RuleOut(
+        id=rule.id,
+        text=describe(rule.when),
+        position=rules.index(rule) + 1,
+        of=len(rules),
+        evidence=[EvidenceOut(**asdict(e)) for e in explain(rule.when, ctx)],
+    )
+
+
 def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
     current = session.scalar(
         select(ResultRow).where(
@@ -118,6 +138,16 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         .order_by(ResultRow.seq.desc())
     )
     allocated = {d.name for d in cfg.cost_drivers if isinstance(d, AllocatedDriver)}
+    # What each line's units count: the driver's signal, or its pool's driver signal.
+    pools = {p.name: p for p in cfg.cost_pools}
+    signals: dict[str, str | None] = {
+        d.name: (
+            pools[d.pool].driver_signal
+            if isinstance(d, AllocatedDriver) and d.pool in pools
+            else getattr(d, "signal", None)
+        )
+        for d in cfg.cost_drivers
+    }
     return Receipt(
         **_row(current),
         currency=cfg.currency,
@@ -125,7 +155,7 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         infra=current.infra,
         labour=current.labour,
         reason=current.reason,
-        rule=RuleOut(id=rule.id, text=describe(rule.when)) if rule else None,
+        rule=_rule_out(rule, cfg.classification.rules, current, txn) if rule else None,
         value_rule=ValueRuleOut(
             id=value_rule.id or "",
             type=value_rule.type,
@@ -147,6 +177,7 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
                 owner_team=ln.owner_team,
                 pool=ln.pool,
                 units=ln.units,
+                signal=signals.get(ln.driver),
                 rate=ln.rate,
                 amount=ln.amount,
                 original_amount=ln.original_amount,

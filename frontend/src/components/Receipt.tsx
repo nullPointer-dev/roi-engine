@@ -6,6 +6,7 @@
 import type { S } from "../api/client";
 import { useReceipt } from "../api/queries";
 import { instantLabel } from "../lib/dates";
+import { evidenceText, unitsText } from "../lib/receipt";
 import { money, NO_SCALE, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import { describeValueRule, humanise, label, methodPhrase, outcomeMark } from "../lib/labels";
@@ -42,15 +43,25 @@ export function Receipt({ id, tenant }: { id: string | null; tenant: string | un
   );
 }
 
-function why(r: S["Receipt"]): string {
+function why(r: S["Receipt"], locale: string): string {
   const closed =
     r.state === "open"
       ? "It is still open, so this is provisional and is re-scored on every new event."
       : r.closed_by === "idle"
         ? "It closed after going quiet, with no terminal event."
         : "It closed on its terminal event.";
-  const decided = r.rule ? `${r.rule.text} matched the rule ${r.rule.id ?? ""}.` : `${r.reason}.`;
-  return `${decided.replace(" .", ".")} ${closed}`;
+  // "loop_score 0.91 ≥ 0.85, rule 2 of 6 (repeated_question)": the values it had.
+  const rule = r.rule;
+  let decided = `${r.reason.charAt(0).toUpperCase()}${r.reason.slice(1)}.`;
+  if (rule && r.method === "rule") {
+    const evidence = rule.evidence ?? [];
+    const held = evidence.filter((e) => e.held);
+    const facts = (held.length ? held : evidence).map((e) => evidenceText(e, locale));
+    const place = rule.position && rule.of ? `rule ${rule.position} of ${rule.of}` : "the rule";
+    decided = `${facts.join(" and ") || rule.text}, ${place}${rule.id ? ` (${rule.id})` : ""}.`;
+  }
+  // Evidence starts with a field name, which keeps its own case.
+  return `${decided} ${closed}`;
 }
 
 function signalValue(v: unknown, locale: string): string | null {
@@ -117,7 +128,7 @@ function Body({ r }: { r: S["Receipt"] }) {
       </div>
       <div>
         <h3>Why it ended this way</h3>
-        <p className="prose">{why(r)}</p>
+        <p className="prose">{why(r, m.locale)}</p>
         <p className="note">
           Decided by {methodPhrase(r.method)}, confidence{" "}
           {new Intl.NumberFormat(m.locale, {
@@ -129,7 +140,13 @@ function Body({ r }: { r: S["Receipt"] }) {
       <Statement
         lines={r.cost_lines.map((l, i) => ({
           key: `${l.driver}-${i}`,
-          label: l.label ?? humanise(l.driver),
+          label:
+            l.units != null && l.rate != null
+              ? `${l.label ?? humanise(l.driver)}, ${unitsText(l.units, l.rate, l.signal, {
+                  currency: l.original_currency ?? m.currency,
+                  locale: m.locale,
+                })}`
+              : (l.label ?? humanise(l.driver)),
           detail: `${humanise(l.category)}, ${l.provenance}${l.owner_team ? `, owned by ${label(l.owner_team, g.labels)}` : ""}`,
           figure: money(l.amount, m, exact),
         }))}

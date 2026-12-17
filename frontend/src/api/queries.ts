@@ -163,3 +163,10 @@ export function useValueRules(industry: string, params: Params) {
       ),
   });
 }
+
+export function useDrivers(params: Params) {
+  return useQuery({
+    queryKey: ["drivers", params],
+    queryFn: ({ signal }) => get<S["DriversOut"]>("/roi/drivers", params, signal),
+  });
+}

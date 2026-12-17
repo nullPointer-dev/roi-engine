@@ -393,6 +393,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/roi/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drivers
+         * @description Cost by cost driver (infra and labour lines), named by the config's labels.
+         */
+        get: operations["drivers_roi_drivers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roi/handling-modes": {
         parameters: {
             query?: never;
@@ -734,6 +754,8 @@ export interface components {
             provenance: string;
             /** Rate */
             rate: number | null;
+            /** Signal */
+            signal: string | null;
             /** Units */
             units: number | null;
         };
@@ -804,6 +826,26 @@ export interface components {
             /** Weeks */
             weeks: string[];
         };
+        /** DriverRow */
+        DriverRow: {
+            /** Amount */
+            amount: number;
+            /** Category */
+            category: string;
+            /** Driver */
+            driver: string;
+            /** Label */
+            label: string | null;
+        };
+        /** DriversOut */
+        DriversOut: {
+            /** Currency */
+            currency: string | null;
+            /** Industry */
+            industry: string | null;
+            /** Rows */
+            rows: components["schemas"]["DriverRow"][];
+        };
         /**
          * Evaluation
          * @description The whole classification chain on the held-out set (scripts/evaluate.py).
@@ -871,6 +913,19 @@ export interface components {
             transaction_id: string;
             /** Transaction Type */
             transaction_type: string;
+        };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /** Actual */
+            actual: unknown;
+            /** Field */
+            field: string;
+            /** Held */
+            held: boolean;
+            /** Op */
+            op: string;
+            /** Value */
+            value: unknown;
         };
         /** GroupRow */
         GroupRow: {
@@ -1376,8 +1431,14 @@ export interface components {
         };
         /** RuleOut */
         RuleOut: {
+            /** Evidence */
+            evidence?: components["schemas"]["EvidenceOut"][];
             /** Id */
             id: string | null;
+            /** Of */
+            of?: number | null;
+            /** Position */
+            position?: number | null;
             /** Text */
             text: string;
         };
@@ -2411,6 +2472,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drivers_roi_drivers_get: {
+        parameters: {
+            query?: {
+                industry?: string | null;
+                journey?: string | null;
+                channel?: string | null;
+                /** @description Has a cost line owned by this team. */
+                team?: string | null;
+                primary_team?: string | null;
+                transaction_type?: string | null;
+                outcome?: string | null;
+                custom_label?: string | null;
+                status?: string | null;
+                method?: string | null;
+                handling_mode?: string | null;
+                modality?: string | null;
+                /** @description The Monday a week starts on. */
+                week?: string | null;
+                /** @description YYYY-MM */
+                month?: string | null;
+                from?: string | null;
+                to?: string | null;
+                /** @description Transaction id prefix. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriversOut"];
                 };
             };
             /** @description Validation Error */

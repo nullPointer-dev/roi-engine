@@ -403,3 +403,10 @@ Trade-off: the browser edits one value in YAML text, so it only works for a rule
 3. **Guard test:** it scans engine, API, CLI, SDK and frontend source, and every industry folder name joins the banned words, `professional_services` included.
 
 Trade-off: the new industry's numbers are as invented as the others'. The proof is that nothing outside `configs/` had to change, not that the values are right for a real practice.
+
+**Receipts explain themselves, and the statement names its drivers.**
+- **Why it ended:** the receipt's rule carries its place in the ordered list and the evidence behind it, each condition with the value this transaction actually had (`dsl.explain`). So "Why it ended" reads "loop_score 0.91 ≥ 0.85, rule 2 of 6 (repeated_question)".
+- **Cost lines:** each line gives its units and rate, such as "Support L1 time, 4.3 min × ₹13.48", or for tiny rates "136,949 tokens at $0.15 per million". The unit is read from a unit word in the signal's name (minutes, ms, tokens…), which is a generic convention, not a domain word.
+- **The statement:** on Overview, Infra and Labour name their top three cost drivers by amount, using the config's labels, from `GET /roi/drivers`.
+
+Trade-off: a signal whose name carries no unit word reads as its own name, because the config has no unit field. Adding one would be a schema change for a label.

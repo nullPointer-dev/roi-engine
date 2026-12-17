@@ -9,6 +9,7 @@ missing field is simply false (except `exists`, whose job is to ask that questio
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -158,6 +159,39 @@ def describe(cond: Condition) -> str:
         )
     assert cond.op is not None
     return f"{cond.field} {_SYMBOL[cond.op]} {_fmt(cond.value)}"
+
+
+@dataclass(slots=True, frozen=True)
+class Evidence:
+    """One leaf of a condition with the value the transaction actually had."""
+
+    field: str
+    op: str
+    value: Any
+    actual: Any
+    held: bool
+
+    def text(self) -> str:
+        """`loop_score 0.91 >= 0.85`: the value it had, against the rule's."""
+        if self.op == "exists":
+            return f"{self.field} is present" if self.held else f"{self.field} is missing"
+        return f"{self.field} {_fmt(self.actual)} {_SYMBOL[self.op]} {_fmt(self.value)}"
+
+
+def explain(cond: Condition, ctx: Mapping[str, Any]) -> list[Evidence]:
+    """The leaves that made a condition true for this context, with the actual values:
+    every leaf of an `all`, the leaves that held of an `any`, and `not` as its inner
+    leaves (which held false)."""
+    if cond.all_ is not None:
+        return [e for c in cond.all_ for e in explain(c, ctx)]
+    if cond.any_ is not None:
+        held = [e for c in cond.any_ if evaluate(c, ctx) for e in explain(c, ctx)]
+        return held or [e for c in cond.any_ for e in explain(c, ctx)]
+    if cond.not_ is not None:
+        return explain(cond.not_, ctx)
+    assert cond.field is not None
+    assert cond.op is not None
+    return [Evidence(cond.field, cond.op, cond.value, ctx.get(cond.field), evaluate(cond, ctx))]
 
 
 def _wrap(c: Condition) -> str:

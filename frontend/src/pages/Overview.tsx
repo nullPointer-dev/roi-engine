@@ -10,6 +10,7 @@ import type { S } from "../api/client";
 import {
   useDataQuality,
   useDimensions,
+  useDrivers,
   useInsights,
   useOutcomes,
   useSummary,
@@ -116,6 +117,7 @@ function versionsPhrase(industry: string, versions: number[] | undefined): strin
 function StatementPanel({ month, before }: { month: string; before: string }) {
   const g = useGlobal();
   const summary = useSummary(g.scope());
+  const drivers = useDrivers(g.scope());
   const dims = useDimensions(g.scope());
   const dq = useDataQuality(g.scope());
   const provenance = dq.data?.cost_by_provenance ?? {};
@@ -144,13 +146,36 @@ function StatementPanel({ month, before }: { month: string; before: string }) {
       }
     >
       <Region query={summary} what="The statement" skeleton={<SkeletonBlock lines={6} />}>
-        {(s) => <StatementBody s={s} before={before} />}
+        {(s) => <StatementBody s={s} before={before} drivers={drivers.data?.rows ?? []} />}
       </Region>
     </Panel>
   );
 }
 
-function StatementBody({ s, before }: { s: S["SummaryOut"]; before: string }) {
+/** "Cloud compute, LLM output tokens and speech to text": a category's top drivers by amount. */
+function topDrivers(rows: S["DriverRow"][], category: string): string | null {
+  const names = rows
+    .filter((r) => r.category === category && r.amount > 0)
+    .slice(0, 3)
+    .map((r, i) => {
+      const name = r.label ?? humanise(r.driver);
+      return i === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1);
+    });
+  if (!names.length) return null;
+  return names.length > 1
+    ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+    : (names[0] ?? null);
+}
+
+function StatementBody({
+  s,
+  before,
+  drivers,
+}: {
+  s: S["SummaryOut"];
+  before: string;
+  drivers: S["DriverRow"][];
+}) {
   const g = useGlobal();
   const t = s.total;
   const scale = scaleFor([t.gains, t.infra, t.labour, t.penalties, t.net], g.money.locale);
@@ -174,7 +199,9 @@ function StatementBody({ s, before }: { s: S["SummaryOut"]; before: string }) {
           {
             key: "infra",
             label: "Infra",
-            detail: share(t.infra) && `${share(t.infra)} of the cost to serve`,
+            detail:
+              topDrivers(drivers, "infra") ??
+              (share(t.infra) && `${share(t.infra)} of the cost to serve`),
             figure: fmt(-t.infra),
             share: t.infra / top,
             mark: "m-ctx",
@@ -182,7 +209,9 @@ function StatementBody({ s, before }: { s: S["SummaryOut"]; before: string }) {
           {
             key: "labour",
             label: "Labour",
-            detail: share(t.labour) && `${share(t.labour)} of the cost to serve`,
+            detail:
+              topDrivers(drivers, "labour") ??
+              (share(t.labour) && `${share(t.labour)} of the cost to serve`),
             figure: fmt(-t.labour),
             share: t.labour / top,
             mark: "m-ctx",

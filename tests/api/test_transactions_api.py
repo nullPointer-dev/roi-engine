@@ -79,7 +79,14 @@ def test_filters_sorting_and_paging(client: TestClient, seeded):
 def test_receipt(client: TestClient, seeded):
     r = client.get("/transactions/ok1").json()
     assert (r["currency"], r["outcome"], r["config_version"]) == ("USD", "success", 3)
-    assert r["rule"] == {"id": "cart_updated", "text": "cart_updated = true"}
+    by_driver = {ln["driver"]: ln for ln in r["cost_lines"]}
+    assert by_driver["agent_time"]["signal"] == "agent_minutes"  # the pool's driver signal
+    rule = r["rule"]
+    assert (rule["id"], rule["text"], rule["of"]) == ("cart_updated", "cart_updated = true", 7)
+    assert rule["position"] == 6  # the first match wins, in config order
+    assert rule["evidence"] == [
+        {"field": "cart_updated", "op": "eq", "value": True, "actual": True, "held": True}
+    ]
     assert (
         r["value_rule"]["id"] == "cart_margin" and r["value_rule"]["value"] == "cart_value * 0.03"
     )

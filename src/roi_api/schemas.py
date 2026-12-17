@@ -246,16 +246,33 @@ class CostLineOut(BaseModel):
     owner_team: str | None
     pool: str | None
     units: float | None
+    signal: str | None
+    """The signal the units count (e.g. l1_minutes), so a receipt can name the unit."""
     rate: float | None
     amount: float
     original_amount: float | None
     original_currency: str | None
 
 
+class EvidenceOut(BaseModel):
+    field: str
+    op: str
+    value: Any
+    """The rule's value."""
+    actual: Any
+    """What the transaction had."""
+    held: bool
+
+
 class RuleOut(BaseModel):
     id: str | None
     text: str
     """The rule, readable: e.g. `loop_score >= 0.85`."""
+    position: int | None = None
+    """Its place in the ordered rules (1-based): the first match wins."""
+    of: int | None = None
+    evidence: list[EvidenceOut] = Field(default_factory=list)
+    """The rule's conditions with the values this transaction actually had."""
 
 
 class ValueRuleOut(BaseModel):
@@ -446,6 +463,20 @@ class TeamsOut(BaseModel):
     """How a transaction's value is shared: cost_share or primary."""
     rows: list[TeamRow]
     total: TotalsOut
+
+
+class DriverRow(BaseModel):
+    driver: str
+    label: str | None
+    category: str
+    amount: float
+
+
+class DriversOut(BaseModel):
+    industry: str | None
+    currency: str | None
+    rows: list[DriverRow]
+    """Largest first."""
 
 
 class DataQualityOut(BaseModel):

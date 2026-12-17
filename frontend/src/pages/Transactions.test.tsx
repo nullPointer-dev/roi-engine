@@ -68,13 +68,18 @@ describe("transactions", () => {
     const aside = await screen.findByRole("complementary", { name: "Receipt" });
     expect(await within(aside).findByText("30 November 2026 at 18:42")).toBeInTheDocument();
     expect(within(aside).getByText(`${MINUS}₹158.48`)).toBeInTheDocument();
-    expect(within(aside).getByText("Handle time")).toBeInTheDocument();
+    expect(within(aside).getByText("Handle time, 3.2 min × ₹8.40")).toBeInTheDocument();
+    expect(
+      within(aside).getByText("Model tokens, 6,840 tokens at ₹0.60 per thousand"),
+    ).toBeInTheDocument();
     expect(within(aside).getByText("Type")).toBeInTheDocument();
     expect(within(aside).getByText("Type a")).toBeInTheDocument();
     expect(within(aside).getByText("Labour, allocated, owned by Team L1")).toBeInTheDocument();
     expect(within(aside).getByText("Any type, looped, on Phone")).toBeInTheDocument();
     expect(
-      within(aside).getByText(/score >= 0.85 matched the rule repeat_rule/),
+      within(aside).getByText(
+        /score 0.91 ≥ 0.85, rule 2 of 6 \(repeat_rule\)\. It closed on its terminal event\./,
+      ),
     ).toBeInTheDocument();
     expect(
       within(aside).getByText("Waste: ₹19.70 spent after the loop began."),

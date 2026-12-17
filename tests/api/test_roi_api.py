@@ -209,6 +209,17 @@ def test_previous_window_is_the_previous_calendar_month_for_whole_months():
     assert Filters(date_from=date(2026, 11, 1)).previous() is None
 
 
+def test_cost_by_driver_uses_the_configs_labels(client: TestClient, data):
+    out = client.get("/roi/drivers", params={"industry": "chatbot"}).json()
+    rows = {r["driver"]: r for r in out["rows"]}
+    assert rows["l1_time"]["label"] == "Support L1 time" and rows["l1_time"]["category"] == "labour"
+    assert [r["amount"] for r in out["rows"]] == sorted(
+        (r["amount"] for r in out["rows"]), reverse=True
+    )
+    total = client.get("/roi/summary", params={"industry": "chatbot"}).json()["total"]
+    assert sum(r["amount"] for r in out["rows"]) == pytest.approx(total["cost"])
+
+
 def test_data_quality(client: TestClient, data):
     dq = client.get("/data-quality", params={"industry": "chatbot"}).json()
     assert dq["transactions"] == len(EVENTS)
