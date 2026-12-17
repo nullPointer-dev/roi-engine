@@ -1,6 +1,6 @@
 {
   "chatbot": {
-    "accuracy": 0.9536,
+    "accuracy": 0.9894,
     "confusion": {
       "errored": {
         "errored": 211,
@@ -27,15 +27,15 @@
         "errored": 0,
         "looped": 4,
         "no_answer": 0,
-        "success": 4925,
-        "wrong": 321
+        "success": 5190,
+        "wrong": 56
       },
       "wrong": {
         "errored": 0,
         "looped": 3,
         "no_answer": 0,
-        "success": 1,
-        "wrong": 285
+        "success": 3,
+        "wrong": 283
       }
     },
     "decided_by": {
@@ -44,8 +44,8 @@
     },
     "held_out_templates": 19,
     "loop_similarity": "embedding",
-    "macro_f1": 0.9192,
-    "model": "gbm-3b5828af",
+    "macro_f1": 0.9773,
+    "model": "gbm-a902db21",
     "per_class": {
       "errored": {
         "f1": 1.0,
@@ -66,22 +66,22 @@
         "support": 358
       },
       "success": {
-        "f1": 0.9668,
-        "precision": 0.9974,
-        "recall": 0.9381,
+        "f1": 0.9928,
+        "precision": 0.9971,
+        "recall": 0.9886,
         "support": 5250
       },
       "wrong": {
-        "f1": 0.6369,
-        "precision": 0.4703,
-        "recall": 0.9862,
+        "f1": 0.9013,
+        "precision": 0.8348,
+        "recall": 0.9792,
         "support": 289
       }
     },
     "transactions": 7348
   },
   "ecommerce": {
-    "accuracy": 1.0,
+    "accuracy": 0.978,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -108,8 +108,8 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 85,
-        "wrong": 0
+        "success": 83,
+        "wrong": 2
       },
       "wrong": {
         "errored": 0,
@@ -124,8 +124,8 @@
     },
     "held_out_templates": 7,
     "loop_similarity": "embedding",
-    "macro_f1": 1.0,
-    "model": "gbm-3b5828af",
+    "macro_f1": 0.9226,
+    "model": "gbm-a902db21",
     "per_class": {
       "errored": {
         "f1": 0.0,
@@ -146,14 +146,14 @@
         "support": 0
       },
       "success": {
-        "f1": 1.0,
+        "f1": 0.9881,
         "precision": 1.0,
-        "recall": 1.0,
+        "recall": 0.9765,
         "support": 85
       },
       "wrong": {
-        "f1": 1.0,
-        "precision": 1.0,
+        "f1": 0.8571,
+        "precision": 0.75,
         "recall": 1.0,
         "support": 6
       }
@@ -161,7 +161,7 @@
     "transactions": 91
   },
   "hospital_admin": {
-    "accuracy": 0.9742,
+    "accuracy": 0.9812,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -188,8 +188,8 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 409,
-        "wrong": 11
+        "success": 412,
+        "wrong": 8
       },
       "wrong": {
         "errored": 0,
@@ -204,8 +204,8 @@
     },
     "held_out_templates": 11,
     "loop_similarity": "embedding",
-    "macro_f1": 0.7542,
-    "model": "gbm-3b5828af",
+    "macro_f1": 0.7952,
+    "model": "gbm-a902db21",
     "per_class": {
       "errored": {
         "f1": 0.0,
@@ -226,14 +226,14 @@
         "support": 0
       },
       "success": {
-        "f1": 0.9867,
+        "f1": 0.9904,
         "precision": 1.0,
-        "recall": 0.9738,
+        "recall": 0.981,
         "support": 420
       },
       "wrong": {
-        "f1": 0.5217,
-        "precision": 0.3529,
+        "f1": 0.6,
+        "precision": 0.4286,
         "recall": 1.0,
         "support": 6
       }
@@ -241,7 +241,7 @@
     "transactions": 426
   },
   "voice_agent": {
-    "accuracy": 0.9678,
+    "accuracy": 0.9298,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -268,8 +268,8 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 325,
-        "wrong": 11
+        "success": 312,
+        "wrong": 24
       },
       "wrong": {
         "errored": 0,
@@ -284,8 +284,8 @@
     },
     "held_out_templates": 8,
     "loop_similarity": "embedding",
-    "macro_f1": 0.7526,
-    "model": "gbm-3b5828af",
+    "macro_f1": 0.6482,
+    "model": "gbm-a902db21",
     "per_class": {
       "errored": {
         "f1": 0.0,
@@ -306,14 +306,14 @@
         "support": 0
       },
       "success": {
-        "f1": 0.9834,
+        "f1": 0.963,
         "precision": 1.0,
-        "recall": 0.9673,
+        "recall": 0.9286,
         "support": 336
       },
       "wrong": {
-        "f1": 0.5217,
-        "precision": 0.3529,
+        "f1": 0.3333,
+        "precision": 0.2,
         "recall": 1.0,
         "support": 6
       }

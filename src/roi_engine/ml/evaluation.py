@@ -103,7 +103,7 @@ def reliability(y: Any, p: Any, bins: int = 10) -> list[dict[str, float]]:
     import numpy as np
 
     y, p = np.asarray(y), np.asarray(p, dtype=float)
-    edges = np.linspace(0, 1, bins + 1)
+    edges = np.round(np.linspace(0, 1, bins + 1), 4)
     out = []
     for lo, hi in itertools.pairwise(edges):
         inside = (p >= lo) & ((p < hi) if hi < 1 else (p <= hi))

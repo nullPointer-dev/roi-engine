@@ -7,9 +7,10 @@ thousand examples per industry (`classification.ml.corpus.size`), built from:
 - **success**: when the question and answer pools are index-aligned (the same
   length: answer i answers question i), a question with its own answer, with the same
   order number or product in both;
-- **wrong**, each kind equally often where it exists: an off-topic reply from the
-  type's labelled wrong recipe; a reply written for another transaction type; or,
-  with aligned pools, this type's answer to a different question, the hardest case.
+- **wrong**, half and half where both exist: an off-topic reply from the type's
+  labelled wrong recipe, or a reply written for another transaction type. (Not the
+  same type's answer to another question: answers within a type are often
+  interchangeable, so that label would often be wrong itself.)
 
 Requests get light retyping and replies paraphrase noise (synonyms, filler, word
 order, typos), and `label_noise` of the labels are flipped, as real labels are.
@@ -118,18 +119,14 @@ def pairs(cfg: IndustryConfig) -> list[_Pair]:
     wrong_recipe = next((p.recipe for p in found if p.label == "wrong"), None)
     if wrong_recipe is None:
         return found
-    aligned = aligned_answers(sim, reply_field)
+    # A reply written for another type answers a different question: wrong here. (The
+    # same type's answer to another question is not used: answers within a type are
+    # often interchangeable, "order X arrives Friday" fits most status questions, so
+    # calling it wrong would be a wrong label.)
     for p in [p for p in found if p.label == "success"]:
-        # A reply written for another type answers a different question: wrong here.
         for other, (pool, _) in success_pools.items():
             if other != p.ttype and pool != p.reply_pool:
                 found.append(_Pair(p.ttype, p.request_pool, pool, "wrong:other", wrong_recipe))
-        # With aligned pools, this type's answer to a different question is wrong too:
-        # the hardest case, on topic for the journey but not for the person.
-        if aligned.get(p.request_pool) == p.reply_pool:
-            found.append(
-                _Pair(p.ttype, p.request_pool, p.reply_pool, "wrong:same_type", wrong_recipe)
-            )
     return found
 
 
@@ -173,11 +170,6 @@ def generate(
         paired = aligned.get(pair.request_pool) == pair.reply_pool
         if pair.label == "success" and paired:
             ri = qi  # the answer to this question
-        elif pair.label == "wrong:same_type":
-            others = [i for i in by_split[split][pair.reply_pool] if i != qi]
-            if not others:
-                continue
-            ri = rng.choice(others)
         else:
             ri = rng.choice(by_split[split][pair.reply_pool])
         texts = _Texts(sim.texts, sim.fills, rng)  # one order or product per example

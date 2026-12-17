@@ -123,6 +123,14 @@ def test_the_corpus_is_balanced_noisy_and_split_by_template(made_up):
     # wrong replies: off-topic ones and replies written for the other type
     wrong_pools = Counter(e.reply_template.split("#")[0] for e in ex if e.true_label == "wrong")
     assert set(wrong_pools) == {"offtopic", "a_login", "a_track"}
+    # never this type's own answers as a wrong reply: within a type they are interchangeable
+    assert not any(
+        e.true_label == "wrong" and e.reply_template.startswith(f"a_{e.transaction_type}#")
+        for e in ex
+    )
+    # a success answers its own question: aligned pools, one value per placeholder
+    ok = [e for e in ex if e.true_label == "success" and e.transaction_type == "track"]
+    assert all(e.request_template.split("#")[1] == e.reply_template.split("#")[1] for e in ok)
     # behaviour correlates with the label, from the recipes' own distributions
     upset = {
         lab: np.mean([e.behaviour["negative"] for e in ex if e.true_label == lab])
