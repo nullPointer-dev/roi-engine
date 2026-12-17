@@ -229,3 +229,10 @@ Trade-off: these are small read-only additions to existing endpoints, not new on
 - **Formatting:** `lib/format.ts` takes the currency and locale from config and picks one compact unit per table from its largest figure, using the locale's own suffix (L or Cr for en-IN; K, M or B for en-US). So a column never mixes ₹54K with ₹1.12L. Negatives use the minus sign.
 
 Trade-off: two copies of the design CSS live in the repo, but they are verbatim, so a design change is a file copy.
+
+**Shell and global filters.** A top bar holds the wordmark, the tabs and the industry and period selects. Industry, period and time bucket live in the URL, and the shell writes its defaults back into it, so the address bar always reproduces the screen.
+- **Defaults:** the first published industry, and the latest month that has bills. The design's story is told on settled numbers, so a month still waiting for its bills isn't the default. Changing industry drops every page filter, because journeys, teams and months belong to one industry.
+- **Data states:** every region goes through one `Region` wrapper with the four states from the States design (loading skeleton, error with Try again, empty, full).
+- **Tabs:** only the built pages are shown (Overview, Compare, Transactions, Costs). Flows, Config and Review join with their phases, and the Live toggle with Phase 5.
+
+Trade-off: rendering waits for `/configs`, `/dimensions` and `/reconciliation` before any page draws, which costs one round trip but means no page ever renders without its currency, locale or period.

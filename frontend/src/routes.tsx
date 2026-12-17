@@ -1,0 +1,28 @@
+import { QueryClient } from "@tanstack/react-query";
+import type { RouteObject } from "react-router";
+
+import { Shell } from "./components/Shell";
+import { ComparePage } from "./pages/Compare";
+import { CostsPage } from "./pages/Costs";
+import { NotFoundPage } from "./pages/NotFound";
+import { OverviewPage } from "./pages/Overview";
+import { TransactionsPage } from "./pages/Transactions";
+
+export const routes: RouteObject[] = [
+  {
+    element: <Shell />,
+    children: [
+      { index: true, element: <OverviewPage /> },
+      { path: "compare", element: <ComparePage /> },
+      { path: "transactions", element: <TransactionsPage /> },
+      { path: "costs", element: <CostsPage /> },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+];
+
+export function makeQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  });
+}
