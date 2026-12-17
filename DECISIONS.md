@@ -271,3 +271,20 @@ Trade-off: paging uses the API's offset cursor, with the cursors seen kept clien
 - **Handling modes:** they default to the journey that loses the most, where routing matters.
 
 Trade-off: Coral's heat fills are transparent by design (the in-cell diverging bar carries the value), so the design's colour-ramp legend would be invisible. A sentence explains the bars instead.
+
+**Costs.**
+- **Reconciliation by pool:** actual, attributed, idle, coverage and status. Idle capacity has its own column and its own figure in the stat row, so it is never spread.
+- **Status rules:**
+  - A capacity pool with unused capacity is "Idle capacity".
+  - A measured pool within 5% of its invoice is "Matched". Invoices carry small gaps (rounding, retries, minimum charges), and the design shows these pools as matched.
+  - A measured pool further off is an "Unattributed gap".
+  - A period with no bill is "Estimated".
+- **Titles:**
+  - Reconciliation: what matches and how much is idle, in the table's own unit.
+  - Teams: the teams losing money and their share of the cost.
+  - Provenance and data quality: the share from bills and the share fully costed.
+- **Team names** link to Transactions filtered by owner team, the same rule `/roi/teams` costs by. The value-split rule is stated under the table.
+- **Upload bills** is the page's one primary button. It takes a CSV or JSON of bills, posts them to `/actuals`, and lists every problem the API reports.
+- **Run true-up** re-posts the period's own bills with `true_up=true`, and "Undo true-up" posts them with `false`.
+
+Trade-off: true-up records the same bills again rather than calling a dedicated endpoint, which keeps SPEC §13's API unchanged but adds actuals rows (the latest per pool and period wins).

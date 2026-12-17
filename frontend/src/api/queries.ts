@@ -70,10 +70,11 @@ export function useTeams(params: Params) {
   });
 }
 
-export function useDataQuality(params: Params) {
+export function useDataQuality(params: Params, enabled = true) {
   return useQuery({
     queryKey: ["data-quality", params],
     queryFn: ({ signal }) => get<S["DataQualityOut"]>("/data-quality", params, signal),
+    enabled,
   });
 }
 
