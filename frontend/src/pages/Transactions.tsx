@@ -1,9 +1,369 @@
+/**
+ * Transactions (design/Coral-Transactions.dc.html): every scored transaction with
+ * its ROI, filtered like every aggregate (so any figure drills down here), and the
+ * receipt for the chosen one. Filters and the chosen transaction live in the URL.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
+
+import type { S } from "../api/client";
+import { useDimensions, useTransactions } from "../api/queries";
+import { SelectField } from "../components/controls";
+import { Swatch, Tag } from "../components/marks";
 import { PageHead } from "../components/PageHead";
+import { Panel } from "../components/Panel";
+import { Receipt } from "../components/Receipt";
+import { EmptyState, Region, SkeletonRows } from "../components/states";
+import { dayLabel } from "../lib/dates";
+import { count, money, NO_SCALE, percent } from "../lib/format";
+import { compact, useGlobal } from "../lib/global";
+import { label, methodLabel, OUTCOMES, outcomeMark } from "../lib/labels";
+
+const PAGE = 10;
+/** One transaction's figures are shown exactly, never in a compact unit. */
+const exact = { scale: NO_SCALE };
+
+/** Filters on the bar. */
+const BAR = ["journey", "channel", "team", "outcome"] as const;
+/** Filters that arrive by drill-down from Compare or Overview, stated under the heading. */
+const EXTRA = [
+  "transaction_type",
+  "handling_mode",
+  "modality",
+  "primary_team",
+  "week",
+  "from",
+  "to",
+  "status",
+  "method",
+  "custom_label",
+] as const;
+const EXTRA_NAMES: Record<(typeof EXTRA)[number], string> = {
+  transaction_type: "type",
+  handling_mode: "handled by",
+  modality: "modality",
+  primary_team: "primary team",
+  week: "week of",
+  from: "from",
+  to: "to",
+  status: "status",
+  method: "decided by",
+  custom_label: "label",
+};
+const NEEDS_REVIEW = "needs_review";
 
 export function TransactionsPage() {
+  const g = useGlobal();
+  const [params, setParams] = useSearchParams();
+  const get = (k: string) => params.get(k) ?? "";
+
+  // "Needs review" sits in the outcome select but filters on status.
+  const outcome = get("outcome");
+  const status = get("status");
+  const filters = compact({
+    ...Object.fromEntries(BAR.map((k) => [k, get(k)])),
+    ...Object.fromEntries(EXTRA.map((k) => [k, get(k)])),
+    q: get("q"),
+  });
+  const scope = g.scope(filters);
+  const filterKey = JSON.stringify(scope);
+
+  // Pages are an offset cursor; keep the cursors we have seen so Previous works.
+  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [page, setPage] = useState(0);
+  const [prevKey, setPrevKey] = useState(filterKey);
+  if (prevKey !== filterKey) {
+    setPrevKey(filterKey);
+    setCursors([null]);
+    setPage(0);
+  }
+  const list = useTransactions({ ...scope, limit: PAGE, cursor: cursors[page] ?? undefined });
+  const dims = useDimensions(g.scope());
+
+  const selected = get("txn");
+  const first = list.data?.items[0];
+  useEffect(() => {
+    // Open the first receipt by default, as the design does.
+    if (!selected && first) {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("txn", first.transaction_id);
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [selected, first, setParams]);
+  const chosen = list.data?.items.find((r) => r.transaction_id === selected);
+
+  const set = (key: string, value: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("txn");
+      if (key === "outcome") {
+        next.delete("outcome");
+        next.delete("status");
+        if (value === NEEDS_REVIEW) next.set("status", NEEDS_REVIEW);
+        else if (value) next.set("outcome", value);
+      } else if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    });
+  const clear = () =>
+    setParams(
+      new URLSearchParams(
+        compact({ industry: g.industry, period: g.period, bucket: params.get("bucket") }),
+      ),
+    );
+  const clearExtra = () =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      EXTRA.filter((k) => k !== "status" || status !== NEEDS_REVIEW).forEach((k) => next.delete(k));
+      next.delete("txn");
+      return next;
+    });
+
+  const extras = EXTRA.filter((k) => get(k) && !(k === "status" && status === NEEDS_REVIEW));
+  const d = dims.data;
+  const opts = (values: string[] | undefined, any: string) => [
+    { value: "", label: any },
+    ...(values ?? []).map((v) => ({ value: v, label: label(v, g.labels) })),
+  ];
+  const outcomeOptions = [
+    { value: "", label: "Any outcome" },
+    ...OUTCOMES.map((o) => ({ value: o, label: label(o, g.labels) })),
+    { value: NEEDS_REVIEW, label: "Needs review" },
+  ];
+
   return (
     <main className="page">
-      <PageHead title="Transactions" />
+      <PageHead
+        title="Transactions"
+        sub="Every transaction, scored. Choose one to read its receipt: why it ended the way it did, and where each amount went."
+      />
+      <div className="grid">
+        <Panel
+          id="list"
+          className="span-8"
+          title="Newest first"
+          note={
+            list.data &&
+            `${count(list.data.items.length, g.money.locale)} of ${count(list.data.total, g.money.locale)} transactions`
+          }
+          tools={<Search value={get("q")} onChange={(v) => set("q", v)} />}
+        >
+          <div className="tools" role="group" aria-label="Filter transactions">
+            <SelectField
+              label="Journey"
+              hideLabel
+              value={get("journey")}
+              options={opts(d?.journeys, "Any journey")}
+              onChange={(v) => set("journey", v)}
+            />
+            <SelectField
+              label="Channel"
+              hideLabel
+              value={get("channel")}
+              options={opts(d?.channels, "Any channel")}
+              onChange={(v) => set("channel", v)}
+            />
+            <SelectField
+              label="Owner team"
+              hideLabel
+              value={get("team")}
+              options={opts(d?.teams, "Any team")}
+              onChange={(v) => set("team", v)}
+            />
+            <SelectField
+              label="Ended as"
+              hideLabel
+              value={status === NEEDS_REVIEW ? NEEDS_REVIEW : outcome}
+              options={outcomeOptions}
+              onChange={(v) => set("outcome", v)}
+            />
+          </div>
+          {extras.length > 0 && (
+            <p className="note">
+              Also filtered by{" "}
+              {extras
+                .map((k) => {
+                  const v = get(k);
+                  const shown =
+                    k === "week" || k === "from" || k === "to"
+                      ? dayLabel(v, g.money.locale)
+                      : label(v, g.labels);
+                  return `${EXTRA_NAMES[k]} ${shown}`;
+                })
+                .join(", ")}
+              .{" "}
+              <button className="rowbtn" type="button" onClick={clearExtra}>
+                Clear these
+              </button>
+            </p>
+          )}
+          <Region
+            query={list}
+            what="Transactions"
+            skeleton={<SkeletonRows columns={9} rows={PAGE} />}
+            isEmpty={(p) => p.items.length === 0}
+            empty={
+              <EmptyState
+                title="No transactions match these filters"
+                action={
+                  <button className="btn" type="button" onClick={clear}>
+                    Clear filters
+                  </button>
+                }
+              >
+                Nothing in this period matches every filter. Widen the period or clear a filter.
+              </EmptyState>
+            }
+          >
+            {(p) => (
+              <>
+                <Table rows={p.items} selected={selected} onPick={(id) => set("txn", id)} />
+                <div className="panel__head">
+                  <p className="note">
+                    Page {count(page + 1, g.money.locale)} of{" "}
+                    {count(Math.max(1, Math.ceil(p.total / PAGE)), g.money.locale)}
+                  </p>
+                  <div className="tools">
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={page === 0}
+                      onClick={() => setPage(page - 1)}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={!p.next_cursor}
+                      onClick={() => {
+                        setCursors((c) => [...c.slice(0, page + 1), p.next_cursor]);
+                        setPage(page + 1);
+                      }}
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </Region>
+        </Panel>
+        <Receipt id={chosen ? chosen.transaction_id : selected || null} tenant={chosen?.tenant} />
+      </div>
     </main>
+  );
+}
+
+function Search({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [text, setText] = useState(value);
+  const [prev, setPrev] = useState(value);
+  if (prev !== value) {
+    setPrev(value);
+    setText(value);
+  }
+  useEffect(() => {
+    if (text === value) return;
+    const t = setTimeout(() => onChange(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text, value, onChange]);
+  return (
+    <label className="field">
+      <span className="visually-hidden">Search transactions</span>
+      <input
+        className="input"
+        type="search"
+        name="q"
+        placeholder="Transaction ID"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+    </label>
+  );
+}
+
+function Table({
+  rows,
+  selected,
+  onPick,
+}: {
+  rows: S["TransactionRowOut"][];
+  selected: string;
+  onPick: (id: string) => void;
+}) {
+  const g = useGlobal();
+  const m = g.money;
+  const heads = useMemo(
+    () => [
+      ["Transaction", "13%", ""],
+      ["Journey", "19%", ""],
+      ["Channel", "10%", ""],
+      ["Ended as", "15%", ""],
+      ["Decided by", "10%", ""],
+      ["Cost", "8%", "r"],
+      ["Value", "9%", "r"],
+      ["Net", "8%", "r"],
+      ["ROI", "8%", "r"],
+    ],
+    [],
+  );
+  return (
+    <div className="wrap-x">
+      <table className="tbl" style={{ minWidth: 760 }}>
+        <thead>
+          <tr>
+            {heads.map(([h, w, c]) => (
+              <th key={h} scope="col" className={c} style={{ width: w }}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const on = r.transaction_id === selected;
+            return (
+              <tr
+                key={`${r.tenant}/${r.transaction_id}`}
+                className={on ? "is-selected" : undefined}
+              >
+                <td>
+                  <button
+                    className="rowbtn"
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onPick(r.transaction_id)}
+                  >
+                    {r.transaction_id}
+                  </button>
+                </td>
+                <td>{label(r.journey, g.labels)}</td>
+                <td>{label(r.channel, g.labels)}</td>
+                <td>
+                  <Swatch mark={outcomeMark(r.outcome)} />
+                  {label(r.custom_label ?? r.outcome, g.labels)}
+                  {r.status === NEEDS_REVIEW && (
+                    <>
+                      {" "}
+                      <Tag>Review</Tag>
+                    </>
+                  )}
+                </td>
+                <td>{methodLabel(r.method)}</td>
+                <td className="r fig">{money(r.cost_to_serve, m, exact)}</td>
+                <td className="r fig">{money(r.outcome_value, m, { ...exact, sign: true })}</td>
+                <td className="r fig">{money(r.net_value, m, { ...exact, sign: true })}</td>
+                <td className="r fig">{percent(r.roi, m.locale, { sign: true }) || "None"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

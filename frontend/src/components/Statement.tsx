@@ -17,7 +17,19 @@ export type StatementLine = {
   mark?: string;
 };
 
-export function Statement({ lines, total }: { lines: StatementLine[]; total: StatementLine }) {
+/**
+ * `total` is the bottom line under the heavy rule: net return in its large figure.
+ * The receipt passes `foot` instead, plain rows for cost to serve and the value or penalty.
+ */
+export function Statement({
+  lines,
+  total,
+  foot = [],
+}: {
+  lines: StatementLine[];
+  total?: StatementLine;
+  foot?: StatementLine[];
+}) {
   const bars = lines.some((l) => l.share !== undefined);
   return (
     <table className="statement">
@@ -27,7 +39,10 @@ export function Statement({ lines, total }: { lines: StatementLine[]; total: Sta
         ))}
       </tbody>
       <tfoot>
-        <Row line={total} bars={bars} net />
+        {total && <Row line={total} bars={bars} net />}
+        {foot.map((l) => (
+          <Row key={l.key} line={l} bars={bars} />
+        ))}
       </tfoot>
     </table>
   );

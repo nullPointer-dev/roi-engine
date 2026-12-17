@@ -72,3 +72,6 @@
 .dialog h2 {
   font-size: var(--text-lg);
 }
+.rowbtn {
+  white-space: nowrap;
+}

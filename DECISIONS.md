@@ -248,3 +248,15 @@ Trade-off: rendering waits for `/configs`, `/dimensions` and `/reconciliation` b
 Trade-off: the low point is a heuristic (more than 40% below the average) standing in for Phase 4's anomaly detection, which will replace it.
 
 **Display labels for handling modes.** The chat and voice modalities, and the two industries that define their own handling modes, now carry `labels` for `ai_only`, `ai_then_human` and `human_only` ("AI only", "AI, then a person", "A person only"). The chatbot labels `whatsapp`. Humanising snake_case gives "Ai only", and the UI may not hardcode the fix, because mode names come from config. Trade-off: this edits seeded version files instead of publishing new versions. That is acceptable only because none of these versions has shipped. An existing database keeps its old text until it is reseeded (`docker compose down -v`).
+
+**Transactions and the receipt.** The table has an ROI column and filters for journey, channel, owner team and outcome. Their options come from `/dimensions`, and "Needs review" filters on status.
+- **URL state:** the filters and the chosen transaction are in the URL. Drill-down filters the bar doesn't show (type, handled by, week, a single day, primary team) are stated under the heading, with a link that clears them.
+- **The receipt** reuses the statement object for one transaction:
+  - net return and ROI, and why it ended (the matched rule's text and how the transaction closed);
+  - each cost line with its category, provenance and owner team;
+  - cost to serve, and the value rule in words;
+  - waste, missing signals and scalar signals (lists and long text stay out);
+  - earlier results from its history, and the config version, hash and lineage.
+- **Figures:** one transaction's figures are always exact, never in a compact unit.
+
+Trade-off: paging uses the API's offset cursor, with the cursors seen kept client-side for Previous, so a page number isn't in the URL.

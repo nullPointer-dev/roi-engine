@@ -1,0 +1,137 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+
+import { MINUS } from "../lib/format";
+import { API, receipt, row, shellHandlers } from "../test/fixtures";
+import { renderApp, search } from "../test/render";
+import { server } from "../test/server";
+
+function serve(seen: URLSearchParams[] = []) {
+  server.use(
+    ...shellHandlers(),
+    http.get(`${API}/transactions`, ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      seen.push(q);
+      if (q.get("journey") === "journey_b") {
+        return HttpResponse.json({ items: [], total: 0, next_cursor: null });
+      }
+      const page = q.get("cursor") ? 2 : 1;
+      return HttpResponse.json({
+        items: [
+          row(`t-${page}-1`),
+          row(`t-${page}-2`, {
+            outcome: "success",
+            status: "needs_review",
+            method: "ml",
+            roi: 5.77,
+            cost_to_serve: 6.2,
+            outcome_value: 42,
+            net_value: 35.8,
+          }),
+        ],
+        total: 25,
+        next_cursor: page === 1 ? "MTA=" : null,
+      });
+    }),
+    http.get(`${API}/transactions/:id`, ({ params }) =>
+      HttpResponse.json(receipt(String(params.id))),
+    ),
+  );
+  return seen;
+}
+
+describe("transactions", () => {
+  it("lists transactions with an ROI column and opens the first receipt", async () => {
+    serve();
+    const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11");
+    const table = await screen.findByRole("table", { name: "" });
+    const heads = within(table)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(heads).toEqual([
+      "Transaction",
+      "Journey",
+      "Channel",
+      "Ended as",
+      "Decided by",
+      "Cost",
+      "Value",
+      "Net",
+      "ROI",
+    ]);
+    expect(within(table).getByText(`${MINUS}412%`)).toBeInTheDocument();
+    expect(within(table).getByText("+577%")).toBeInTheDocument();
+    expect(within(table).getByText("Review")).toBeInTheDocument();
+    await waitFor(() => expect(search(router).get("txn")).toBe("t-1-1"));
+    const aside = await screen.findByRole("complementary", { name: "Receipt" });
+    expect(await within(aside).findByText("30 November 2026 at 18:42")).toBeInTheDocument();
+    expect(within(aside).getByText(`${MINUS}₹158.48`)).toBeInTheDocument();
+    expect(within(aside).getByText("Handle time")).toBeInTheDocument();
+    expect(within(aside).getByText("Labour, allocated, owned by Team L1")).toBeInTheDocument();
+    expect(within(aside).getByText("Any type, looped, on Phone")).toBeInTheDocument();
+    expect(
+      within(aside).getByText(/score >= 0.85 matched the rule repeat_rule/),
+    ).toBeInTheDocument();
+    expect(
+      within(aside).getByText("Waste: ₹19.70 spent after the loop began."),
+    ).toBeInTheDocument();
+    // Scalar signals only; lists stay out of the receipt.
+    expect(within(aside).getByText("handle_minutes")).toBeInTheDocument();
+    expect(within(aside).queryByText("turns")).not.toBeInTheDocument();
+    expect(
+      within(aside).getByText(/sha a91f2c3, extending _shared\/prices@v1/),
+    ).toBeInTheDocument();
+    expect(within(aside).getByText("Ingest: looped, v2")).toBeInTheDocument();
+  });
+
+  it("sends the filters to the API with the period, and maps needs review to status", async () => {
+    const seen = serve();
+    const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11");
+    await screen.findByRole("button", { name: "t-1-1" });
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Ended as" }),
+      "needs_review",
+    );
+    await waitFor(() => expect(search(router).get("status")).toBe("needs_review"));
+    const last = seen.at(-1);
+    expect(last?.get("status")).toBe("needs_review");
+    expect(last?.get("outcome")).toBeNull();
+    expect(last?.get("from")).toBe("2026-11-01");
+    expect(last?.get("to")).toBe("2026-11-30");
+  });
+
+  it("states drill-down filters the bar does not show", async () => {
+    serve();
+    renderApp(
+      "/transactions?industry=alpha_ops&period=2026-11&handling_mode=ai_only&week=2026-11-09",
+    );
+    expect(
+      await screen.findByText(/Also filtered by handled by Ai only, week of 9 November/),
+    ).toBeInTheDocument();
+  });
+
+  it("pages forward and back", async () => {
+    serve();
+    renderApp("/transactions?industry=alpha_ops&period=2026-11");
+    await screen.findByRole("button", { name: "t-1-1" });
+    expect(screen.getByText("Page 1 of 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("button", { name: "t-2-1" })).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(await screen.findByRole("button", { name: "t-1-1" })).toBeInTheDocument();
+  });
+
+  it("shows the empty state with one action", async () => {
+    serve();
+    const { router } = renderApp(
+      "/transactions?industry=alpha_ops&period=2026-11&journey=journey_b",
+    );
+    expect(await screen.findByText("No transactions match these filters")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(search(router).get("journey")).toBeNull());
+    expect(search(router).get("period")).toBe("2026-11");
+  });
+});

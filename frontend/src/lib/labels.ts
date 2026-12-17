@@ -7,6 +7,15 @@
 
 export type Labels = Record<string, string>;
 
+type ValueRuleLike = {
+  type: string;
+  outcome: string;
+  channel?: string | null;
+  journey?: string | null;
+  modality?: string | null;
+  value: number | string;
+};
+
 export function humanise(value: string): string {
   const s = value.replace(/_/g, " ").trim();
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -54,4 +63,17 @@ export function methodPhrase(method: string): string {
     fallback: "the fallback, as nothing else could decide",
   };
   return phrases[method] ?? humanise(method).toLowerCase();
+}
+
+/** "Any type, looped, on voice": the value rule in words. */
+export function describeValueRule(v: ValueRuleLike, labels: Labels): string {
+  const parts = [
+    v.type === "*" ? "Any type" : label(v.type, labels),
+    label(v.outcome, labels).toLowerCase(),
+  ];
+  if (v.channel) parts.push(`on ${label(v.channel, labels)}`);
+  if (v.journey) parts.push(`in ${label(v.journey, labels)}`);
+  if (v.modality) parts.push(`by ${label(v.modality, labels)}`);
+  const text = parts.join(", ");
+  return typeof v.value === "string" ? `${text}: ${v.value}` : text;
 }
