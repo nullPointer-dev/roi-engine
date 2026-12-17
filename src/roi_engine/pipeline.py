@@ -40,6 +40,8 @@ from roi_engine.derive import derive_dimensions, handling_mode
 from roi_engine.fx import to_reporting
 from roi_engine.lifecycle import lifecycle_state
 from roi_engine.loops import Similarity, difflib_similarity
+from roi_engine.loops.embedding import prepare as prepare_similarity
+from roi_engine.loops.text import normalise
 from roi_engine.merge import merge_signals, sort_events
 from roi_engine.models import (
     DERIVED_SIGNALS,
@@ -442,6 +444,29 @@ def _score_groups(
     return scored, unscored
 
 
+def _prime(
+    similarity: Similarity,
+    groups: Mapping[TxnKey, Sequence[Event]],
+    pick: Callable[[Event], ResolvedConfig | None],
+) -> None:
+    """Hand an embedding similarity every text it will compare, so it encodes them in
+    batches rather than one at a time. Field names come from each config."""
+    if not hasattr(similarity, "prepare"):
+        return
+    texts: set[str] = set()
+    for events in groups.values():
+        rc = pick(events[0]) if events else None
+        ld = rc.config.signals.loop_detection if rc else None
+        if ld is None or ld.method != "embedding":
+            continue
+        for e in events:
+            value = e.signals.get(ld.source)
+            for t in value if isinstance(value, list) else [value]:
+                if t is not None and str(t).strip():
+                    texts.add(normalise(str(t)))
+    prepare_similarity(similarity, sorted(texts))
+
+
 def score_batch(
     events: Iterable[Event | Mapping[str, Any]],
     versions: Mapping[str, Sequence[ResolvedConfig]],
@@ -470,6 +495,7 @@ def score_batch(
         return chosen or min(candidates, key=lambda v: (v.config.effective_from, v.version))
 
     groups, duplicates = group_events(events)
+    _prime(similarity, groups, pick)
     scored, unscored = _score_groups(
         groups, pick, now=now, classifier=classifier, similarity=similarity, labels=labels or {}
     )
@@ -507,6 +533,7 @@ def score_report(
     """Score every transaction in `events` under one config, whatever industry the
     events name."""
     groups, duplicates = group_events(events)
+    _prime(similarity, groups, lambda _head: config)
     scored, _ = _score_groups(
         groups,
         lambda _head: config,

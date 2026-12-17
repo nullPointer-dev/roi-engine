@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import itertools
+import os
 import textwrap
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -10,6 +11,10 @@ import pytest
 
 from roi_engine.config import MemorySource, parse_document
 from roi_engine.config.resolve import ResolvedConfig, resolve_document
+
+# Tests score with difflib: deterministic, and no model download. The embedding path
+# has its own tests with a stand-in encoder.
+os.environ.setdefault("EMBEDDINGS", "off")
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "problem_statement"

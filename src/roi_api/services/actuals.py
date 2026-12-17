@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from roi_api.db.tables import ActualRow, AllocationRow, CostLineRow, ResultRow, TransactionRow
 from roi_api.services.configs import ConflictError, DbSource, NotFoundError, live_version
+from roi_api.services.ml import similarity
 from roi_api.services.scoring import load_events, load_labels, load_rates, persist
 from roi_engine.allocation import Actual
 from roi_engine.config import ConfigError
@@ -153,6 +154,7 @@ def reallocate(
         rates=load_rates(session, [industry]),
         labels=load_labels(session, keys),
         true_up=true_up,
+        similarity=similarity(),
     )
     persist(session, batch.results, versions, "actuals")
     for line in batch.reconciliation.get(industry, []):

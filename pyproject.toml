@@ -22,6 +22,12 @@ api = [
 cli = [
     "typer>=0.13",
 ]
+ml = [
+    "scikit-learn>=1.5",
+    "joblib>=1.4",
+    "sentence-transformers>=3.0",
+    "torch>=2.4",
+]
 
 [project.scripts]
 roi = "roi_cli.main:app"
@@ -95,3 +101,12 @@ fail_under = 80
 show_missing = true
 skip_covered = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "\\.\\.\\."]
+
+# PyTorch from its CPU-only index: the full CUDA build is gigabytes the demo never uses.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

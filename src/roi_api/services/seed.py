@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from roi_api.db.bulk import bulk_insert
 from roi_api.db.tables import ActualRow, AllocationRow, EventRow, table
 from roi_api.services.configs import DbSource, seed_from_dir
+from roi_api.services.ml import similarity
 from roi_api.services.scoring import persist
 from roi_api.settings import get_settings
 from roi_engine.config.resolve import ResolvedConfig
@@ -130,7 +131,7 @@ def seed(
         for period, events in sorted(by_period.items()):
             bills = []
             if period in completed:
-                measured = score_batch(events, {industry: vs}, now=end)
+                measured = score_batch(events, {industry: vs}, now=end, similarity=similarity())
                 bills = plan_actuals(
                     measured.results,
                     cfg,
@@ -156,6 +157,7 @@ def seed(
                 now=end,
                 actuals={industry: bills} if bills else None,
                 rates={industry: dict(rates)},
+                similarity=similarity(),
             )
             persist(session, report.results, versions, "seed")
             for line in report.reconciliation.get(industry, []):

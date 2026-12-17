@@ -334,3 +334,13 @@ Trade-off: live mode's new transactions are dated by the wall clock, after the s
 **Costs and receipt copy.** The reconciliation's "Allocated" column names pools by the config's cost-driver labels ("capacity, by Support L1 time"), not by signal names; `/reconciliation` returns `driver_labels` for this. An estimated month no longer claims that allocated plus idle equals the bill: it says the month is estimated at each pool's latest billed rate. The receipt shows the transaction type.
 
 **E-commerce v3: a successful add-to-cart costs $1.00.** v3 copies v2 and raises the platform pool's monthly estimate from $5,000 to $5,600. Demo bills for a usage-billed pool are its estimate, spread by compute time. It shares v2's effective date, so it re-prices v2's transactions, and v1 to v2 (the loop penalty rising to $10) stays as published history. At the demo's scale (0.25, what `docker compose up` seeds) a successful add-to-cart averages $1.00, and the story test pins that. Trade-off: at scale 1 the larger sample settles nearer $1.08. I tuned to what the dashboard shows, because the recording and every reviewer use 0.25. Tests that used e-commerce as a playground now build their drafts from v3 as v4.
+
+## Phase 4: ML, insights, agnosticism
+
+**Embedding loop detection.** `loops/embedding.py` gives the `embedding` method cosine similarity of all-MiniLM-L6-v2 sentence embeddings, so paraphrased repeats count as a loop, which difflib's character matching misses.
+- **Cache:** vectors are cached by a SHA-256 of the normalised text. Before scoring, the pipeline hands the similarity every text it will compare, so a whole batch is encoded at once. The demo's 117k events hold about 10,500 distinct turns, and encoding them takes seconds.
+- **Who uses it:** the engine's default stays difflib, so scoring is deterministic and the tests need no model. The API and the seed load MiniLM once per process. `EMBEDDINGS=off`, a missing `ml` extra or a failed download falls back to difflib.
+- **Docker:** the image installs PyTorch from its CPU-only index and bakes the model in at build time, so the first start downloads nothing.
+- **Effect on the demo:** on the seeded data, embeddings and difflib agree to within a few transactions per industry (chatbot loops 4,744 against 4,778), so the planted stories hold.
+
+Trade-off: the image grows by the CPU build of PyTorch (several hundred MB) for a feature difflib approximates, but the approximation fails on real paraphrases.
