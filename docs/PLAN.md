@@ -120,7 +120,7 @@ If a phase misses its date, the cut order in Q13 is applied immediately, startin
 2. `models.py`, `dsl.py`, `formula.py` and their tests (including safety tests for the formula evaluator).
 3. Config: Pydantic schema, loader, `extends` with `@vN` pins and deep merge, resolved hash, version selection, diff, rollback semantics as pure functions, JSON Schema export.
 4. `merge.py`, `derive.py` (dimensions and handling mode), `lifecycle.py`, `signals.py` with the `sequence` loop method.
-5. `classify.py`: ordered rules, custom labels, a `verify_with_ml` hook and the fallback. Until the ML classifier exists (P1 to P3), the stub classifier abstains. When a matched rule has `verify_with_ml` and the ML can't decide, **that rule's outcome stands as `provisional`**. The `classification.fallback` is only for "no rule matched and no text".
+5. `classify.py`: ordered rules, custom labels, a `verify_with_ml` hook and the fallback. Until the ML classifier exists (P1 to P3), the stub classifier abstains. When a matched rule has `verify_with_ml` and the ML can't decide, **that rule's outcome stands as `provisional`**. The `classification.fallback` applies when no rule matched and there is no text. Until the classifier exists, it also applies when no rule matched and there **is** text: nothing can read the text yet, so the transaction gets the fallback outcome with status `needs_review` and method `fallback`.
 6. `fx.py` and `costs.py` (all four driver types, with estimated allocation from `estimate_monthly / expected_volume`).
 7. `allocation.py`: capacity, by_driver, equal_split, weighted, reconciliation, true-up. Hypothesis test: allocated + idle = actual.
 8. `value.py` (specificity and tie-break) and `roi.py` (net, ROI, waste).
@@ -156,6 +156,7 @@ If a phase misses its date, the cut order in Q13 is applied immediately, startin
 **Phase 4: ML, insights, agnosticism** (never cut the agnosticism proofs)
 1. Embedding loop detection (MiniLM, hash cache, difflib fallback).
 2. sklearn wrong classifier, `train.py`, `evaluate.py`, `/ml/metrics`; the optional `llm_judge` with its own cost line.
+   Once the classifier is wired in, **re-score every transaction that took the fallback** (method `fallback`), so text that no rule matched in P1 to P3 is decided by the classifier. The re-score keeps history (trigger `rescore`).
 3. `/review` and `POST /review/{id}`; the Review page.
 4. Insights: ranked segments, config scenarios, rolling z-score anomalies; wire them into the Overview fixes list and trend mark.
 5. Config page: what the live version defines, versions with rollback, diff, value-rule slider with live preview, publish with a change note, New industry from YAML.
