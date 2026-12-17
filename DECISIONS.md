@@ -109,3 +109,11 @@ Simulation blocks come in Phase 2. Why both stories: the approved Q7.
 - **Human labels:** `review_labels` already holds late outcomes, and Phase 4 adds review labels to it.
 
 Trade-offs: denormalising means a re-score must rewrite the dimensions, which it does anyway because every re-score writes a new row. Money is stored as float (see Phase 1).
+
+**Config store.** The database is the source of truth. `DbSource` implements the engine's `ConfigSource`, so files and the database resolve through the same code. Seeding validates the whole folder first and then inserts any missing file versions as published.
+- **Rows are append-only.** A draft is a new version number, and publishing only flips its status. Rollback publishes an earlier text as a new version, after any drafts.
+- **New industries come from YAML:** POST `/configs` with a new name validates the file against the published libraries and saves it as a draft. Its version must be above every existing version of that name.
+- **Caching:** resolved configs are cached by a key built from the text and every parent's text, so a change anywhere in the chain is a cache miss.
+- **Errors:** an invalid config returns 422 with the full list of problems, already formatted as `path: message`.
+
+Trade-off: the store loads every config row per request. That's a few dozen small rows, and it keeps the code simple.

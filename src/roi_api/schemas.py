@@ -1,0 +1,97 @@
+"""Response and request models. They drive the OpenAPI document and, from it,
+the frontend's generated types."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class Problem(BaseModel):
+    detail: str
+    problems: list[str] = Field(default_factory=list)
+
+
+# ------------------------------------------------------------------ configs
+
+
+class OutcomeCategory(BaseModel):
+    label: str
+    outcome: str
+    """The canonical outcome this label maps onto (itself for canonical ones)."""
+    custom: bool
+
+
+class ConfigSummary(BaseModel):
+    industry: str
+    label: str
+    published: bool
+    live_version: int | None
+    latest_version: int
+    has_draft: bool
+    currency: str | None
+    locale: str | None
+    timezone: str | None
+    transaction_types: list[str]
+    channels: list[str]
+    outcomes: list[OutcomeCategory]
+    labels: dict[str, str]
+    baseline_outcome: str | None
+    team_value_split: str | None
+    counts: dict[str, int]
+    """What the live version defines: transaction types, outcome categories, cost drivers
+    and value rules."""
+
+
+class VersionInfo(BaseModel):
+    version: int
+    status: str
+    effective_from: date | None
+    hash: str | None
+    author: str | None
+    change_note: str | None
+    rolled_back_from: int | None
+    created_at: datetime
+    live: bool
+
+
+class VersionDetail(VersionInfo):
+    industry: str
+    yaml: str
+    resolved: dict[str, Any] | None
+    lineage: list[str]
+
+
+class DiffChange(BaseModel):
+    path: str
+    kind: str
+    old: Any = None
+    new: Any = None
+
+
+class ConfigDiff(BaseModel):
+    industry: str
+    a: int
+    b: int
+    text: str
+    changes: list[DiffChange]
+
+
+class NewConfig(BaseModel):
+    name: str = Field(description="The industry name, e.g. a new folder name under configs/.")
+    yaml: str
+    author: str | None = None
+    change_note: str | None = None
+
+
+class PublishRequest(BaseModel):
+    version: int
+    author: str | None = None
+    change_note: str | None = None
+
+
+class RollbackRequest(BaseModel):
+    author: str | None = None
+    change_note: str | None = None
