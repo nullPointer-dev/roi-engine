@@ -35,7 +35,7 @@ def test_list_configs_reports_the_live_version(client: TestClient):
     assert {"ecommerce", "chatbot"} <= set(configs)
     assert not any(name.startswith("_") for name in configs)  # libraries are not industries
     eco = configs["ecommerce"]
-    assert (eco["live_version"], eco["currency"], eco["locale"]) == (2, "USD", "en-US")
+    assert (eco["live_version"], eco["currency"], eco["locale"]) == (3, "USD", "en-US")
     assert "partial_success" in {o["label"] for o in eco["outcomes"] if o["custom"]}
     assert eco["counts"]["outcome_categories"] == 6
     assert configs["chatbot"]["labels"]["support_l1"] == "Support L1"
@@ -43,10 +43,10 @@ def test_list_configs_reports_the_live_version(client: TestClient):
 
 def test_versions_detail_and_diff(client: TestClient):
     versions = client.get("/configs/ecommerce/versions").json()
-    assert [(v["version"], v["live"]) for v in versions] == [(2, True), (1, False)]
+    assert [(v["version"], v["live"]) for v in versions] == [(3, True), (2, False), (1, False)]
     detail = client.get("/configs/ecommerce/2").json()
     assert detail["lineage"] == ["_shared/llm_pricing@v7", "_modalities/chat@v2", "ecommerce@v2"]
-    assert detail["hash"] == versions[0]["hash"]
+    assert detail["hash"] == versions[1]["hash"]
     diff = client.get("/configs/ecommerce/diff", params={"a": 1, "b": 2}).json()
     paths = {c["path"]: c for c in diff["changes"]}
     assert "-  - {id: loop, outcome: looped, value: -6}" in diff["text"]
@@ -89,10 +89,10 @@ def test_bad_yaml_fails_with_readable_problems(client: TestClient):
     assert any(p.startswith("currency:") for p in bad.json()["problems"])
     old_version = client.post(
         "/configs",
-        json={"name": "ecommerce", "yaml": NEW_INDUSTRY.replace("version: 1", "version: 2")},
+        json={"name": "ecommerce", "yaml": NEW_INDUSTRY.replace("version: 1", "version: 3")},
     )
     assert old_version.status_code == 422
-    assert "must be above v2" in old_version.json()["problems"][0]
+    assert "must be above v3" in old_version.json()["problems"][0]
     assert (
         client.post("/configs", json={"name": "Bad Name", "yaml": NEW_INDUSTRY}).status_code == 422
     )
@@ -107,11 +107,11 @@ def test_rollback_publishes_a_new_version(client: TestClient):
     response = client.post("/configs/ecommerce/rollback", params={"to": 1}, json={"author": "me"})
     assert response.status_code == 201, response.text
     body = response.json()
-    assert (body["version"], body["status"], body["rolled_back_from"]) == (3, "published", 1)
-    assert by_industry(client)["ecommerce"]["live_version"] == 3
-    changes = client.get("/configs/ecommerce/diff", params={"a": 1, "b": 3}).json()["changes"]
+    assert (body["version"], body["status"], body["rolled_back_from"]) == (4, "published", 1)
+    assert by_industry(client)["ecommerce"]["live_version"] == 4
+    changes = client.get("/configs/ecommerce/diff", params={"a": 1, "b": 4}).json()["changes"]
     assert {c["path"] for c in changes} == {"version", "effective_from"}
-    assert client.post("/configs/ecommerce/rollback", params={"to": 3}).status_code == 409
+    assert client.post("/configs/ecommerce/rollback", params={"to": 4}).status_code == 409
 
 
 def test_seeding_is_idempotent(db: Session):

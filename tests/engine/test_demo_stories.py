@@ -17,7 +17,7 @@ import pytest
 from roi_api.settings import DEFAULT_DEMO_END_DATE
 from roi_engine import Outcome, group, load_dir, resolve, team_totals, total
 from roi_engine.aggregate import bucket
-from roi_engine.models import Result
+from roi_engine.models import Result, Status
 from roi_engine.pipeline import score_batch
 from roi_engine.simulate import completed_periods, day_end, plan_actuals, simulate
 from tests.conftest import ROOT
@@ -113,9 +113,16 @@ def test_hospital_no_answer_spike_week():
 
 
 def test_ecommerce_uses_the_statements_numbers():
-    nov = november(scored("ecommerce", 1.0))
-    carts = [r for r in nov if r.transaction_type == "add_to_cart" and r.outcome is Outcome.SUCCESS]
-    assert total(carts).cost / len(carts) == pytest.approx(1.0, abs=0.15)  # about $1 to serve
+    # At the demo's own scale (docker compose seeds at 0.25): what the dashboard shows.
+    nov = november(scored("ecommerce", 0.25))
+    carts = [
+        r
+        for r in nov
+        if r.transaction_type == "add_to_cart"
+        and r.outcome is Outcome.SUCCESS
+        and r.status is not Status.OPEN
+    ]
+    assert total(carts).cost / len(carts) == pytest.approx(1.0, abs=0.03)  # $1.00 to serve
     assert {r.outcome_value for r in nov if r.outcome is Outcome.WRONG} == {-5.0}
     assert {r.outcome_value for r in nov if r.outcome is Outcome.LOOPED} <= {-10.0, -15.0}
-    assert all(r.config_version == 2 for r in nov)
+    assert all(r.config_version == 3 for r in nov)  # v3 re-prices v2's transactions

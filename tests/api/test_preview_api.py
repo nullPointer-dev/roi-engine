@@ -36,50 +36,53 @@ def seeded(client: TestClient) -> None:
     )
 
 
-def v3(penalty: int) -> str:
-    text = (ROOT / "configs" / "ecommerce" / "v2.yaml").read_text()
-    return text.replace("version: 2", "version: 3").replace(
+def draft(penalty: int) -> str:
+    """The live ecommerce config (v3) as a v4 draft with a new loop penalty."""
+    text = (ROOT / "configs" / "ecommerce" / "v3.yaml").read_text()
+    return text.replace("version: 3", "version: 4").replace(
         "{id: loop, outcome: looped, value: -10}",
         f"{{id: loop, outcome: looped, value: {penalty}}}",
     )
 
 
 def test_preview_from_yaml_saves_nothing(client: TestClient, seeded):
-    impact = client.post("/configs/ecommerce/preview", json={"yaml": v3(-30)}).json()
-    assert (impact["draft_version"], impact["changed"]) == (3, 2)
+    impact = client.post("/configs/ecommerce/preview", json={"yaml": draft(-30)}).json()
+    assert (impact["draft_version"], impact["changed"]) == (4, 2)
     assert (impact["date_from"], impact["date_to"]) == ("2026-10-11", "2026-11-09")
     assert impact["draft"]["value"] == pytest.approx(impact["current"]["value"] - 40)
     looped = next(o for o in impact["by_outcome"] if o["outcome"] == "looped")
     assert (looped["current"]["value"], looped["draft"]["value"]) == (-20, -60)
     assert client.get("/transactions/loop1").json()["outcome_value"] == -10  # unchanged
-    assert [v["version"] for v in client.get("/configs/ecommerce/versions").json()] == [2, 1]
+    assert [v["version"] for v in client.get("/configs/ecommerce/versions").json()] == [3, 2, 1]
 
 
 def test_preview_a_saved_draft_then_publish_with_rescore(client: TestClient, seeded):
-    assert client.post("/configs", json={"name": "ecommerce", "yaml": v3(-30)}).status_code == 201
+    assert (
+        client.post("/configs", json={"name": "ecommerce", "yaml": draft(-30)}).status_code == 201
+    )
     impact = client.post(
-        "/configs/ecommerce/preview", json={"version": 3, "from": "2026-11-01", "to": "2026-11-05"}
+        "/configs/ecommerce/preview", json={"version": 4, "from": "2026-11-01", "to": "2026-11-05"}
     ).json()
     assert impact["changed"] == 1  # only loop1 falls in the window
     published = client.post(
-        "/configs/ecommerce/publish", json={"version": 3, "rescore": True}
+        "/configs/ecommerce/publish", json={"version": 4, "rescore": True}
     ).json()
     assert published["rescored"] == 4
     loop = client.get("/transactions/loop1").json()
     assert (loop["config_version"], loop["outcome_value"], loop["history"][0]["trigger"]) == (
-        3,
+        4,
         -30,
         "publish",
     )
 
 
 def test_rollback_with_rescore(client: TestClient, seeded):
-    client.post("/configs", json={"name": "ecommerce", "yaml": v3(-30)})
-    client.post("/configs/ecommerce/publish", json={"version": 3, "rescore": True})
+    client.post("/configs", json={"name": "ecommerce", "yaml": draft(-30)})
+    client.post("/configs/ecommerce/publish", json={"version": 4, "rescore": True})
     back = client.post(
-        "/configs/ecommerce/rollback", params={"to": 2}, json={"rescore": True}
+        "/configs/ecommerce/rollback", params={"to": 3}, json={"rescore": True}
     ).json()
-    assert (back["version"], back["rescored"]) == (4, 4)
+    assert (back["version"], back["rescored"]) == (5, 4)
     assert client.get("/transactions/loop1").json()["outcome_value"] == -10
 
 
@@ -87,7 +90,8 @@ def test_preview_errors(client: TestClient, seeded):
     assert client.post("/configs/ecommerce/preview", json={}).status_code == 422
     assert client.post("/configs/ecommerce/preview", json={"version": 9}).status_code == 404
     bad = client.post(
-        "/configs/ecommerce/preview", json={"yaml": v3(-30).replace("currency: USD", "currency: x")}
+        "/configs/ecommerce/preview",
+        json={"yaml": draft(-30).replace("currency: USD", "currency: x")},
     )
     assert bad.status_code == 422
-    assert client.post("/configs/nobody/preview", json={"yaml": v3(-30)}).status_code == 404
+    assert client.post("/configs/nobody/preview", json={"yaml": draft(-30)}).status_code == 404
