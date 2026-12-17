@@ -5,7 +5,7 @@ it does. Every figure below comes from the reports in `models/`, written by the
 scripts named in each section, and this page is rendered from them by
 `scripts/ml_report.py`.
 
-Model version **gbm-a902db21**, file hash `51848a6790cf3484`. Every result the classifier scores
+Model version **gbm-a902db21**, file hash `534eca0be0859d2e`. Every result the classifier scores
 records both, as it records the config version and hash.
 
 ## The cascade
@@ -76,14 +76,14 @@ pairs differs by at most 3.2e-07 (`scripts/check_embedding_parity.py`).
 
 Every candidate was scored by 5-fold cross-validation on the **training split only**,
 grouped by reply template, by PR-AUC with wrong as the positive class. The best by
-that score is the model: **gradient boosting**, at 0.937.
+that score is the model: **gradient boosting**, at 0.926.
 
 | Model | Best setting | Grouped-CV PR-AUC | Spread across folds |
 |---|---|---|---|
 | Rules on behaviour flags | none | 0.762 | ±0.034 |
 | TF-IDF, logistic regression | C=0.3 | 0.545 | ±0.041 |
-| Shared L2 logistic regression | C=0.01 | 0.919 | ±0.014 |
-| Gradient boosting | l2_regularization=0.0, learning_rate=0.1, max_leaf_nodes=31, min_samples_leaf=20 | 0.937 | ±0.015 |
+| Shared L2 logistic regression | C=0.01 | 0.916 | ±0.014 |
+| Gradient boosting | l2_regularization=1.0, learning_rate=0.1, max_leaf_nodes=15, min_samples_leaf=50 | 0.926 | ±0.016 |
 
 - **TF-IDF** sees the words of the request and the reply, but not whether one answers
   the other; the embeddings and their cosine do.
@@ -97,11 +97,11 @@ training templates):
 
 | Training templates used | Training PR-AUC | Validation PR-AUC | Gap |
 |---|---|---|---|
-| 10% | 1.000 | 0.876 | 0.124 |
-| 25% | 1.000 | 0.880 | 0.119 |
-| 50% | 1.000 | 0.898 | 0.102 |
-| 75% | 1.000 | 0.931 | 0.069 |
-| 100% | 1.000 | 0.937 | 0.063 |
+| 10% | 1.000 | 0.889 | 0.111 |
+| 25% | 1.000 | 0.885 | 0.114 |
+| 50% | 1.000 | 0.899 | 0.101 |
+| 75% | 0.999 | 0.917 | 0.083 |
+| 100% | 0.999 | 0.926 | 0.072 |
 
 The validation score is still rising at the full training set, so more templates
 would help more than a bigger model. The training score is at or near 1: gradient
@@ -123,10 +123,10 @@ the industry's own money from its value rules:
 
 | Industry | Calibration | Out-of-fold Brier (isotonic, Platt) | Success below | Wrong from | Band on calibration | Review cost |
 |---|---|---|---|---|---|---|
-| chatbot | platt | 0.083, 0.078 | 0.25 | 0.65 | 6% | ₹25 |
-| ecommerce | isotonic | 0.069, 0.074 | 0.02 | 0.94 | 66% | $0.40 |
-| hospital_admin | platt | 0.052, 0.052 | 0.43 | 0.60 | 1% | ₹30 |
-| voice_agent | platt | 0.080, 0.078 | 0.07 | 0.91 | 40% | ₹25 |
+| chatbot | isotonic | 0.082, 0.084 | 0.15 | 0.73 | 19% | ₹25 |
+| ecommerce | platt | 0.076, 0.074 | 0.05 | 0.91 | 55% | $0.40 |
+| hospital_admin | isotonic | 0.051, 0.052 | 0.62 | 0.62 | 0% | ₹30 |
+| voice_agent | platt | 0.078, 0.075 | 0.10 | 0.87 | 24% | ₹25 |
 
 **Behaviour never decides alone.** A text-only twin of the model, with no behaviour
 columns, must lean the same way for an automatic call. Otherwise the transaction goes
@@ -141,19 +141,19 @@ per industry the intervals are wide, and they say so.
 
 | Industry | Examples (reply templates) | PR-AUC | Brier | Precision of automatic wrong calls | Recall of wrong, automatic | Decided automatically |
 |---|---|---|---|---|---|---|
-| chatbot | 628 (19) | 0.94 (0.90 to 0.97) | 0.09 (0.06 to 0.11) | 0.93 (0.89 to 0.96) | 0.85 (0.74 to 0.93) | 86% (77% to 94%) |
-| ecommerce | 642 (7) | 0.97 (0.87 to 0.99) | 0.03 (0.02 to 0.05) | 0.97 (0.94 to 1.00) | 0.96 (0.85 to 1.00) | 52% (21% to 84%) |
-| hospital_admin | 596 (11) | 0.95 (0.90 to 0.98) | 0.07 (0.04 to 0.10) | 0.96 (0.92 to 0.97) | 0.89 (0.78 to 0.97) | 96% (92% to 99%) |
-| voice_agent | 619 (9) | 0.91 (0.88 to 0.94) | 0.07 (0.06 to 0.08) | 0.94 (0.91 to 0.96) | 0.75 (0.60 to 0.87) | 74% (62% to 86%) |
+| chatbot | 628 (19) | 0.93 (0.88 to 0.96) | 0.08 (0.06 to 0.11) | 0.96 (0.93 to 0.98) | 0.83 (0.72 to 0.93) | 78% (67% to 87%) |
+| ecommerce | 642 (7) | 0.97 (0.89 to 0.99) | 0.04 (0.02 to 0.05) | 0.97 (0.94 to 1.00) | 0.96 (0.84 to 0.99) | 52% (23% to 84%) |
+| hospital_admin | 596 (11) | 0.94 (0.86 to 0.97) | 0.07 (0.04 to 0.10) | 0.95 (0.91 to 0.97) | 0.89 (0.76 to 0.97) | 96% (93% to 99%) |
+| voice_agent | 619 (9) | 0.91 (0.90 to 0.93) | 0.07 (0.06 to 0.08) | 0.94 (0.91 to 0.96) | 0.83 (0.65 to 0.95) | 86% (75% to 96%) |
 
 At a 0.5 cut-off, precision (P), recall (R) and F1 by class, and the confusion matrix:
 
 | Industry | Success P / R / F1 | Wrong P / R / F1 | Confusion: success called wrong | Confusion: wrong called success |
 |---|---|---|---|---|
-| chatbot | 0.88 / 0.88 / 0.88 | 0.89 / 0.89 / 0.89 | 36 of 310 | 36 of 318 |
-| ecommerce | 0.96 / 0.97 / 0.96 | 0.97 / 0.96 / 0.97 | 10 of 307 | 12 of 335 |
-| hospital_admin | 0.90 / 0.92 / 0.91 | 0.93 / 0.91 / 0.92 | 22 of 284 | 28 of 312 |
-| voice_agent | 0.93 / 0.91 / 0.92 | 0.92 / 0.94 / 0.93 | 26 of 298 | 20 of 321 |
+| chatbot | 0.87 / 0.95 / 0.91 | 0.94 / 0.86 / 0.90 | 17 of 310 | 43 of 318 |
+| ecommerce | 0.96 / 0.97 / 0.97 | 0.97 / 0.96 / 0.97 | 9 of 307 | 12 of 335 |
+| hospital_admin | 0.89 / 0.94 / 0.91 | 0.94 / 0.89 / 0.92 | 17 of 284 | 33 of 312 |
+| voice_agent | 0.92 / 0.92 / 0.92 | 0.92 / 0.93 / 0.92 | 25 of 298 | 24 of 321 |
 
 **Money misattributed.** Each automatic mistake books a success's value as a penalty,
 or the reverse. The test corpus is half wrong replies, so these figures are far above
@@ -161,21 +161,23 @@ what the demo's mix would show; they compare industries and models, not dashboar
 
 | Industry | Misattributed by automatic mistakes, per 1,000 test transactions | 95% interval | Text-only guard held back |
 |---|---|---|---|
-| chatbot | ₹6,724 | ₹4,363 to ₹9,409 | 7 calls |
+| chatbot | ₹4,643 | ₹2,947 to ₹6,897 | 0 calls |
 | ecommerce | $77 | $8 to $179 | 0 calls |
-| hospital_admin | ₹11,997 | ₹5,574 to ₹18,887 | 5 calls |
-| voice_agent | ₹11,438 | ₹6,544 to ₹15,913 | 0 calls |
+| hospital_admin | ₹12,995 | ₹6,017 to ₹21,094 | 22 calls |
+| voice_agent | ₹13,110 | ₹9,268 to ₹16,978 | 0 calls |
 
 **Reliability** for ecommerce: the calibrated probability against the share
 actually wrong.
 
 | Predicted band | Mean predicted | Observed share wrong | Examples |
 |---|---|---|---|
-| 0.0 to 0.1 | 0.03 | 0.02 | 94 |
-| 0.1 to 0.2 | 0.12 | 0.04 | 212 |
-| 0.2 to 0.3 | 0.25 | 0.33 | 3 |
-| 0.8 to 0.9 | 0.85 | 0.00 | 1 |
-| 0.9 to 1.0 | 0.98 | 0.97 | 332 |
+| 0.0 to 0.1 | 0.08 | 0.02 | 138 |
+| 0.1 to 0.2 | 0.14 | 0.04 | 143 |
+| 0.2 to 0.3 | 0.24 | 0.05 | 20 |
+| 0.3 to 0.4 | 0.35 | 0.29 | 7 |
+| 0.4 to 0.5 | 0.43 | 0.00 | 2 |
+| 0.8 to 0.9 | 0.86 | 1.00 | 2 |
+| 0.9 to 1.0 | 0.97 | 0.97 | 330 |
 
 ## The LLM judge
 
@@ -204,10 +206,10 @@ of those with no reply text.
 
 | Industry | Held-out demo transactions | Accuracy | Macro F1 | Wrong: P / R | Decided by rules, classifier |
 |---|---|---|---|---|---|
-| chatbot | 7,348 | 0.989 | 0.977 | 0.83 / 0.98 | 43%, 57% |
+| chatbot | 7,344 | 0.988 | 0.974 | 0.81 / 0.97 | 43%, 57% |
 | ecommerce | 91 | 0.978 | 0.923 | 0.75 / 1.00 | 0%, 100% |
-| hospital_admin | 426 | 0.981 | 0.795 | 0.43 / 1.00 | 0%, 100% |
-| voice_agent | 342 | 0.930 | 0.648 | 0.20 / 1.00 | 0%, 100% |
+| hospital_admin | 426 | 0.995 | 0.927 | 0.75 / 1.00 | 0%, 100% |
+| voice_agent | 342 | 0.965 | 0.741 | 0.33 / 1.00 | 0%, 100% |
 
 Hospital admin and the voice agent show a low macro F1 because their held-out set
 contains almost no loops or errors (classes with no support score 0); their accuracy
@@ -242,4 +244,4 @@ uv run python scripts/evaluate_judge.py     # the judge on the held-out split (k
 uv run python scripts/ml_report.py          # this page
 ```
 
-Training took 310 seconds on a laptop.
+Training took 332 seconds on a laptop.
