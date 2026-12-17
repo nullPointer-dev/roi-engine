@@ -18,7 +18,21 @@ export function changePhrase(
   return `${change < 0 ? "Down" : "Up"} ${percent(Math.abs(change), locale, { digits: 1 })} on ${against}`;
 }
 
-export type TrendPoint = { bucket: string; net: number };
+/** A bucket on the trend. `days` and `of` mark a partial week at the period's edges. */
+export type TrendPoint = { bucket: string; net: number; days?: number; of?: number };
+
+export function isPartial(p: TrendPoint): boolean {
+  return p.days !== undefined && p.of !== undefined && p.days < p.of;
+}
+
+/** Days of a week (starting Monday `bucket`) that fall inside [from, to]. */
+export function weekDays(bucket: string, from: string, to: string): number {
+  const day = 86_400_000;
+  const start = Date.parse(`${bucket}T00:00:00Z`);
+  const lo = Math.max(start, Date.parse(`${from}T00:00:00Z`));
+  const hi = Math.min(start + 6 * day, Date.parse(`${to}T00:00:00Z`));
+  return hi < lo ? 0 : Math.round((hi - lo) / day) + 1;
+}
 
 /**
  * The trend's title. When one bucket sits far below the rest it is named (the
@@ -31,15 +45,19 @@ export function trendHeadline(
 ): { title: string; low: number | null; average: number | null } {
   if (points.length === 0)
     return { title: "No net return in this period", low: null, average: null };
-  const average = points.reduce((s, p) => s + p.net, 0) / points.length;
-  let low = 0;
+  // A partial week is not comparable with full ones: it never sets the average or the low.
+  const full = points.filter((p) => !isPartial(p));
+  const compared = full.length ? full : points;
+  const average = compared.reduce((s, p) => s + p.net, 0) / compared.length;
+  let low = -1;
   points.forEach((p, i) => {
-    if (p.net < (points[low]?.net ?? Infinity)) low = i;
+    if (compared.includes(p) && (low < 0 || p.net < (points[low]?.net ?? Infinity))) low = i;
   });
   const lowest = points[low];
-  const spread = Math.max(...points.map((p) => p.net)) - Math.min(...points.map((p) => p.net));
+  const nets = compared.map((p) => p.net);
+  const spread = Math.max(...nets) - Math.min(...nets);
   const stands =
-    lowest && points.length >= 3 && average - lowest.net > 0.4 * Math.abs(average) && spread > 0;
+    lowest && compared.length >= 3 && average - lowest.net > 0.4 * Math.abs(average) && spread > 0;
   if (lowest && stands) {
     const when =
       bucket === "day"

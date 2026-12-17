@@ -25,7 +25,14 @@ import { UploadEvents } from "../components/UploadEvents";
 import { bucketLabel, monthName, previousMonth, rangeLabel } from "../lib/dates";
 import { amount, count, money, percent, scaleFor, unitName } from "../lib/format";
 import { type Bucket, BUCKETS, useGlobal } from "../lib/global";
-import { changePhrase, clickedIndex, trendHeadline } from "../lib/headlines";
+import {
+  changePhrase,
+  clickedIndex,
+  isPartial,
+  type TrendPoint,
+  trendHeadline,
+  weekDays,
+} from "../lib/headlines";
 import { humanise, label, OUTCOMES, outcomeMark } from "../lib/labels";
 import { viz } from "../lib/viz";
 
@@ -320,9 +327,13 @@ function TrendPanel({ month }: { month: string }) {
     ...(monthly ? { industry: g.industry } : g.scope()),
     period: g.bucket,
   });
-  const points = (series.data?.points ?? []).map((p) => ({
+  const range = g.range;
+  const points: TrendPoint[] = (series.data?.points ?? []).map((p) => ({
     bucket: p.bucket,
     net: p.totals.net,
+    ...(g.bucket === "week" && range
+      ? { days: weekDays(p.bucket, range.from, range.to), of: 7 }
+      : {}),
   }));
   const head = trendHeadline(points, g.money, g.bucket);
   const scale = scaleFor(
@@ -344,7 +355,7 @@ function TrendPanel({ month }: { month: string }) {
       id="trend"
       className="span-12"
       title={series.data ? head.title : "Net return over time"}
-      note={`${humanise(g.bucket === "day" ? "daily" : `${g.bucket}ly`)} net return in ${unitName(scale, g.money)}. The flat rule is ${monthly ? "the" : `${month}’s`} average. Choose a point to see its transactions.`}
+      note={`${humanise(g.bucket === "day" ? "daily" : `${g.bucket}ly`)} net return in ${unitName(scale, g.money)}. The flat rule is ${monthly ? "the" : `${month}’s`} average${g.bucket === "week" ? " of full weeks; * marks a partial week, left out of the comparison" : ""}. Choose a point to see its transactions.`}
     >
       <Region
         query={series}
@@ -368,7 +379,7 @@ function TrendPanel({ month }: { month: string }) {
               <tbody>
                 {points.map((p) => (
                   <tr key={p.bucket}>
-                    <th scope="row">{bucketLabel(p.bucket, g.money.locale)}</th>
+                    <th scope="row">{pointLabel(p, g.money.locale)}</th>
                     <td>{money(p.net, g.money)}</td>
                   </tr>
                 ))}
@@ -381,8 +392,14 @@ function TrendPanel({ month }: { month: string }) {
   );
 }
 
+/** "2 Nov", or "30 Nov, 1 of 7 days" for a partial week. */
+function pointLabel(p: TrendPoint, locale: string): string {
+  const name = bucketLabel(p.bucket, locale);
+  return isPartial(p) ? `${name}, ${p.days} of ${p.of} days` : name;
+}
+
 function trendOption(
-  points: { bucket: string; net: number }[],
+  points: TrendPoint[],
   head: { low: number | null; average: number | null },
   locale: string,
   scale: ReturnType<typeof scaleFor>,
@@ -406,12 +423,14 @@ function trendOption(
       formatter: (items) => {
         const first = Array.isArray(items) ? items[0] : items;
         const p = first ? points[first.dataIndex] : undefined;
-        return p ? `${bucketLabel(p.bucket, locale)}<br/>Net return ${fmt(p.net)}` : "";
+        return p ? `${pointLabel(p, locale)}<br/>Net return ${fmt(p.net)}` : "";
       },
     },
     xAxis: {
       type: "category",
-      data: points.map((p) => bucketLabel(p.bucket, locale)),
+      data: points.map((p) =>
+        isPartial(p) ? `${bucketLabel(p.bucket, locale)}*` : bucketLabel(p.bucket, locale),
+      ),
       boundaryGap: false,
       axisLine: { lineStyle: { color: v.base } },
       axisTick: { show: false },
@@ -429,8 +448,14 @@ function trendOption(
       {
         type: "line",
         name: "Net return",
-        data: points.map((p) => p.net),
-        showSymbol: false,
+        // A partial week is drawn as a hollow point, so it reads as not like the others.
+        data: points.map((p) =>
+          isPartial(p)
+            ? { value: p.net, symbol: "emptyCircle", symbolSize: 8, itemStyle: { color: v.ctx } }
+            : p.net,
+        ),
+        symbol: "none",
+        showAllSymbol: true,
         symbolSize: 10,
         lineStyle: { color: v.main, width: 2 },
         itemStyle: { color: v.main },

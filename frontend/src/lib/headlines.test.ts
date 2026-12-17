@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MINUS } from "./format";
-import { changePhrase, trendHeadline } from "./headlines";
+import { changePhrase, trendHeadline, weekDays } from "./headlines";
 
 const INR = { currency: "INR", locale: "en-IN" };
 
@@ -29,6 +29,21 @@ describe("headlines", () => {
       low: null,
     });
     expect(trendHeadline([], INR, "day").title).toBe("No net return in this period");
+  });
+
+  it("leaves partial weeks out of the low point and the average", () => {
+    const points = [
+      { bucket: "2026-10-26", net: 300, days: 1, of: 7 }, // only 1 November
+      { bucket: "2026-11-02", net: 5000, days: 7, of: 7 },
+      { bucket: "2026-11-09", net: 5100, days: 7, of: 7 },
+      { bucket: "2026-11-16", net: 4900, days: 7, of: 7 },
+      { bucket: "2026-11-30", net: 600, days: 1, of: 7 },
+    ];
+    const h = trendHeadline(points, INR, "week");
+    expect(h).toMatchObject({ title: "Net return averaged ₹5K a week", low: null, average: 5000 });
+    expect(weekDays("2026-11-30", "2026-11-01", "2026-11-30")).toBe(1);
+    expect(weekDays("2026-10-26", "2026-11-01", "2026-11-30")).toBe(1);
+    expect(weekDays("2026-11-09", "2026-11-01", "2026-11-30")).toBe(7);
   });
 
   it("compares with the previous period in words", () => {
