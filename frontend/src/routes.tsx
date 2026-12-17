@@ -4,6 +4,7 @@ import type { RouteObject } from "react-router";
 import { Shell } from "./components/Shell";
 import { AppError } from "./pages/AppError";
 import { ComparePage } from "./pages/Compare";
+import { ConfigPage } from "./pages/Config";
 import { CostsPage } from "./pages/Costs";
 import { NotFoundPage } from "./pages/NotFound";
 import { OverviewPage } from "./pages/Overview";
@@ -19,6 +20,7 @@ export const routes: RouteObject[] = [
       { path: "compare", element: <ComparePage /> },
       { path: "transactions", element: <TransactionsPage /> },
       { path: "costs", element: <CostsPage /> },
+      { path: "config", element: <ConfigPage /> },
       { path: "review", element: <ReviewPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],

@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import date
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from roi_api.db.tables import ConfigRow, ResultRow
 from roi_api.deps import SessionDep
@@ -18,6 +21,7 @@ from roi_api.schemas import (
     PreviewRequest,
     PublishRequest,
     RollbackRequest,
+    ValueRuleUsage,
     VersionDetail,
     VersionInfo,
     totals_out,
@@ -141,6 +145,53 @@ def diff(industry: str, session: SessionDep, a: int = Query(), b: int = Query())
             for c in resolved_diff(ra.resolved, rb.resolved)
         ],
     )
+
+
+@router.get("/{industry}/value-rules", response_model=list[ValueRuleUsage])
+def value_rule_usage(
+    industry: str,
+    session: SessionDep,
+    date_from: Annotated[date | None, Query(alias="from")] = None,
+    date_to: Annotated[date | None, Query(alias="to")] = None,
+) -> list[ValueRuleUsage]:
+    """The live version's value rules, each with how many closed transactions in the
+    window it priced. Moving one constant by d moves net return by exactly count x d,
+    so a slider can show the impact without re-scoring (the full preview is for publish)."""
+    source = store.DbSource(session)
+    _require(source, industry)
+    live = store.live_version(source.published(industry))
+    if live is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{industry} has no live version")
+    f = Filters(industry=industry, date_from=date_from, date_to=date_to)
+    used = {
+        rid: (int(n), float(v or 0.0))
+        for rid, n, v in session.execute(
+            f.apply(
+                select(
+                    ResultRow.value_rule_id,
+                    func.count(ResultRow.id),
+                    func.sum(ResultRow.outcome_value),
+                )
+            )
+            .where(ResultRow.status != "open")
+            .group_by(ResultRow.value_rule_id)
+        )
+    }
+    return [
+        ValueRuleUsage(
+            id=vr.id or "",
+            type=vr.type,
+            outcome=vr.outcome,
+            channel=vr.channel,
+            journey=vr.journey,
+            modality=vr.modality,
+            value=vr.value,
+            constant=not isinstance(vr.value, str),
+            count=used.get(vr.id, (0, 0.0))[0],
+            total=used.get(vr.id, (0, 0.0))[1],
+        )
+        for vr in live.config.value_rules
+    ]
 
 
 @router.get("/{industry}/{version}", response_model=VersionDetail)

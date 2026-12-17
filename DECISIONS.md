@@ -383,3 +383,14 @@ Trade-off: the queue offers only the lean and success-or-wrong as one-click labe
 - **Overview:** "Fix these first" lists the fixes by saving, then flagged days, each linking to its transactions. The daily trend marks the API's anomaly, with its cause, replacing Phase 3's low-point heuristic. Weekly and monthly views keep the heuristic, because anomalies are found on days.
 
 Trade-off: the saving assumes the triggered transactions would perform like the ones already handled the other way, which ignores selection (escalated chats may be easier or harder ones). It is an estimate to rank fixes by, and the copy says "re-scored", not "guaranteed".
+
+**The Config page.**
+- **Versions panel:** what the live version defines (each count opens its list), and the version history with change notes. Any older published version can be rolled back to, after a confirming second click; the rollback publishes it again as a new version and re-scores.
+- **Diff panel:** the live version against the newest draft, or against the previous version, with a Diff / Full file switch.
+- **The slider (the plan's fast path):**
+  - `GET /configs/{industry}/value-rules` returns the live rules with how many closed transactions each priced in the period. This is the one addition to SPEC §13 for the slider.
+  - In the browser, moving one constant from v to v′ moves net return by count × (v′ − v), and penalties by the same where they stay penalties.
+  - "Check" saves the next version as a draft (the live YAML with that one value and the version number changed) and runs the full preview, then shows whether the full re-score agrees. Only then does "Publish" publish it with re-scoring.
+- **New industry from YAML:** paste or upload, validate into a draft (every problem listed), then publish. The industry joins the top-bar select without a restart.
+
+Trade-off: the browser edits one value in YAML text, so it only works for a rule written on one line with an `id`, as every shipped config writes them. Anything else asks the person to edit the YAML. Each check also leaves a draft in the append-only history.

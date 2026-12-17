@@ -128,3 +128,40 @@ def test_a_published_version_never_changes(db: Session, tmp_path: Path):
     problems = err.value.problems
     assert problems[0] == "published versions never change"
     assert any(p.startswith("chatbot@v3:") and "new version" in p for p in problems)
+
+
+def test_value_rule_usage_counts_what_each_rule_priced(client: TestClient):
+    events = [
+        {
+            "event_id": f"e{i}",
+            "transaction_id": f"t{i}",
+            "industry": "ecommerce",
+            "transaction_type": "add_to_cart",
+            "timestamp": "2026-11-03T10:00:00+00:00",
+            "signals": {"cart_updated": True, "cart_value": 100, "status": "completed"},
+        }
+        for i in range(3)
+    ] + [
+        {
+            "event_id": "w1",
+            "transaction_id": "w1",
+            "industry": "ecommerce",
+            "transaction_type": "checkout",
+            "timestamp": "2026-11-03T10:00:00+00:00",
+            "signals": {"item_mismatch": True, "status": "completed"},
+        }
+    ]
+    client.post("/transactions/batch", json=events)
+    rules = client.get(
+        "/configs/ecommerce/value-rules", params={"from": "2026-11-01", "to": "2026-11-30"}
+    ).json()
+    by_id = {r["id"]: r for r in rules}
+    assert (by_id["cart_margin"]["count"], by_id["cart_margin"]["constant"]) == (3, False)
+    assert by_id["cart_margin"]["total"] == pytest.approx(9.0)  # 3% of 100, three times
+    assert (by_id["wrong"]["count"], by_id["wrong"]["value"], by_id["wrong"]["constant"]) == (
+        1,
+        -5,
+        True,
+    )
+    assert by_id["loop"]["count"] == 0
+    assert client.get("/configs/nobody/value-rules").status_code == 404

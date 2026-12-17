@@ -117,3 +117,49 @@ export function useInsights(params: Params) {
     staleTime: MINUTE,
   });
 }
+
+export function useVersions(industry: string) {
+  return useQuery({
+    queryKey: ["versions", industry],
+    queryFn: ({ signal }) =>
+      get<S["VersionInfo"][]>(
+        `/configs/${encodeURIComponent(industry)}/versions`,
+        undefined,
+        signal,
+      ),
+  });
+}
+
+export function useVersion(industry: string, version: number | null | undefined) {
+  return useQuery({
+    queryKey: ["version", industry, version],
+    queryFn: ({ signal }) =>
+      get<S["VersionDetail"]>(
+        `/configs/${encodeURIComponent(industry)}/${version}`,
+        undefined,
+        signal,
+      ),
+    enabled: version != null,
+  });
+}
+
+export function useDiff(industry: string, a: number | null, b: number | null) {
+  return useQuery({
+    queryKey: ["diff", industry, a, b],
+    queryFn: ({ signal }) =>
+      get<S["ConfigDiff"]>(`/configs/${encodeURIComponent(industry)}/diff`, { a, b }, signal),
+    enabled: a != null && b != null && a !== b,
+  });
+}
+
+export function useValueRules(industry: string, params: Params) {
+  return useQuery({
+    queryKey: ["value-rules", industry, params],
+    queryFn: ({ signal }) =>
+      get<S["ValueRuleUsage"][]>(
+        `/configs/${encodeURIComponent(industry)}/value-rules`,
+        params,
+        signal,
+      ),
+  });
+}

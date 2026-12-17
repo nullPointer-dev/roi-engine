@@ -132,6 +132,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/configs/{industry}/value-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Value Rule Usage
+         * @description The live version's value rules, each with how many closed transactions in the
+         *     window it priced. Moving one constant by d moves net return by exactly count x d,
+         *     so a slider can show the impact without re-scoring (the full preview is for publish).
+         */
+        get: operations["value_rule_usage_configs__industry__value_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/configs/{industry}/versions": {
         parameters: {
             query?: never;
@@ -1570,6 +1592,29 @@ export interface components {
             /** Value */
             value: number | string;
         };
+        /** ValueRuleUsage */
+        ValueRuleUsage: {
+            /** Channel */
+            channel: string | null;
+            /** Constant */
+            constant: boolean;
+            /** Count */
+            count: number;
+            /** Id */
+            id: string;
+            /** Journey */
+            journey: string | null;
+            /** Modality */
+            modality: string | null;
+            /** Outcome */
+            outcome: string;
+            /** Total */
+            total: number;
+            /** Type */
+            type: string;
+            /** Value */
+            value: number | string;
+        };
         /** VersionDetail */
         VersionDetail: {
             /** Author */
@@ -1857,6 +1902,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    value_rule_usage_configs__industry__value_rules_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                industry: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValueRuleUsage"][];
                 };
             };
             /** @description Validation Error */

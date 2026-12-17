@@ -61,6 +61,22 @@ class VersionInfo(BaseModel):
     """Transactions re-scored by this publish or rollback, when asked for."""
 
 
+class ValueRuleUsage(BaseModel):
+    id: str
+    type: str
+    outcome: str
+    channel: str | None
+    journey: str | None
+    modality: str | None
+    value: float | str
+    constant: bool
+    """A fixed number, which the slider can move; a formula needs the full preview."""
+    count: int
+    """Closed transactions in the window this rule priced."""
+    total: float
+    """The value or penalty they carry under it."""
+
+
 class VersionDetail(VersionInfo):
     industry: str
     yaml: str

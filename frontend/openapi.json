@@ -3207,6 +3207,92 @@
         "title": "ValueRuleOut",
         "type": "object"
       },
+      "ValueRuleUsage": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "constant": {
+            "title": "Constant",
+            "type": "boolean"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "journey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journey"
+          },
+          "modality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modality"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "outcome",
+          "channel",
+          "journey",
+          "modality",
+          "value",
+          "constant",
+          "count",
+          "total"
+        ],
+        "title": "ValueRuleUsage",
+        "type": "object"
+      },
       "VersionDetail": {
         "properties": {
           "author": {
@@ -3807,6 +3893,87 @@
           }
         },
         "summary": "Rollback",
+        "tags": [
+          "configs"
+        ]
+      }
+    },
+    "/configs/{industry}/value-rules": {
+      "get": {
+        "description": "The live version's value rules, each with how many closed transactions in the\nwindow it priced. Moving one constant by d moves net return by exactly count x d,\nso a slider can show the impact without re-scoring (the full preview is for publish).",
+        "operationId": "value_rule_usage_configs__industry__value_rules_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "industry",
+            "required": true,
+            "schema": {
+              "title": "Industry",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ValueRuleUsage"
+                  },
+                  "title": "Response Value Rule Usage Configs  Industry  Value Rules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Value Rule Usage",
         "tags": [
           "configs"
         ]
