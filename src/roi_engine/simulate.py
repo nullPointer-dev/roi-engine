@@ -400,6 +400,15 @@ def plan_actuals(
     return bills
 
 
+def day_end(last_day: date, timezone: str) -> datetime:
+    """The last instant of `last_day` in `timezone`, as UTC: where a demo window ends.
+
+    The demo is pinned to a date rather than to the clock, so it tells the same
+    story whenever it is seeded."""
+    after = datetime.combine(last_day + timedelta(days=1), time(), ZoneInfo(timezone))
+    return (after - timedelta(microseconds=1)).astimezone(UTC)
+
+
 def completed_periods(start: date, end: date) -> dict[str, float]:
     """Completed months from `start` up to (not including) the month of `end`,
     each with the share of its days that fall on or after `start`."""
@@ -419,6 +428,7 @@ __all__ = [
     "Generated",
     "SimulationConfig",
     "completed_periods",
+    "day_end",
     "paraphrase",
     "plan_actuals",
     "sample",

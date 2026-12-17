@@ -8,21 +8,22 @@ a config tweak cannot silently break the demo.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import UTC, date, datetime
+from datetime import date, timedelta
 from functools import cache
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from roi_api.settings import DEFAULT_DEMO_END_DATE
 from roi_engine import Outcome, group, load_dir, resolve, team_totals, total
 from roi_engine.aggregate import bucket
 from roi_engine.models import Result
 from roi_engine.pipeline import score_batch
-from roi_engine.simulate import completed_periods, plan_actuals, simulate
+from roi_engine.simulate import completed_periods, day_end, plan_actuals, simulate
 from tests.conftest import ROOT
 
-END = datetime(2026, 12, 17, 12, tzinfo=UTC)
 IST = ZoneInfo("Asia/Kolkata")
+LAST_DAY = date.fromisoformat(DEFAULT_DEMO_END_DATE)  # the window `roi seed` uses
 
 
 @cache
@@ -30,13 +31,14 @@ def scored(industry: str, scale: float) -> tuple[Result, ...]:
     source = load_dir(ROOT / "configs")
     versions = [resolve(industry, v, source) for v in source.versions(industry)]
     latest = max(versions, key=lambda v: v.version)
-    generated = simulate(industry, latest.config, end=END, days=90, scale=scale)
-    first = score_batch(generated.events, {industry: versions}, now=END)
-    periods = completed_periods(date(2026, 9, 18), END.date())
+    end = day_end(LAST_DAY, latest.config.timezone)
+    generated = simulate(industry, latest.config, end=end, days=90, scale=scale)
+    first = score_batch(generated.events, {industry: versions}, now=end)
+    periods = completed_periods(LAST_DAY - timedelta(days=89), LAST_DAY)
     bills = plan_actuals(first.results, latest.config, periods=periods, scale=scale)
     return tuple(
         score_batch(
-            generated.events, {industry: versions}, now=END, actuals={industry: bills}
+            generated.events, {industry: versions}, now=end, actuals={industry: bills}
         ).results
     )
 

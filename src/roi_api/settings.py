@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
+
+DEFAULT_DEMO_END_DATE = "2026-12-31"
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +18,8 @@ class Settings:
     seed_scale: float
     sweep_seconds: int
     """How often open transactions are checked for the idle timeout."""
+    demo_end_date: date
+    """The last day of seeded demo data. Pinned, so the demo is the same whenever it runs."""
 
 
 @lru_cache
@@ -24,4 +29,5 @@ def get_settings() -> Settings:
         config_dir=Path(os.environ.get("CONFIG_DIR", "configs")),
         seed_scale=float(os.environ.get("SEED_SCALE", "0.25")),
         sweep_seconds=int(os.environ.get("SWEEP_SECONDS", "60")),
+        demo_end_date=date.fromisoformat(os.environ.get("DEMO_END_DATE", DEFAULT_DEMO_END_DATE)),
     )

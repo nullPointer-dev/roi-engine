@@ -316,9 +316,12 @@ def seed_cmd(
         "data/labelled.jsonl"
     ),
     industry: Annotated[list[str] | None, typer.Option(help="Only these industries.")] = None,
+    end: Annotated[
+        str | None, typer.Option(help="Last day of data, YYYY-MM-DD (default: DEMO_END_DATE).")
+    ] = None,
 ) -> None:
     """Load configs, then generate and score demo data for every industry with a
-    simulation block: 90 days ending now, bills for completed months."""
+    simulation block: 90 days ending on DEMO_END_DATE, bills for completed months."""
     from roi_api.services.seed import seed as run_seed
     from roi_api.settings import get_settings
 
@@ -333,6 +336,7 @@ def seed_cmd(
                 if_empty=if_empty,
                 labelled_path=labelled,
                 industries=industry,
+                end_date=date.fromisoformat(end) if end else get_settings().demo_end_date,
             )
         except ConfigError as exc:
             _fail(exc.render())

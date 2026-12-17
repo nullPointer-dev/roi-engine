@@ -1,5 +1,9 @@
 """Seeding the demo: configs, 90 days of generated traffic, bills, and scored results.
 
+The window ends on a fixed date (`DEMO_END_DATE`, at the end of that day in each
+industry's timezone), not today, so the same seed gives the same data and the same
+stories whenever it runs.
+
 Every industry whose latest published version has a `simulation:` block gets data,
 so an industry added from YAML alone is seeded with no code change. Each month is
 scored on its own: a first pass measures what the month used, `plan_actuals` turns
@@ -14,7 +18,7 @@ import time
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -26,9 +30,10 @@ from roi_api.db.bulk import bulk_insert
 from roi_api.db.tables import ActualRow, AllocationRow, EventRow, table
 from roi_api.services.configs import DbSource, seed_from_dir
 from roi_api.services.scoring import persist
+from roi_api.settings import get_settings
 from roi_engine.config.resolve import ResolvedConfig
 from roi_engine.pipeline import score_batch
-from roi_engine.simulate import completed_periods, plan_actuals, simulate
+from roi_engine.simulate import completed_periods, day_end, plan_actuals, simulate
 
 CHUNK = 5000
 
@@ -87,7 +92,7 @@ def seed(
     scale: float,
     days: int = 90,
     seed_value: int = 7,
-    end: datetime | None = None,
+    end_date: date | None = None,
     if_empty: bool = False,
     labelled_path: Path | None = None,
     industries: Sequence[str] | None = None,
@@ -98,7 +103,7 @@ def seed(
     if if_empty and has_data(session):
         summary.skipped = True
         return summary
-    end = (end or datetime.now(UTC)).astimezone(UTC)
+    last_day = end_date or get_settings().demo_end_date
     versions = DbSource(session).all_published()
     labelled: list[dict[str, Any]] = []
     for industry, vs in sorted(versions.items()):
@@ -108,6 +113,7 @@ def seed(
         if latest is None:
             continue
         cfg = latest.config
+        end = day_end(last_day, cfg.timezone)
         generated = simulate(industry, cfg, end=end, days=days, scale=scale, seed=seed_value)
         insert_events(session, generated.events)
         zone = ZoneInfo(cfg.timezone)

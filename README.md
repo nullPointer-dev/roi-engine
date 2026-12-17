@@ -23,6 +23,9 @@ make run                     # http://localhost:8000/docs
 make lint test bench
 ```
 
+The demo data covers the 90 days ending on `DEMO_END_DATE` (2026-12-31 by default) with a
+fixed random seed, so it shows the same transactions and stories whenever you run it.
+
 ## The problem statement's example, worked through
 
 ```bash

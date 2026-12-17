@@ -190,7 +190,7 @@ Bills scale with SEED_SCALE and are prorated for the partial first month, so per
 
 `tests/engine/test_demo_stories.py` pins every story, so a config tweak can't silently break the demo. Trade-off: the numbers are tuned, not discovered. Every value and penalty is a stated assumption in YAML, which is the point.
 
-**Seeding.** `roi seed` (and `make seed`) loads the configs, then generates 90 days ending now for every industry whose latest version has a simulation block.
+**Seeding.** `roi seed` (and `make seed`) loads the configs, then generates 90 days ending on `DEMO_END_DATE` for every industry whose latest version has a simulation block.
 - **Scoring:** events go in with bulk inserts, and each month is scored on its own. A first pass measures the month's usage, `plan_actuals` turns that into bills for completed months, and a second pass allocates those bills and is persisted with the allocation runs. Memory stays bounded by one month, at any scale.
 - **Labelled set:** the replies are written to `data/labelled.jsonl` for Phase 4.
 - **`--if-empty`:** makes it safe for Docker to seed on every start.
@@ -205,3 +205,5 @@ At SEED_SCALE=0.25 it seeds about 52k transactions and 117k events in about 25 s
 - **Tests on both databases:** the API tests run on SQLite by default and on Postgres when `TEST_DATABASE_URL` is set. CI runs both, and all 41 pass on Postgres locally.
 
 Trade-off: the COPY path is Postgres-only code, but the same tests cover it on both databases.
+
+**Demo window pinned to a date.** The seed's 90 days end on `DEMO_END_DATE` (default 2026-12-31, at the end of that day in each industry's timezone), not today. A reviewer who runs `docker compose up` in January sees the same stories, dates and numbers as the recording and the README, because the RNG seed was already fixed. November stays complete and billed; December stays estimated, because a month only gets bills once the window has passed its end. Trade-off: before 31 December the demo holds future-dated transactions. The few ecommerce transactions still open at the window's end are closed by the idle sweeper only once real time passes them, so a later run differs by those few no-answer results, not by any story.

@@ -21,6 +21,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://roi:${POSTGRES_PASSWORD:-roi}@db:5432/roi
       SEED_SCALE: ${SEED_SCALE:-0.25}
+      DEMO_END_DATE: ${DEMO_END_DATE:-2026-12-31}
     depends_on:
       db:
         condition: service_healthy
