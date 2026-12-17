@@ -307,3 +307,12 @@ Trade-off: Coral's heat fills are transparent by design (the in-cell diverging b
 - **Kept:** the provisional classification stays on the row, so the receipt can say what it would be if it closed now.
 
 Trade-off: an open transaction's ROI is −100% (cost with no value yet). It is shown, but it never enters an outcome's figures.
+
+**Unbilled months are estimated from the latest reconciled rate.** A pool's estimate for a month without a bill now uses the pool's rate from its latest reconciled earlier month (provenance stays `estimated`). The config's `estimate_monthly` is used only for a pool that has never been billed.
+- **Why:** before, December was estimated from config guesses far from the bills (hospital labour ₹6 against ₹18 billed, voice ₹7 against ₹22), so December's ROI looked wildly better than November's.
+- **When it applies:**
+  - The seed carries each month's reconciled rates into the next month.
+  - A bill posted through the API re-estimates every later month that has no bill.
+  - A later month's rate never prices an earlier one.
+
+Trade-off: an estimate inherits last month's capacity use, so a month that is busier or quieter than the last one is mis-estimated until its bill arrives. That is still far closer than a config guess, and the receipt marks every such line as estimated.

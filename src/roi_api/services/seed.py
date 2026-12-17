@@ -124,6 +124,7 @@ def seed(
         for events in by_txn.values():
             first = min(datetime.fromisoformat(e["timestamp"]) for e in events)
             by_period[first.astimezone(zone).strftime("%Y-%m")].extend(events)
+        rates: dict[tuple[str, str], float] = {}
         start = (end - timedelta(days=days - 1)).astimezone(zone).date()
         completed = completed_periods(start, end.astimezone(zone).date())
         for period, events in sorted(by_period.items()):
@@ -148,11 +149,18 @@ def seed(
                             capacity_units=b.capacity_units,
                         )
                     )
+            # A month without bills is estimated from the rates of the months billed before it.
             report = score_batch(
-                events, {industry: vs}, now=end, actuals={industry: bills} if bills else None
+                events,
+                {industry: vs},
+                now=end,
+                actuals={industry: bills} if bills else None,
+                rates={industry: dict(rates)},
             )
             persist(session, report.results, versions, "seed")
             for line in report.reconciliation.get(industry, []):
+                if line.rate is not None and line.method != "measured":
+                    rates[(line.pool, line.period)] = line.rate
                 session.add(
                     AllocationRow(
                         industry=industry,

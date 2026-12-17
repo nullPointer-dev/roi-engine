@@ -142,7 +142,10 @@ def test_stored_rates_price_a_reconciled_period():
         7.5,
     )
     assert by["a"].status is Status.FINAL
-    assert by["b"].status is Status.PROVISIONAL  # December has no rate yet: estimated
+    # December has no bill yet: estimated, at November's reconciled rate
+    assert by["b"].status is Status.PROVISIONAL
+    (dec,) = [ln for ln in by["b"].cost_lines if ln.driver == "staff"]
+    assert (dec.provenance, dec.amount, dec.rate) == (Provenance.ESTIMATED, pytest.approx(30), 7.5)
     # actuals for the same period win over a stored rate
     both = score_batch(
         events,
@@ -153,6 +156,27 @@ def test_stored_rates_price_a_reconciled_period():
     ).results
     a = next(r for r in both if r.transaction_id == "a")
     assert a.labour == pytest.approx(4 * 200 / 100)
+
+
+def test_an_unbilled_month_uses_the_latest_earlier_rate_else_the_config_estimate():
+    versions = {"alpha": [cfg("alpha", 1, "2026-01-01")]}
+    dec = [ev("d", "alpha", 10, month=12, minutes_used=4)]
+    rates = {"alpha": {("payroll", "2026-10"): 5.0, ("payroll", "2026-11"): 7.5}}
+    (r,) = score_batch(dec, versions, now=NOW, rates=rates).results
+    (line,) = [ln for ln in r.cost_lines if ln.driver == "staff"]
+    assert (line.provenance, line.rate) == (Provenance.ESTIMATED, 7.5)  # the latest, not October
+    # a later month's rate never prices an earlier month, and a pool never billed keeps the
+    # config estimate
+    nov = [ev("n", "alpha", 10, minutes_used=4)]
+    (early,) = score_batch(
+        nov, versions, now=NOW, rates={"alpha": {("payroll", "2026-12"): 99.0}}
+    ).results
+    (plain,) = score_batch(nov, versions, now=NOW).results
+    assert early.labour == pytest.approx(plain.labour)
+    assert (
+        next(ln for ln in plain.cost_lines if ln.driver == "staff").provenance
+        is Provenance.ESTIMATED
+    )
 
 
 def test_a_human_label_overrides_classification():

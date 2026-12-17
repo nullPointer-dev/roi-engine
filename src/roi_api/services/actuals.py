@@ -82,7 +82,26 @@ def record(
     touched = sorted({(a.industry, a.period) for a in items})
     for industry, period in touched:
         reallocate(session, industry, period, true_up=true_up, now=now, source=source)
+    # Later months without bills are estimated from the latest reconciled rates: re-estimate them.
+    for industry in sorted({i for i, _ in touched}):
+        first = min(p for i, p in touched if i == industry)
+        for period in unbilled_after(session, industry, first):
+            reallocate(session, industry, period, now=now, source=source)
     return touched
+
+
+def unbilled_after(session: Session, industry: str, period: str) -> list[str]:
+    """Periods after `period` that hold transactions but no bills yet."""
+    billed = {
+        p
+        for (p,) in session.execute(select(ActualRow.period).where(ActualRow.industry == industry))
+    }
+    held = session.execute(
+        select(TransactionRow.period)
+        .where(TransactionRow.industry == industry, TransactionRow.period > period)
+        .distinct()
+    )
+    return sorted(p for (p,) in held if p and p not in billed)
 
 
 def latest_actuals(session: Session, industry: str, period: str) -> list[Actual]:

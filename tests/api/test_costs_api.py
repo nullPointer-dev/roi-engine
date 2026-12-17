@@ -151,6 +151,25 @@ def test_true_up_matches_the_bill(client: TestClient, db: Session, november):
     assert lines(db, current(db, "b"))["l1_time"].amount == pytest.approx(1000 * 10 / 13.2)
 
 
+def test_a_bill_re_estimates_later_unbilled_months_at_its_rate(client: TestClient, db: Session):
+    december = ev("dec", 1, l1_minutes=2)
+    december["timestamp"] = datetime(2026, 12, 2, 6, tzinfo=UTC).isoformat()
+    client.post("/transactions/batch", json=[ev("nov", 20, l1_minutes=3), december])
+    before = lines(db, current(db, "dec"))["l1_time"]
+    assert before.provenance == "estimated"  # from the config estimate: no bill anywhere yet
+    bill = {
+        "industry": "chatbot",
+        "period": "2026-11",
+        "pool": "support_l1_payroll",
+        "amount": 310_000,
+        "capacity_units": 36_900,
+    }
+    assert client.post("/actuals", json=[bill]).status_code == 201
+    after = lines(db, current(db, "dec"))["l1_time"]
+    assert after.provenance == "estimated"  # still no December bill
+    assert (after.rate, after.amount) == (pytest.approx(RATE), pytest.approx(2 * RATE))
+
+
 def test_true_up_endpoint_reruns_the_stored_bills(client: TestClient, db: Session, november):
     bill = {
         "industry": "chatbot",

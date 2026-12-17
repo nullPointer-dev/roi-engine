@@ -199,7 +199,12 @@ def _pool_owner(cc: CompiledConfig, pool_name: str) -> tuple[Any, Any] | None:
 
 
 def _allocated_line(
-    s: _Scored, pool_name: str, amount: float, units: float, rate: float | None
+    s: _Scored,
+    pool_name: str,
+    amount: float,
+    units: float,
+    rate: float | None,
+    provenance: Provenance = Provenance.ALLOCATED,
 ) -> CostLine | None:
     found = _pool_owner(s.cc, pool_name)
     if found is None or not amount:
@@ -209,7 +214,7 @@ def _allocated_line(
         s.cc,
         driver=driver.name,
         category=driver.category,
-        provenance=Provenance.ALLOCATED,
+        provenance=provenance,
         owner=driver.owner_team or pool.owner_team or s.txn.team,
         amount=amount,
         currency=None,
@@ -290,16 +295,34 @@ def _apply_actuals(
 def _apply_rates(
     scored: Sequence[_Scored], rates: Mapping[RateKey, float], skip: set[RateKey]
 ) -> None:
-    """Price allocated lines at a rate set when the period was reconciled earlier."""
+    """Price allocated lines from stored rates.
+
+    A period reconciled earlier prices its late arrivals at its own rate (allocated).
+    A period with no bill yet is estimated at the pool's latest reconciled rate from an
+    earlier period, which tracks what the bills actually say far better than the
+    config's estimate; the config estimate stays only for a pool never billed."""
+    by_pool: dict[str, list[tuple[str, float]]] = defaultdict(list)
+    for (pool_name, period), rate in rates.items():
+        by_pool[pool_name].append((period, rate))
+    for history in by_pool.values():
+        history.sort()
     for m in scored:
         for pool_name in m.cc.pool_driver:
             key = (pool_name, m.period)
-            if key in skip or key not in rates:
+            if key in skip:
                 continue
+            if key in rates:
+                rate, provenance = rates[key], Provenance.ALLOCATED
+            else:
+                earlier = [r for period, r in by_pool.get(pool_name, []) if period < m.period]
+                if not earlier:
+                    continue  # never billed: keep the config estimate
+                rate, provenance = earlier[-1], Provenance.ESTIMATED
             units = pool_units(m.cc.pools[pool_name], m.ctx)
-            rate = rates[key]
             _replace_pool_line(
-                m, pool_name, _allocated_line(m, pool_name, units * rate, units, rate)
+                m,
+                pool_name,
+                _allocated_line(m, pool_name, units * rate, units, rate, provenance),
             )
 
 
