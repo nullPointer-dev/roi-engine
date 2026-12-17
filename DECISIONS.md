@@ -344,3 +344,21 @@ Trade-off: live mode's new transactions are dated by the wall clock, after the s
 - **Effect on the demo:** on the seeded data, embeddings and difflib agree to within a few transactions per industry (chatbot loops 4,744 against 4,778), so the planted stories hold.
 
 Trade-off: the image grows by the CPU build of PyTorch (several hundred MB) for a feature difflib approximates, but the approximation fails on real paraphrases.
+
+**The wrong classifier and its evaluation.**
+- **Classifier:** `ml/text.py` is TF-IDF (words and word pairs, digits masked) plus logistic regression, one model per industry, deciding success against wrong from the reply named in `signals.ml_text`. An industry without a model abstains, so its rules stand as written.
+- **Training:** `scripts/train.py` trains on labelled replies from the demo generator, leaving out a stable quarter of the templates, and saves `models/<industry>.joblib` (committed: small, and Docker needs no training step).
+- **Evaluation:** `scripts/evaluate.py` runs the whole chain (rules, loop detection and the classifier) on held-out transactions and compares each with its true outcome. Truth comes from a new optional `outcome` on each simulation recipe. Accuracy, macro F1, per-class precision, recall and F1, and the confusion matrix go to `models/metrics.json`, which `GET /ml/metrics` serves with live counts of who decided outcomes.
+- **Chatbot result:** on 9,359 held-out transactions, 94.2% accuracy, 0.90 macro F1, and 0.89 recall on wrong answers it has never seen the template of.
+- **Other industries:** e-commerce, hospital and voice have about 27 wrong replies each and only reply-level truth, so their wrong recall is 0. Fixing that means new versions of those configs.
+
+**Chatbot v4.** Loops stay costlier than wrong outcomes, as in the problem statement ($10 against $5): wrong and misrouted fall from −250 and −180 to −45, loops stay −90 (−130 on voice). The classifier now catches wrong answers that used to count as successes, so values were re-set:
+- a bot answer is worth 40 to 113 by type, and a person's resolution is priced separately (42 to 90, `resolved_by_agent`);
+- Support L1 payroll rises to ₹3.40L;
+- 24 wrong-answer replies replace 10.
+
+At the demo's scale November reads: ROI 103% (design 106%), Support L1 −29% (−30%), L2 −15% (−15%), AI platform +400% (+379%), Platform +471% (+429%). Refunds lose money overall, and AI then a person beats AI alone. The story tests now score with the trained classifier, as the dashboard does.
+
+**Re-scoring fallback transactions:** `roi rescore INDUSTRY --only-fallback` re-scores every transaction the fallback decided, now that a classifier can read them. A fresh seed scores with the classifier from the start.
+
+Trade-off: the classifier reads the reply alone, so an on-topic but wrong reply (a delivery date that is simply false) is beyond it. The low-confidence ones go to review, which is the point of the queue.

@@ -15,6 +15,9 @@ from roi_engine.config.resolve import ResolvedConfig, resolve_document
 # Tests score with difflib: deterministic, and no model download. The embedding path
 # has its own tests with a stand-in encoder.
 os.environ.setdefault("EMBEDDINGS", "off")
+# API tests score without the trained classifiers, so their rules decide as written;
+# the classifier has its own tests.
+os.environ.setdefault("MODELS_DIR", str(Path(__file__).resolve().parent / "no-models"))
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "problem_statement"

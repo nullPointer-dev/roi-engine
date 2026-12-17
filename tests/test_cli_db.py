@@ -46,6 +46,7 @@ def test_cli_publish_rollback_and_rescore(database: Path):
     assert "re-scored 0 ecommerce" in run(
         "rescore", "ecommerce", "--from", "2026-11-01", "--to", "2026-11-30"
     )
+    assert "re-scored 0 ecommerce" in run("rescore", "ecommerce", "--only-fallback")
 
 
 def test_cli_errors(database: Path):

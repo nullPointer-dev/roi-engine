@@ -224,6 +224,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ml/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ml Metrics
+         * @description Per-class precision, recall and F1, accuracy, macro F1 and the confusion matrix
+         *     on the held-out set, plus, for the filtered transactions, who decided them.
+         */
+        get: operations["ml_metrics_ml_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reconciliation": {
         parameters: {
             query?: never;
@@ -524,6 +545,17 @@ export interface components {
              */
             file: string;
         };
+        /** ClassMetric */
+        ClassMetric: {
+            /** F1 */
+            f1: number;
+            /** Precision */
+            precision: number;
+            /** Recall */
+            recall: number;
+            /** Support */
+            support: number;
+        };
         /** ConfigDiff */
         ConfigDiff: {
             /** A */
@@ -669,6 +701,38 @@ export interface components {
             weeks: string[];
         };
         /**
+         * Evaluation
+         * @description The whole classification chain on the held-out set (scripts/evaluate.py).
+         */
+        Evaluation: {
+            /** Accuracy */
+            accuracy: number;
+            /** Confusion */
+            confusion: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Decided By */
+            decided_by: {
+                [key: string]: number;
+            };
+            /** Held Out Templates */
+            held_out_templates: number;
+            /** Loop Similarity */
+            loop_similarity: string;
+            /** Macro F1 */
+            macro_f1: number;
+            /** Model */
+            model: string;
+            /** Per Class */
+            per_class: {
+                [key: string]: components["schemas"]["ClassMetric"];
+            };
+            /** Transactions */
+            transactions: number;
+        };
+        /**
          * Event
          * @description One step of work. `event_id` is the idempotency key.
          */
@@ -800,6 +864,20 @@ export interface components {
             results: components["schemas"]["ResultBrief"][];
             /** Transactions */
             transactions: number;
+        };
+        /** MlMetricsOut */
+        MlMetricsOut: {
+            /** Decided By */
+            decided_by: {
+                [key: string]: number;
+            };
+            evaluation: components["schemas"]["Evaluation"] | null;
+            /** Industry */
+            industry: string;
+            /** Labels */
+            labels: number;
+            /** Needs Review */
+            needs_review: number;
         };
         /** NewConfig */
         NewConfig: {
@@ -1787,6 +1865,57 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    ml_metrics_ml_metrics_get: {
+        parameters: {
+            query: {
+                industry: string;
+                journey?: string | null;
+                channel?: string | null;
+                /** @description Has a cost line owned by this team. */
+                team?: string | null;
+                primary_team?: string | null;
+                transaction_type?: string | null;
+                outcome?: string | null;
+                custom_label?: string | null;
+                status?: string | null;
+                method?: string | null;
+                handling_mode?: string | null;
+                modality?: string | null;
+                /** @description The Monday a week starts on. */
+                week?: string | null;
+                /** @description YYYY-MM */
+                month?: string | null;
+                from?: string | null;
+                to?: string | null;
+                /** @description Transaction id prefix. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MlMetricsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

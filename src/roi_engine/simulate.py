@@ -154,6 +154,9 @@ class Generated:
     events: list[dict[str, Any]] = field(default_factory=list)
     labelled: list[dict[str, Any]] = field(default_factory=list)
     """Reply texts with the outcome they were written to show, for the classifier."""
+    truth: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Per transaction: the outcome its recipe was written to produce, and its reply's
+    template (if any), for evaluating the whole classification chain."""
     transactions: int = 0
 
 
@@ -257,6 +260,13 @@ def simulate(
             out.transactions += 1
             if label is not None:
                 out.labelled.append(label)
+            truth = recipe.outcome or recipe.label
+            if truth is not None:
+                out.truth[txn_id] = {
+                    "outcome": truth,
+                    "template": label["template"] if label else None,
+                    "recipe": name,
+                }
     return out
 
 

@@ -1,0 +1,323 @@
+{
+  "chatbot": {
+    "accuracy": 0.9418,
+    "confusion": {
+      "errored": {
+        "errored": 194,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 1220,
+        "no_answer": 0,
+        "success": 10,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 367,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 6714,
+        "wrong": 497
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 38,
+        "wrong": 319
+      }
+    },
+    "decided_by": {
+      "ml": 0.6626,
+      "rule": 0.3374
+    },
+    "held_out_templates": 16,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.9002,
+    "model": "TF-IDF and logistic regression",
+    "per_class": {
+      "errored": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 194
+      },
+      "looped": {
+        "f1": 0.9959,
+        "precision": 1.0,
+        "recall": 0.9919,
+        "support": 1230
+      },
+      "no_answer": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 367
+      },
+      "success": {
+        "f1": 0.961,
+        "precision": 0.9929,
+        "recall": 0.9311,
+        "support": 7211
+      },
+      "wrong": {
+        "f1": 0.5439,
+        "precision": 0.3909,
+        "recall": 0.8936,
+        "support": 357
+      }
+    },
+    "transactions": 9359
+  },
+  "ecommerce": {
+    "accuracy": 0.9548,
+    "confusion": {
+      "errored": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 169,
+        "wrong": 2
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 6,
+        "wrong": 0
+      }
+    },
+    "decided_by": {
+      "ml": 1.0
+    },
+    "held_out_templates": 4,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.4884,
+    "model": "TF-IDF and logistic regression",
+    "per_class": {
+      "errored": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "looped": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "no_answer": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "success": {
+        "f1": 0.9769,
+        "precision": 0.9657,
+        "recall": 0.9883,
+        "support": 171
+      },
+      "wrong": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 6
+      }
+    },
+    "transactions": 177
+  },
+  "hospital_admin": {
+    "accuracy": 0.9989,
+    "confusion": {
+      "errored": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 928,
+        "wrong": 0
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 1,
+        "wrong": 0
+      }
+    },
+    "decided_by": {
+      "ml": 1.0
+    },
+    "held_out_templates": 9,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.4998,
+    "model": "TF-IDF and logistic regression",
+    "per_class": {
+      "errored": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "looped": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "no_answer": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "success": {
+        "f1": 0.9995,
+        "precision": 0.9989,
+        "recall": 1.0,
+        "support": 928
+      },
+      "wrong": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 1
+      }
+    },
+    "transactions": 929
+  },
+  "voice_agent": {
+    "accuracy": 0.9361,
+    "confusion": {
+      "errored": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 337,
+        "wrong": 0
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 23,
+        "wrong": 0
+      }
+    },
+    "decided_by": {
+      "ml": 1.0
+    },
+    "held_out_templates": 5,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.4835,
+    "model": "TF-IDF and logistic regression",
+    "per_class": {
+      "errored": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "looped": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "no_answer": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "success": {
+        "f1": 0.967,
+        "precision": 0.9361,
+        "recall": 1.0,
+        "support": 337
+      },
+      "wrong": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 23
+      }
+    },
+    "transactions": 360
+  }
+}

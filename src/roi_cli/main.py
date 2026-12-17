@@ -267,7 +267,12 @@ def rollback_cmd(
 
 
 def _rescore(
-    session: Session, industry: str, start: date | None, end: date | None, trigger: str
+    session: Session,
+    industry: str,
+    start: date | None,
+    end: date | None,
+    trigger: str,
+    method: str | None = None,
 ) -> None:
     from sqlalchemy import select
 
@@ -275,7 +280,7 @@ def _rescore(
     from roi_api.services import scoring
     from roi_api.services.filters import Filters
 
-    f = Filters(industry=industry, date_from=start, date_to=end)
+    f = Filters(industry=industry, date_from=start, date_to=end, method=method)
     keys = [
         (t, x)
         for t, x in session.execute(f.apply(select(ResultRow.tenant, ResultRow.transaction_id)))
@@ -291,6 +296,13 @@ def rescore_cmd(
         str | None, typer.Option("--from", help="First local day, YYYY-MM-DD.")
     ] = None,
     date_to: Annotated[str | None, typer.Option("--to", help="Last local day, YYYY-MM-DD.")] = None,
+    only_fallback: Annotated[
+        bool,
+        typer.Option(
+            "--only-fallback",
+            help="Only transactions the fallback decided, e.g. once a classifier can read them.",
+        ),
+    ] = False,
 ) -> None:
     """Re-score stored transactions under the versions now in effect (history kept)."""
     with _session() as session:
@@ -300,6 +312,7 @@ def rescore_cmd(
             date.fromisoformat(date_from) if date_from else None,
             date.fromisoformat(date_to) if date_to else None,
             "rescore",
+            method="fallback" if only_fallback else None,
         )
 
 

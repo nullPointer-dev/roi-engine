@@ -13,6 +13,7 @@ COPY configs ./configs
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY scripts ./scripts
+COPY models ./models
 RUN uv sync --frozen --no-dev --extra api --extra cli --extra ml
 
 ENV PATH="/app/.venv/bin:$PATH" HF_HOME=/app/.cache/huggingface

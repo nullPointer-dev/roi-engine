@@ -41,6 +41,13 @@ class Recipe(_Strict):
     label: Literal["success", "wrong"] | None = Field(
         default=None, description="Adds the reply text to the labelled set for the classifier."
     )
+    outcome: str | None = Field(
+        default=None,
+        description=(
+            "The outcome this recipe is written to produce (canonical or a custom label): "
+            "ground truth for evaluating the whole classification chain on a hold-out set."
+        ),
+    )
 
 
 class TypeSpec(_Strict):

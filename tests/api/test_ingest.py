@@ -116,7 +116,8 @@ def test_each_event_is_scored_with_its_own_industrys_config(client: TestClient, 
         by["shop1"]["industry"] == "ecommerce" and by["shop1"]["outcome_value"] == 3.0
     )  # USD, 3% of 100
     assert (
-        by["bot1"]["industry"] == "chatbot" and by["bot1"]["outcome_value"] == 45
+        by["bot1"]["industry"] == "chatbot"
+        and by["bot1"]["outcome_value"] == 62  # chatbot v4: a bot-answered order
     )  # INR, chatbot v3
     rows = {r.transaction_id: r for r in db.scalars(select(ResultRow))}
     assert rows["shop1"].config_name == "ecommerce" and rows["bot1"].config_name == "chatbot"

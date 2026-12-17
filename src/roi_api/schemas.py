@@ -445,6 +445,42 @@ class DataQualityOut(BaseModel):
     duplicates_ignored: int
 
 
+# ------------------------------------------------------------------ ml
+
+
+class ClassMetric(BaseModel):
+    precision: float
+    recall: float
+    f1: float
+    support: int
+
+
+class Evaluation(BaseModel):
+    """The whole classification chain on the held-out set (scripts/evaluate.py)."""
+
+    transactions: int
+    accuracy: float
+    macro_f1: float
+    per_class: dict[str, ClassMetric]
+    confusion: dict[str, dict[str, int]]
+    """Rows are the true outcome, columns what was decided."""
+    decided_by: dict[str, float]
+    model: str
+    loop_similarity: str
+    held_out_templates: int
+
+
+class MlMetricsOut(BaseModel):
+    industry: str
+    evaluation: Evaluation | None
+    """None until a model is trained and evaluated for the industry."""
+    decided_by: dict[str, int]
+    """Live: how many current results each method decided (rule, ml, human, fallback)."""
+    needs_review: int
+    labels: int
+    """People's labels so far: each one re-scores ROI and joins the training set."""
+
+
 # ------------------------------------------------------------------ preview
 
 

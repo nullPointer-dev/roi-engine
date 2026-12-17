@@ -33,7 +33,7 @@ from roi_api.db.tables import (
     table,
 )
 from roi_api.services.configs import DbSource
-from roi_api.services.ml import similarity
+from roi_api.services.ml import classifier, similarity
 from roi_engine.aggregate import bucket
 from roi_engine.config.resolve import ResolvedConfig
 from roi_engine.models import Event, Result, State
@@ -301,6 +301,7 @@ def rescore(
             rates=load_rates(session, industries),
             labels=load_labels(session, part),
             similarity=similarity(),
+            classifier=classifier(),
         )
         persist(session, batch.results, versions, trigger)
         report.results.extend(batch.results)

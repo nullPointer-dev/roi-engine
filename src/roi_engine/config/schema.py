@@ -338,6 +338,15 @@ class IndustryConfig(Strict):
                 errors.append(f"value_rules[{i}]: unknown transaction type {vr.type!r}")
         _unique([v.id for v in self.value_rules], "value rule id", errors)
 
+        if self.simulation is not None:
+            for tname, spec in self.simulation.types.items():
+                for rname, recipe in spec.recipes.items():
+                    if recipe.outcome is not None and recipe.outcome not in labels:
+                        errors.append(
+                            f"simulation.types.{tname}.recipes.{rname}: "
+                            f"unknown outcome {recipe.outcome!r}"
+                        )
+
         pools = {p.name: p for p in self.cost_pools}
         _unique([p.name for p in self.cost_pools], "cost pool", errors)
         _unique([d.name for d in self.cost_drivers], "cost driver", errors)

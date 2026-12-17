@@ -18,7 +18,7 @@ from roi_api.db.tables import ResultRow
 from roi_api.services.aggregates import group, totals
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters
-from roi_api.services.ml import similarity
+from roi_api.services.ml import classifier, similarity
 from roi_api.services.scoring import load_events, load_labels, load_rates
 from roi_engine.aggregate import Totals
 from roi_engine.config import ConfigError, parse_document, resolve_document
@@ -94,6 +94,7 @@ def preview(
         rates=load_rates(session, [industry]),
         labels=load_labels(session, keys),
         similarity=similarity(),
+        classifier=classifier(),
     )
     draft_total = Totals()
     draft_by: dict[str, Totals] = defaultdict(Totals)

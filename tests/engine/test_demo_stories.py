@@ -17,12 +17,14 @@ import pytest
 from roi_api.settings import DEFAULT_DEMO_END_DATE
 from roi_engine import Outcome, group, load_dir, resolve, team_totals, total
 from roi_engine.aggregate import bucket
+from roi_engine.ml.text import load as load_models
 from roi_engine.models import Result, Status
 from roi_engine.pipeline import score_batch
 from roi_engine.simulate import completed_periods, day_end, plan_actuals, simulate
 from tests.conftest import ROOT
 
 IST = ZoneInfo("Asia/Kolkata")
+CLASSIFIER = load_models(ROOT / "models")
 LAST_DAY = date.fromisoformat(DEFAULT_DEMO_END_DATE)  # the window `roi seed` uses
 
 
@@ -33,12 +35,18 @@ def scored(industry: str, scale: float) -> tuple[Result, ...]:
     latest = max(versions, key=lambda v: v.version)
     end = day_end(LAST_DAY, latest.config.timezone)
     generated = simulate(industry, latest.config, end=end, days=90, scale=scale)
-    first = score_batch(generated.events, {industry: versions}, now=end)
+    # Scored like the dashboard: with the trained classifier (models/), so wrong
+    # answers are caught as they are in the demo.
+    first = score_batch(generated.events, {industry: versions}, now=end, classifier=CLASSIFIER)
     periods = completed_periods(LAST_DAY - timedelta(days=89), LAST_DAY)
     bills = plan_actuals(first.results, latest.config, periods=periods, scale=scale)
     return tuple(
         score_batch(
-            generated.events, {industry: versions}, now=end, actuals={industry: bills}
+            generated.events,
+            {industry: versions},
+            now=end,
+            actuals={industry: bills},
+            classifier=CLASSIFIER,
         ).results
     )
 

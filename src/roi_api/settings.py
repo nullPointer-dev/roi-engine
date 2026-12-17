@@ -20,6 +20,8 @@ class Settings:
     """How often open transactions are checked for the idle timeout."""
     demo_end_date: date
     """The last day of seeded demo data. Pinned, so the demo is the same whenever it runs."""
+    models_dir: Path
+    """The trained classifiers (<industry>.joblib) and their evaluation (metrics.json)."""
 
 
 @lru_cache
@@ -30,4 +32,5 @@ def get_settings() -> Settings:
         seed_scale=float(os.environ.get("SEED_SCALE", "0.25")),
         sweep_seconds=int(os.environ.get("SWEEP_SECONDS", "60")),
         demo_end_date=date.fromisoformat(os.environ.get("DEMO_END_DATE", DEFAULT_DEMO_END_DATE)),
+        models_dir=Path(os.environ.get("MODELS_DIR", "models")),
     )

@@ -944,6 +944,19 @@
           "default": null,
           "description": "Adds the reply text to the labelled set for the classifier.",
           "title": "Label"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The outcome this recipe is written to produce (canonical or a custom label): ground truth for evaluating the whole classification chain on a hold-out set.",
+          "title": "Outcome"
         }
       },
       "required": [
