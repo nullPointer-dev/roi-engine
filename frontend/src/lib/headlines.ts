@@ -3,7 +3,7 @@
  * so it is true for whichever industry and period is on screen.
  */
 import { bucketLabel, dayLabel } from "./dates";
-import { money, percent, type Money } from "./format";
+import { money, NO_SCALE, percent, scaleFor, type Money } from "./format";
 
 /** "Down 12.4% on October", or null when there is nothing to compare with. */
 export function changePhrase(
@@ -73,9 +73,16 @@ export function trendHeadline(
   };
 }
 
-/** Money in a title: whole units once a figure passes 100, so "−₹658", not "−₹658.45". */
+/**
+ * Money in a title, short: its own compact unit from a thousand ("₹9.6K", "₹1.12L"),
+ * whole units from a hundred ("−₹658"), exact below that.
+ */
 export function headlineMoney(value: number, m: Money): string {
-  return money(value, m, Math.abs(value) >= 100 ? { digits: Math.abs(value) >= 1000 ? 2 : 0 } : {});
+  const abs = Math.abs(value);
+  if (abs >= 1000) {
+    return money(value, m, { scale: scaleFor([value], m.locale, 1000), compact: true });
+  }
+  return money(value, m, abs >= 100 ? { digits: 0, scale: NO_SCALE } : { scale: NO_SCALE });
 }
 
 /**

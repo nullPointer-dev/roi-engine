@@ -23,7 +23,7 @@ import { Statement } from "../components/Statement";
 import { EmptyState, Region, SkeletonBlock } from "../components/states";
 import { UploadEvents } from "../components/UploadEvents";
 import { bucketLabel, monthName, previousMonth, rangeLabel } from "../lib/dates";
-import { amount, count, money, percent, scaleFor, unitName } from "../lib/format";
+import { amount, count, money, NO_SCALE, percent, scaleFor, unitName } from "../lib/format";
 import { type Bucket, BUCKETS, useGlobal } from "../lib/global";
 import {
   changePhrase,
@@ -202,8 +202,11 @@ function StatementBody({ s, before }: { s: S["SummaryOut"]; before: string }) {
       <StatRow
         items={[
           { label: "ROI", value: percent(t.roi, g.money.locale) || "None" },
-          { label: "Cost to serve", value: money(t.cost, g.money) },
-          { label: "Cost per success", value: money(t.cost_per_success, g.money) || "None" },
+          { label: "Cost to serve", value: money(t.cost, g.money, { scale }) },
+          {
+            label: "Cost per success",
+            value: money(t.cost_per_success, g.money, { scale: NO_SCALE }) || "None",
+          },
           {
             label: "Transactions",
             value: <Link to={g.linkTo("/transactions")}>{count(t.count, g.money.locale)}</Link>,
@@ -380,7 +383,7 @@ function TrendPanel({ month }: { month: string }) {
                 {points.map((p) => (
                   <tr key={p.bucket}>
                     <th scope="row">{pointLabel(p, g.money.locale)}</th>
-                    <td>{money(p.net, g.money)}</td>
+                    <td>{money(p.net, g.money, { scale })}</td>
                   </tr>
                 ))}
               </tbody>

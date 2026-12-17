@@ -6,10 +6,12 @@ const INR = { currency: "INR", locale: "en-IN" };
 const USD = { currency: "USD", locale: "en-US" };
 
 describe("money", () => {
-  it("uses the locale's own units: lakh in en-IN, thousands and millions in en-US", () => {
+  it("uses the locale's own units from 100,000: lakh in en-IN, millions in en-US", () => {
     expect(money(1891000, INR)).toBe("₹18.91L");
-    expect(money(46000, INR)).toBe("₹46K");
+    expect(money(160000, INR)).toBe("₹1.60L"); // two decimals, so it lines up with ₹1.54L
     expect(money(1891000, USD)).toBe("$1.89M");
+    expect(money(46000, INR)).toBe("₹46,000.00"); // below 100,000: plain units
+    expect(money(-110.23, USD)).toBe(`${MINUS}$110.23`); // never "−$0.11K"
     expect(money(1, USD)).toBe("$1.00");
   });
 
@@ -30,11 +32,12 @@ describe("money", () => {
     expect(money(54000, INR, { scale })).toBe("₹0.54L");
     expect(amount(310000, "en-IN", scale)).toBe("3.10");
     expect(unitName(scale, INR)).toBe("₹ lakh");
-    expect(unitName(scaleFor([7310], "en-US"), USD)).toBe("$ thousands");
+    expect(unitName(scaleFor([731000], "en-US"), USD)).toBe("$ thousands");
+    expect(unitName(scaleFor([7310], "en-US"), USD)).toBe("$");
   });
 
   it("has no unit below a thousand and returns nothing for no value", () => {
-    expect(scaleFor([999, -12], "en-IN").suffix).toBe("");
+    expect(scaleFor([99_999, -12], "en-IN").suffix).toBe("");
     expect(money(null, INR)).toBe("");
     expect(money(Number.NaN, INR)).toBe("");
   });

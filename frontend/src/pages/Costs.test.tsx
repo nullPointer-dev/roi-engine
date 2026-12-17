@@ -49,7 +49,7 @@ describe("costs", () => {
     serve();
     renderApp("/costs?industry=alpha_ops&period=2026-11");
     const heading = await screen.findByRole("heading", { name: /is idle capacity$/ });
-    expect(heading).toHaveTextContent("₹0.50K of Team L1 payroll is idle capacity");
+    expect(heading).toHaveTextContent("₹500.00 of Team L1 payroll is idle capacity");
     const recon = screen.getByRole("region", { name: heading.textContent ?? "" });
     expect(within(recon).getByText("Final, reconciled to bills")).toBeInTheDocument();
     expect(within(recon).getByText("capacity, by handle_minutes")).toBeInTheDocument();

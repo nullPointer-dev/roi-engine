@@ -20,14 +20,22 @@ function withMinus(parts: Intl.NumberFormatPart[]): string {
   return parts.map((p) => (p.type === "minusSign" ? MINUS : p.value)).join("");
 }
 
+/** Below this, a panel's figures read in plain units: "$3,704.12", not "$3.70K". */
+export const COMPACT_FROM = 100_000;
+
 /**
  * The compact unit the locale would use for the largest figure: L or Cr for en-IN,
- * K, M or B for en-US. Below a thousand there is no unit.
+ * K, M or B for en-US. Below `from` (100,000 for a panel) there is no unit, so small
+ * figures never read as fractions of a unit ("−$0.11K").
  */
-export function scaleFor(values: Iterable<number | null | undefined>, locale: string): Scale {
+export function scaleFor(
+  values: Iterable<number | null | undefined>,
+  locale: string,
+  from: number = COMPACT_FROM,
+): Scale {
   let max = 0;
   for (const v of values) if (v != null && Number.isFinite(v)) max = Math.max(max, Math.abs(v));
-  if (max < 1000) return NO_SCALE;
+  if (max < Math.max(from, 1000)) return NO_SCALE;
   const parts = new Intl.NumberFormat(locale, {
     notation: "compact",
     maximumFractionDigits: 6,
@@ -54,6 +62,8 @@ type MoneyOptions = {
   scale?: Scale;
   /** Fraction digits; defaults to 2. */
   digits?: number;
+  /** For titles: drop trailing zeros ("₹9.6K"). */
+  compact?: boolean;
 };
 
 /** A currency amount: "₹18.91L", "−₹158.48", "+$1.00". */
@@ -61,9 +71,9 @@ export function money(value: number | null | undefined, m: Money, opts: MoneyOpt
   if (value == null || !Number.isFinite(value)) return "";
   const scale = opts.scale ?? scaleFor([value], m.locale);
   const digits = opts.digits ?? 2;
-  // A figure on its own drops trailing zeros in its unit ("₹46K"); a shared unit keeps
-  // them so a column lines up ("₹0.54L" under "₹18.91L").
-  const minimum = scale.suffix && !opts.scale ? 0 : digits;
+  // Two decimals throughout, so figures in a panel line up ("₹1.60L" beside "₹1.54L");
+  // only titles drop trailing zeros (`compact`).
+  const minimum = opts.compact ? 0 : digits;
   const fmt = new Intl.NumberFormat(m.locale, {
     style: "currency",
     currency: m.currency,
