@@ -19,6 +19,8 @@ describe("dates", () => {
   it("labels periods in the locale", () => {
     expect(monthLabel("2026-11", "en-IN")).toBe("November 2026");
     expect(rangeLabel("2026-11-01", "2026-11-30", "en-IN")).toBe("1 to 30 November 2026");
+    expect(rangeLabel("2026-11-01", "2026-11-30", "en-US")).toBe("November 1 to 30, 2026");
+    expect(rangeLabel("2026-10-03", "2026-11-30", "en-US")).toBe("October 3 to November 30, 2026");
     expect(bucketLabel("2026-11-22", "en-IN")).toBe("22 Nov");
   });
 

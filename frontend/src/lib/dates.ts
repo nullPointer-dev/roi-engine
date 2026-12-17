@@ -55,23 +55,32 @@ export function dayLabel(day: string, locale: string): string {
   );
 }
 
-/** "1 to 30 November 2026". */
+/**
+ * "1 to 30 November 2026" in en-IN, "November 1 to 30, 2026" in en-US: the start day
+ * goes next to the end date's own day, so the locale's order holds.
+ */
 export function rangeLabel(from: string, to: string, locale: string): string {
   const a = utcDate(from);
   const b = utcDate(to);
-  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-  const end = new Intl.DateTimeFormat(locale, {
+  const full = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  }).format(b);
-  const start = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    ...(sameMonth ? {} : { month: "long" }),
-    timeZone: "UTC",
-  }).format(a);
-  return `${start} to ${end}`;
+  });
+  if (from.slice(0, 7) !== to.slice(0, 7)) {
+    const start = new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }).format(a);
+    return `${start} to ${full.format(b)}`;
+  }
+  const startDay = String(a.getUTCDate());
+  return full
+    .formatToParts(b)
+    .map((p) => (p.type === "day" ? `${startDay} to ${p.value}` : p.value))
+    .join("");
 }
 
 /** An instant in the industry's timezone: "30 November 2026 at 18:42". */
