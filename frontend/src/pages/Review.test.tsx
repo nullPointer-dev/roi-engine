@@ -72,7 +72,9 @@ describe("review", () => {
     renderApp("/review?industry=alpha_ops&period=2026-11");
     const queue = await screen.findByRole("region", { name: "Waiting for a person" });
     expect(
-      await within(queue).findByText(/2 transactions under the 0.60 confidence line/),
+      await within(queue).findByText(
+        /2 transactions the classifier was unsure of and no judge settled/,
+      ),
     ).toBeInTheDocument();
     expect(within(queue).getByText(/412 labels so far/)).toBeInTheDocument();
     await userEvent.click(within(queue).getAllByRole("button", { name: "Mark success" })[0]!);

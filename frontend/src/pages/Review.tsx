@@ -362,7 +362,7 @@ function Queue({ labels }: { labels: number | null }) {
       title="Waiting for a person"
       note={
         q &&
-        `${count(q.total, loc)} transactions ${q.threshold != null ? `under the ${two(q.threshold, loc)} confidence line or left to the fallback` : "waiting"}. Each label re-scores ROI and joins the training set${labels != null ? `, ${count(labels, loc)} labels so far` : ""}.`
+        `${count(q.total, loc)} transactions the classifier was unsure of and no judge settled, or that the rules left to the fallback. Each label re-scores ROI and joins the training set${labels != null ? `, ${count(labels, loc)} labels so far` : ""}.`
       }
       tools={
         <Link to={g.linkTo("/transactions", { status: "needs_review" })}>Open in transactions</Link>
