@@ -197,3 +197,5 @@ Bills scale with SEED_SCALE and are prorated for the partial first month, so per
 - **Without a database:** `scripts/generate_data.py` writes the same events and bills as files, ready for the upload and actuals endpoints.
 
 At SEED_SCALE=0.25 it seeds about 52k transactions and 117k events in about 25 seconds on SQLite. Trade-off: each completed month is scored twice, the price of deriving realistic bills from the generated usage.
+
+**Benchmark on generated traffic.** `make bench` uses the chatbot simulation: multi-turn conversations with text loop detection, the heaviest industry. It measures the engine alone (100k transactions: about 10k a second on one core) and the API ingest path (10k transactions stored idempotently, re-scored and persisted with history into a fresh SQLite database: about 2k a second in 2,000-event batches). Trade-off: SQLite and one process. Postgres with parallel workers would be the production number, but this one is reproducible on any laptop.
