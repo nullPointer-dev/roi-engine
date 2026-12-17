@@ -1,0 +1,143 @@
+# Supply chain deliveries, reported in INR. A shipment moves hub to hub; one
+# re-routed through a hub it already passed is looped (sequence loop detection).
+# The control tower handles exceptions; the route optimiser plans every leg.
+version: 1
+effective_from: 2026-09-01
+extends: [_shared/llm_pricing@v7]
+label: Supply chain
+labels: {control_tower: Control tower, fleet: Fleet, ai_platform: AI platform, platform: Platform}
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {hub: last, status: last}
+  loop_detection: {method: sequence, source: hub}
+lifecycle:
+  terminal_when: {field: status, op: in, value: [delivered, returned, lost]}
+  close_after_idle: 5d
+derive:
+  journey:
+    - {value: parcel, when: {field: transaction_type, op: eq, value: parcel_delivery}}
+    - {value: freight, when: {field: transaction_type, op: eq, value: freight_delivery}}
+    - {value: returns, when: {field: transaction_type, op: eq, value: return_pickup}}
+  team:
+    - {value: control_tower, when: {field: exception_minutes, op: gt, value: 0}}
+    - {value: fleet, when: {field: km, op: gt, value: 0}}
+handling_mode:
+  - {mode: ai_then_human, when: {field: exception_minutes, op: gt, value: 0}}
+  - {mode: ai_only, when: {field: route_calls, op: gt, value: 0}}
+transaction_types: [parcel_delivery, freight_delivery, return_pickup]
+channels: [marketplace, direct, b2b]
+outcomes:
+  custom_labels: {rerouted: looped, delivered_late: success, damaged: wrong}
+classification:
+  rules:
+    - {id: lost, outcome: errored, when: {field: status, op: eq, value: lost}, reason: "lost in transit"}
+    - {id: rerouted, outcome: rerouted, when: {field: step_repeats, op: gte, value: 1}, reason: "routed through a hub it had already passed"}
+    - {id: stuck, outcome: no_answer, when: {field: idle_closed, op: eq, value: true}, reason: "exception never resolved"}
+    - {id: damaged, outcome: damaged, when: {field: damage_reported, op: eq, value: true}}
+    - {id: wrong_address, outcome: wrong, when: {field: wrong_address, op: eq, value: true}}
+    - {id: late, outcome: delivered_late, when: {field: late_hours, op: gt, value: 0}}
+    - {id: on_time, outcome: success, when: {field: status, op: in, value: [delivered, returned]}}
+  fallback: {outcome: no_answer}
+cost_drivers:
+  - {name: line_haul, label: Line haul, category: infra, type: per_unit, signal: km, rate: 1.8, owner_team: fleet}
+  - {name: last_mile, label: Last mile, category: infra, type: fixed, amount: 38, owner_team: fleet}
+  - {name: route_api, label: Route optimiser, category: infra, type: per_unit, signal: route_calls, rate: 0.004, currency: USD, owner_team: ai_platform}
+  - {name: tracking_platform, label: Tracking platform, category: infra, type: allocated, pool: platform, owner_team: platform}
+  - {name: exception_handling, label: Exception handling, category: labour, type: allocated, pool: control_tower_payroll, owner_team: control_tower}
+cost_pools:
+  - {name: platform, label: Tracking platform, category: infra, method: equal_split, estimate_monthly: 60000, expected_volume: 5000}
+  - {name: control_tower_payroll, label: Control tower payroll, category: labour, method: capacity, driver_signal: exception_minutes,
+     capacity_units: 14000, estimate_monthly: 168000, owner_team: control_tower}
+value_rules:
+  - {id: parcel_on_time, type: parcel_delivery, outcome: success, value: "min(shipment_value * 0.1, 300)"}
+  - {id: freight_on_time, type: freight_delivery, outcome: success, value: "min(shipment_value * 0.035, 10000)"}
+  - {id: return_done, type: return_pickup, outcome: success, value: 110}
+  - {id: late, outcome: delivered_late, value: "min(shipment_value * 0.01, 150)"}
+  - {id: rerouted, outcome: rerouted, value: -350}
+  - {id: damaged, outcome: damaged, value: "-min(shipment_value * 0.5, 8000)"}
+  - {id: wrong_address, outcome: wrong, value: -900}
+  - {id: lost, outcome: errored, value: "-min(shipment_value, 50000)"}
+  - {id: stuck, outcome: no_answer, value: -500}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: no_answer}
+simulation:
+  daily_volume: 165
+  weekend_factor: 0.8
+  hours: [6, 22]
+  gap_minutes: [90, 600]
+  channels: {marketplace: 0.6, direct: 0.25, b2b: 0.15}
+  terminal_signals: {status: delivered}
+  types:
+    parcel_delivery:
+      share: 0.6
+      recipes:
+        on_time:
+          weight: 72
+          steps: [origin_hub, sort_centre, city_hub, out_for_delivery]
+          each_event: &leg {route_calls: {uniform: [1, 3], round: 0}, km: {normal: [10, 4], round: 0, min: 1}}
+          signals: {shipment_value: {lognormal: [7.4, 0.6], round: 0}}
+        late:
+          weight: 10
+          steps: [origin_hub, sort_centre, city_hub, out_for_delivery]
+          each_event: *leg
+          signals: {shipment_value: {lognormal: [7.4, 0.6], round: 0}, late_hours: {uniform: [4, 30], round: 0}}
+        rerouted:
+          weight: 8
+          steps: [origin_hub, sort_centre, city_hub, sort_centre, city_hub, out_for_delivery]
+          each_event: *leg
+          signals: {shipment_value: {lognormal: [7.4, 0.6], round: 0}, exception_minutes: {normal: [12, 4], round: 0, min: 3}}
+        wrong_address:
+          weight: 3
+          steps: [origin_hub, sort_centre, city_hub, out_for_delivery]
+          each_event: *leg
+          signals: {shipment_value: {lognormal: [7.4, 0.6], round: 0}, wrong_address: true, exception_minutes: {normal: [10, 3], round: 0, min: 3}}
+        damaged:
+          weight: 2
+          steps: [origin_hub, sort_centre, city_hub, out_for_delivery]
+          each_event: *leg
+          signals: {shipment_value: {lognormal: [7.4, 0.6], round: 0}, damage_reported: true, exception_minutes: {normal: [20, 6], round: 0, min: 5}}
+        stuck: {weight: 4, steps: [origin_hub, sort_centre], each_event: *leg, terminal: false, signals: {exception_minutes: {normal: [15, 5], round: 0, min: 3}}}
+        lost: {weight: 1, steps: [origin_hub, sort_centre], each_event: *leg, signals: {status: lost, shipment_value: {lognormal: [7.4, 0.6], round: 0}, exception_minutes: 30}}
+    freight_delivery:
+      share: 0.25
+      recipes:
+        on_time:
+          weight: 70
+          steps: [origin_hub, line_haul, regional_hub, consignee]
+          each_event: &freight {route_calls: {uniform: [2, 5], round: 0}, km: {normal: [90, 30], round: 0, min: 20}}
+          signals: {shipment_value: {lognormal: [11.0, 0.7], round: 0}}
+        late:
+          weight: 15
+          steps: [origin_hub, line_haul, regional_hub, consignee]
+          each_event: *freight
+          signals: {shipment_value: {lognormal: [11.0, 0.7], round: 0}, late_hours: {uniform: [6, 48], round: 0}, exception_minutes: {normal: [25, 8], round: 0, min: 5}}
+        rerouted:
+          weight: 9
+          steps: [origin_hub, line_haul, regional_hub, line_haul, regional_hub, consignee]
+          each_event: *freight
+          signals: {shipment_value: {lognormal: [11.0, 0.7], round: 0}, exception_minutes: {normal: [40, 12], round: 0, min: 10}}
+        damaged:
+          weight: 3
+          steps: [origin_hub, line_haul, regional_hub, consignee]
+          each_event: *freight
+          signals: {shipment_value: {lognormal: [11.0, 0.7], round: 0}, damage_reported: true, exception_minutes: {normal: [60, 15], round: 0, min: 10}}
+        stuck: {weight: 3, steps: [origin_hub, line_haul], each_event: *freight, terminal: false, signals: {exception_minutes: {normal: [45, 10], round: 0, min: 10}}}
+    return_pickup:
+      share: 0.15
+      recipes:
+        picked_up:
+          weight: 80
+          steps: [pickup, city_hub, returns_centre]
+          each_event: *leg
+          signals: {shipment_value: {lognormal: [7.2, 0.5], round: 0}, status: returned}
+        rerouted:
+          weight: 8
+          steps: [pickup, city_hub, returns_centre, city_hub, returns_centre]
+          each_event: *leg
+          signals: {shipment_value: {lognormal: [7.2, 0.5], round: 0}, status: returned, exception_minutes: {normal: [10, 3], round: 0, min: 3}}
+        stuck: {weight: 12, steps: [pickup], each_event: *leg, terminal: false, signals: {exception_minutes: {normal: [8, 3], round: 0, min: 2}}}
+  actuals:
+    utilisation: {control_tower_payroll: 0.85}

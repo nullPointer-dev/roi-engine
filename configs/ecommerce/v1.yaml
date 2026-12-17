@@ -48,9 +48,9 @@ cost_drivers:
   - {name: agent_time, label: Agent time, category: labour, type: allocated, pool: support_payroll, owner_team: support}
 cost_pools:
   - {name: platform_monthly, label: Platform, category: infra, method: by_driver, driver_signal: compute_ms,
-     estimate_monthly: 3000, expected_volume: 120000, currency: USD}
+     estimate_monthly: 5000, expected_volume: 5000, currency: USD}
   - {name: support_payroll, label: Support payroll, category: labour, method: capacity, driver_signal: agent_minutes,
-     capacity_units: 52000, estimate_monthly: 410000, currency: INR}   # rate = bill / capacity; the rest is idle
+     capacity_units: 5200, estimate_monthly: 41000, currency: INR}   # rate = bill / capacity; the rest is idle
 value_rules:                          # most specific match wins; "*" = any type
   - {id: cart_margin, type: add_to_cart, outcome: success, value: "cart_value * 0.03"}
   - {id: checkout_margin, type: checkout, outcome: success, value: "order_value * 0.05"}

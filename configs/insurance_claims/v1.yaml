@@ -1,0 +1,151 @@
+# Insurance claims, reported in INR. A claim moves through queues over days; one
+# sent back to a queue it already visited is looped (sequence loop detection).
+# AI triage cuts adjuster time per claim, but AI-assisted approvals are wrong more
+# often, and a wrong approval costs a share of the claim.
+version: 1
+effective_from: 2026-09-01
+extends: [_shared/llm_pricing@v7]
+label: Insurance claims
+labels: {claims_ops: Claims operations, ai_platform: AI platform, platform: Platform}
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {queue: last, stage: last, ai_triage: last}
+  loop_detection: {method: sequence, source: queue}
+lifecycle:
+  terminal_when: {field: stage, op: in, value: [settled, rejected, withdrawn]}
+  close_after_idle: 14d
+derive:
+  journey:
+    - {value: motor, when: {field: transaction_type, op: eq, value: motor_claim}}
+    - {value: health, when: {field: transaction_type, op: eq, value: health_claim}}
+    - {value: travel, when: {field: transaction_type, op: eq, value: travel_claim}}
+  team:
+    - {value: claims_ops, when: {field: adjuster_minutes, op: gt, value: 0}}
+    - {value: ai_platform, when: {field: ai_triage, op: eq, value: true}}
+handling_mode:
+  - {mode: human_only, when: {field: ai_triage, op: eq, value: false}}
+  - {mode: ai_only, when: {all: [{field: ai_triage, op: eq, value: true}, {not: {field: adjuster_minutes, op: gt, value: 0}}]}}
+  - {mode: ai_then_human, when: {field: ai_triage, op: eq, value: true}}
+transaction_types: [motor_claim, health_claim, travel_claim]
+channels: [portal, app, broker, email]
+outcomes:
+  custom_labels: {wrong_approval: wrong, wrong_rejection: wrong, sent_back: looped}
+classification:
+  rules:
+    - {id: system_error, outcome: errored, when: {field: system_error, op: eq, value: true}}
+    - {id: sent_back, outcome: sent_back, when: {field: step_repeats, op: gte, value: 2}, reason: "sent back to a queue it had already visited"}
+    - {id: stalled, outcome: no_answer, when: {any: [{field: idle_closed, op: eq, value: true}, {field: stage, op: eq, value: withdrawn}]}}
+    - {id: overpaid, outcome: wrong_approval, when: {field: audit_finding, op: eq, value: overpaid}}
+    - {id: wrongly_rejected, outcome: wrong_rejection, when: {field: audit_finding, op: eq, value: wrongly_rejected}}
+    - {id: decided, outcome: success, when: {field: stage, op: in, value: [settled, rejected]}}
+  fallback: {outcome: no_answer}
+cost_drivers:
+  - {name: document_ocr, label: Document OCR, category: infra, type: per_unit, signal: pages, rate: 0.015, currency: USD, owner_team: ai_platform}
+  - {name: claims_platform, label: Claims platform, category: infra, type: allocated, pool: core_platform, owner_team: platform}
+  - {name: adjuster_time, label: Adjuster time, category: labour, type: allocated, pool: adjuster_payroll, owner_team: claims_ops}
+cost_pools:
+  - {name: core_platform, label: Claims platform, category: infra, method: equal_split, estimate_monthly: 250000, expected_volume: 5000, owner_team: platform}
+  - {name: adjuster_payroll, label: Adjuster payroll, category: labour, method: capacity, driver_signal: adjuster_minutes,
+     capacity_units: 290000, estimate_monthly: 2900000, owner_team: claims_ops}
+value_rules:
+  - {id: motor_decided, type: motor_claim, outcome: success, value: "min(claim_amount * 0.04, 6000)"}
+  - {id: health_decided, type: health_claim, outcome: success, value: "min(claim_amount * 0.03, 6000)"}
+  - {id: travel_decided, type: travel_claim, outcome: success, value: 900}
+  - {id: overpaid, outcome: wrong_approval, value: "-claim_amount * 0.4"}
+  - {id: wrongly_rejected, outcome: wrong_rejection, value: -6500}
+  - {id: sent_back, outcome: sent_back, value: -1200}
+  - {id: errored, outcome: errored, value: -800}
+  - {id: stalled, outcome: no_answer, value: -2500}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}
+simulation:
+  daily_volume: 165
+  weekend_factor: 0.4
+  hours: [9, 19]
+  gap_minutes: [120, 2400]
+  channels: {portal: 0.45, app: 0.3, broker: 0.15, email: 0.1}
+  terminal_signals: {stage: settled}
+  types:
+    motor_claim:
+      share: 0.5
+      recipes:
+        ai_assisted:
+          weight: 50
+          steps: [intake, ai_triage, assessment, decision]
+          each_event: &ai {tokens_in: {normal: [9000, 2000], round: 0}, tokens_out: {normal: [1200, 300], round: 0}}
+          signals: &ai_done {ai_triage: true, pages: {uniform: [4, 18], round: 0}, adjuster_minutes: {normal: [32, 8], round: 0, min: 10},
+                    claim_amount: {lognormal: [11.0, 0.6], round: 0}}
+        ai_wrong_approval:
+          weight: 3
+          steps: [intake, ai_triage, assessment, decision]
+          each_event: *ai
+          signals: {ai_triage: true, pages: 8, adjuster_minutes: {normal: [25, 6], round: 0, min: 10}, claim_amount: {lognormal: [11.1, 0.6], round: 0}, audit_finding: overpaid}
+        ai_sent_back:
+          weight: 8
+          steps: [intake, ai_triage, assessment, ai_triage, assessment, decision]
+          each_event: *ai
+          signals: {ai_triage: true, pages: 12, adjuster_minutes: {normal: [55, 12], round: 0, min: 20}, claim_amount: {lognormal: [11.0, 0.6], round: 0}}
+        human_only:
+          weight: 28
+          steps: [intake, triage, assessment, decision]
+          signals: &human {ai_triage: false, adjuster_minutes: {normal: [88, 20], round: 0, min: 30}, claim_amount: {lognormal: [11.0, 0.6], round: 0}}
+        human_wrong_approval:
+          weight: 1
+          steps: [intake, triage, assessment, decision]
+          signals: {ai_triage: false, adjuster_minutes: 85, claim_amount: {lognormal: [11.1, 0.6], round: 0}, audit_finding: overpaid}
+        human_sent_back:
+          weight: 4
+          steps: [intake, triage, assessment, triage, assessment, decision]
+          signals: {ai_triage: false, adjuster_minutes: {normal: [130, 25], round: 0}, claim_amount: {lognormal: [11.0, 0.6], round: 0}}
+        stalled: {weight: 3, steps: [intake, triage], terminal: false, signals: {ai_triage: false, adjuster_minutes: 15}}
+        error: {weight: 1, steps: [intake], signals: {system_error: true, ai_triage: true}}
+    health_claim:
+      share: 0.35
+      recipes:
+        ai_assisted:
+          weight: 48
+          steps: [intake, ai_triage, medical_review, decision]
+          each_event: *ai
+          signals: {ai_triage: true, pages: {uniform: [8, 30], round: 0}, adjuster_minutes: {normal: [40, 10], round: 0, min: 10}, claim_amount: {lognormal: [11.3, 0.7], round: 0}}
+        ai_wrong_rejection:
+          weight: 5
+          steps: [intake, ai_triage, medical_review, decision]
+          each_event: *ai
+          signals: {ai_triage: true, pages: 15, adjuster_minutes: 30, claim_amount: {lognormal: [11.3, 0.7], round: 0}, audit_finding: wrongly_rejected, decision: rejected}
+        ai_sent_back:
+          weight: 9
+          steps: [intake, ai_triage, medical_review, ai_triage, medical_review, decision]
+          each_event: *ai
+          signals: {ai_triage: true, pages: 20, adjuster_minutes: {normal: [65, 15], round: 0}, claim_amount: {lognormal: [11.3, 0.7], round: 0}}
+        human_only:
+          weight: 30
+          steps: [intake, triage, medical_review, decision]
+          signals: {ai_triage: false, adjuster_minutes: {normal: [105, 25], round: 0, min: 30}, claim_amount: {lognormal: [11.3, 0.7], round: 0}}
+        human_sent_back:
+          weight: 4
+          steps: [intake, triage, medical_review, triage, medical_review, decision]
+          signals: {ai_triage: false, adjuster_minutes: {normal: [150, 30], round: 0}, claim_amount: {lognormal: [11.3, 0.7], round: 0}}
+        stalled: {weight: 4, steps: [intake, triage], terminal: false, signals: {ai_triage: false, adjuster_minutes: 20}}
+    travel_claim:
+      share: 0.15
+      recipes:
+        straight_through:
+          weight: 55
+          steps: [intake, ai_triage, decision]
+          each_event: *ai
+          signals: {ai_triage: true, pages: {uniform: [2, 6], round: 0}, claim_amount: {lognormal: [10.0, 0.5], round: 0}}
+        ai_assisted:
+          weight: 25
+          steps: [intake, ai_triage, assessment, decision]
+          each_event: *ai
+          signals: {ai_triage: true, pages: 5, adjuster_minutes: {normal: [20, 5], round: 0, min: 5}, claim_amount: {lognormal: [10.0, 0.5], round: 0}}
+        human_only:
+          weight: 15
+          steps: [intake, triage, assessment, decision]
+          signals: {ai_triage: false, adjuster_minutes: {normal: [45, 10], round: 0}, claim_amount: {lognormal: [10.0, 0.5], round: 0}}
+        stalled: {weight: 5, steps: [intake], terminal: false, signals: {ai_triage: true}}
+  actuals:
+    utilisation: {adjuster_payroll: 0.88}

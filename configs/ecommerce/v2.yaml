@@ -50,9 +50,9 @@ cost_drivers:
   - {name: agent_time, label: Agent time, category: labour, type: allocated, pool: support_payroll, owner_team: support}
 cost_pools:
   - {name: platform_monthly, label: Platform, category: infra, method: by_driver, driver_signal: compute_ms,
-     estimate_monthly: 3000, expected_volume: 120000, currency: USD}
+     estimate_monthly: 5000, expected_volume: 5000, currency: USD}
   - {name: support_payroll, label: Support payroll, category: labour, method: capacity, driver_signal: agent_minutes,
-     capacity_units: 52000, estimate_monthly: 410000, currency: INR}   # rate = bill / capacity; the rest is idle
+     capacity_units: 5200, estimate_monthly: 41000, currency: INR}   # rate = bill / capacity; the rest is idle
 value_rules:                          # most specific match wins; "*" = any type
   - {id: cart_margin, type: add_to_cart, outcome: success, value: "cart_value * 0.03"}
   - {id: checkout_margin, type: checkout, outcome: success, value: "order_value * 0.05"}
@@ -64,3 +64,112 @@ value_rules:                          # most specific match wins; "*" = any type
   - {id: unanswered, outcome: no_answer, value: -2}
 aggregation: {team_value_split: cost_share}
 comparison: {baseline_outcome: errored}
+simulation:                           # demo data only: about 5k transactions a month
+  daily_volume: 165
+  weekend_factor: 1.25
+  hours: [8, 24]
+  modality: chat
+  channels: {web: 0.55, app: 0.45}
+  terminal_signals: {status: completed}
+  types:
+    add_to_cart:
+      share: 0.5
+      recipes:
+        added:
+          weight: 60
+          each_event: &cart {compute_ms: {normal: [260, 60], round: 0}, tokens_in: {normal: [2400, 500], round: 0}, tokens_out: {normal: [300, 80], round: 0}}
+          signals: {ai_turns: 1, cart_updated: true, cart_value: {lognormal: [4.1, 0.5], round: 2}}
+        added_with_help:
+          weight: 18
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, cart_updated: true, cart_value: {lognormal: [4.3, 0.5], round: 2}, agent_minutes: {normal: [2.5, 0.8], round: 1, min: 0.5}}
+        partly_added:
+          weight: 6
+          each_event: *cart
+          signals: {ai_turns: 1, cart_updated: true, items_dropped: 1, cart_value: {lognormal: [3.9, 0.5], round: 2}}
+        wrong_item:
+          weight: 7
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, item_mismatch: true, agent_minutes: {normal: [3, 1], round: 1, min: 0.5}}
+        abandoned:
+          weight: 6
+          each_event: *cart
+          signals: {ai_turns: 1, abandoned: true}
+        error:
+          weight: 3
+          each_event: *cart
+          signals: {ai_turns: 1, http_status: {choice: {500: 60, 503: 40}}}
+    checkout:
+      share: 0.3
+      recipes:
+        paid:
+          weight: 72
+          each_event: *cart
+          signals: {ai_turns: 1, cart_updated: true, order_value: {lognormal: [4.7, 0.5], round: 2}}
+        paid_with_help:
+          weight: 13
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, cart_updated: true, order_value: {lognormal: [4.8, 0.5], round: 2}, agent_minutes: {normal: [2, 0.6], round: 1, min: 0.5}}
+        wrong_item: {weight: 5, each_event: *cart, signals: {ai_turns: 1, escalated: true, item_mismatch: true, agent_minutes: 3}}
+        abandoned: {weight: 7, each_event: *cart, signals: {ai_turns: 1, abandoned: true}}
+        error: {weight: 3, each_event: *cart, signals: {ai_turns: 1, timeout: true}}
+    order_status:
+      share: 0.2
+      channels: {chat: 0.75, voice: 0.25}
+      recipes:
+        answered:
+          weight: 62
+          turns: {pool: status_questions, count: [1, 2], tokens: {normal: [350, 80], round: 0}}
+          each_event: &chat {compute_ms: {normal: [180, 50], round: 0}, tokens_in: {normal: [3500, 700], round: 0}, tokens_out: {normal: [500, 120], round: 0}}
+          signals: {ai_turns: {uniform: [1, 2], round: 0}, response_text: {text: status_answers}}
+          label: success
+        wrong_answer:
+          weight: 6
+          turns: {pool: status_questions, count: [1, 2], tokens: 350}
+          each_event: *chat
+          signals: {ai_turns: 1, response_text: {text: wrong_answers}}
+          label: wrong
+        looped:
+          weight: 18
+          turns: {pool: status_questions, count: [2, 3], repeat: [2, 3], tokens: {normal: [350, 80], round: 0}}
+          each_event: *chat
+          signals: {ai_turns: 4, response_text: {text: status_answers}}
+        escalated:
+          weight: 8
+          turns: {pool: status_questions, count: [1, 2], tokens: 350}
+          each_event: *chat
+          signals: {ai_turns: 2, escalated: true, agent_minutes: {normal: [4, 1], round: 1}, response_text: {text: status_answers}}
+        unanswered: {weight: 4, turns: {pool: status_questions, count: [1, 1], tokens: 300}, each_event: *chat, signals: {ai_turns: 1}, terminal: false}
+        error: {weight: 2, each_event: *chat, signals: {ai_turns: 1, http_status: 502}}
+  texts:
+    status_questions:
+      - Where is my order {order} right now
+      - When will order {order} be delivered to my address
+      - My parcel tracking has not updated for three days
+      - Has order {order} been shipped yet or is it still packing
+      - Can you tell me the delivery date for my last order
+      - The courier says delivered but I have not received order {order}
+      - Why is my order {order} showing as delayed
+      - I want to know the status of the order I placed yesterday
+    status_answers:
+      - Order {order} left our warehouse today and should reach you in {days} days.
+      - Your order {order} is with the courier and is scheduled for delivery on {day}.
+      - Order {order} is packed and will be handed to the courier this evening.
+      - The courier attempted delivery today; they will try again on {day}.
+      - Your parcel is at the local depot and goes out for delivery on {day}.
+      - Order {order} was delayed by weather and is now expected on {day}.
+      - I can see order {order} was delivered to the safe place you chose at {time}.
+      - Tracking for order {order} updated an hour ago; it arrives on {day}.
+    wrong_answers:
+      - Your order has been cancelled and a refund will be issued.
+      - Our stores are open from nine to six every day.
+      - Order {order} cannot be found, please place a new order.
+      - You can change your password from the account page.
+      - Delivery is free on all orders above fifty dollars.
+      - Your subscription renews automatically next month.
+  fills:
+    order: ["#40213", "#40876", "#41190", "#41532", "#42007", "#42388"]
+    day: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+    time: ["10:42", "13:05", "16:30", "18:12"]
+  actuals:
+    utilisation: {support_payroll: 0.86}

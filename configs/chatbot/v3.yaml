@@ -64,11 +64,11 @@ cost_pools:
   - {name: support_l2_payroll, label: Support L2 payroll, category: labour, method: capacity,
      driver_signal: l2_minutes, capacity_units: 14000, estimate_monthly: 214000, owner_team: support_l2}
 value_rules:
-  - {id: refund_answered, type: refund_status, outcome: success, value: 140}
-  - {id: payment_answered, type: payment_issue, outcome: success, value: 160}
-  - {id: order_answered, type: order_tracking, outcome: success, value: 60}
-  - {id: account_answered, type: account_change, outcome: success, value: 90}
-  - {id: product_answered, type: product_question, outcome: success, value: "basket_value * 0.04"}
+  - {id: refund_answered, type: refund_status, outcome: success, value: 75}
+  - {id: payment_answered, type: payment_issue, outcome: success, value: 90}
+  - {id: order_answered, type: order_tracking, outcome: success, value: 45}
+  - {id: account_answered, type: account_change, outcome: success, value: 60}
+  - {id: product_answered, type: product_question, outcome: success, value: "basket_value * 0.03"}
   - {id: wrong, outcome: wrong, value: -250}
   - {id: misrouted, outcome: transferred_wrong, value: -180}
   - {id: loop, outcome: looped, value: -90}
@@ -77,3 +77,247 @@ value_rules:
   - {id: unanswered, outcome: no_answer, value: -35}
 aggregation: {team_value_split: cost_share}
 comparison: {baseline_outcome: errored}
+simulation:                           # demo data only: about 48k conversations a month
+  daily_volume: 1600
+  weekend_factor: 0.85
+  hours: [8, 23]
+  gap_minutes: [0.3, 2]
+  modality: chat
+  channels: {web_chat: 0.45, app_chat: 0.3, whatsapp: 0.15, voice: 0.1}
+  terminal_signals: {status: completed}
+  channel_signals:
+    voice: {stt_minutes: {normal: [1.1, 0.35], round: 2, min: 0.2}}
+  types:
+    refund_status:
+      share: 0.3
+      recipes:
+        answered:
+          weight: 32
+          turns: {pool: refund_questions, count: [1, 3], tokens: &tok {normal: [380, 90], round: 0}}
+          each_event: &turn {tokens_in: {normal: [30000, 6000], round: 0}, tokens_out: {normal: [13000, 3000], round: 0}, compute_ms: {normal: [15000, 4000], round: 0}}
+          signals: {ai_turns: {uniform: [1, 3], round: 0}, response_text: {text: refund_answers}}
+          label: success
+        wrong_answer:
+          weight: 4
+          turns: {pool: refund_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: wrong_answers}}
+          label: wrong
+        looped:
+          weight: 34
+          turns: {pool: refund_questions, count: [2, 4], repeat: [2, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 4, response_text: {text: refund_answers}}
+        looped_then_agent:
+          weight: 2
+          turns: {pool: refund_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, escalated: true, resolved: true, l1_minutes: {normal: [5.5, 1.5], round: 1, min: 1}}
+        escalated:
+          weight: 20
+          turns: {pool: refund_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, escalated: true, resolved: true, l1_minutes: {normal: [3.5, 1], round: 1, min: 1}}
+        unanswered: {weight: 4, turns: {pool: refund_questions, count: [1, 2], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+        error: {weight: 2, each_event: *turn, signals: {http_status: 503, ai_turns: 1}}
+    payment_issue:
+      share: 0.1
+      recipes:
+        answered:
+          weight: 45
+          turns: {pool: payment_questions, count: [1, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: payment_answers}}
+          label: success
+        to_l2:
+          weight: 30
+          turns: {pool: payment_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, l2_minutes: {normal: [6.5, 2], round: 1, min: 2}}
+        misrouted:
+          weight: 4
+          turns: {pool: payment_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, misrouted: true, l1_minutes: {normal: [3, 1], round: 1, min: 1}}
+        looped:
+          weight: 8
+          turns: {pool: payment_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: payment_answers}}
+        unanswered: {weight: 5, turns: {pool: payment_questions, count: [1, 1], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+    order_tracking:
+      share: 0.32
+      recipes:
+        answered:
+          weight: 80
+          turns: {pool: order_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: {uniform: [1, 2], round: 0}, response_text: {text: order_answers}}
+          label: success
+        wrong_answer:
+          weight: 3
+          turns: {pool: order_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, response_text: {text: wrong_answers}}
+          label: wrong
+        human_only:
+          weight: 5
+          channels: {voice: 1}
+          each_event: {compute_ms: {normal: [6000, 1500], round: 0}}
+          signals: {ai_turns: 0, escalated: true, resolved: true, l2_minutes: {normal: [6, 2], round: 1, min: 2}}
+        looped:
+          weight: 3
+          turns: {pool: order_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: order_answers}}
+        unanswered: {weight: 3, turns: {pool: order_questions, count: [1, 1], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+        error: {weight: 3, each_event: *turn, signals: {timeout: true, ai_turns: 1}}
+    account_change:
+      share: 0.16
+      recipes:
+        answered:
+          weight: 55
+          turns: {pool: account_questions, count: [1, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: account_answers}}
+          label: success
+        escalated:
+          weight: 25
+          turns: {pool: account_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, l1_minutes: {normal: [3.5, 1], round: 1, min: 1}}
+        misrouted:
+          weight: 5
+          turns: {pool: account_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, misrouted: true, l1_minutes: {normal: [2.5, 1], round: 1, min: 1}}
+        looped:
+          weight: 4
+          turns: {pool: account_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: account_answers}}
+        unanswered: {weight: 4, turns: {pool: account_questions, count: [1, 1], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+        error: {weight: 2, each_event: *turn, signals: {http_status: 500, ai_turns: 1}}
+    product_question:
+      share: 0.12
+      recipes:
+        answered:
+          weight: 75
+          turns: {pool: product_questions, count: [1, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, basket_value: {lognormal: [7.0, 0.5], round: 0}, response_text: {text: product_answers}}
+          label: success
+        wrong_answer:
+          weight: 5
+          turns: {pool: product_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, basket_value: {lognormal: [7.0, 0.5], round: 0}, response_text: {text: wrong_answers}}
+          label: wrong
+        looped:
+          weight: 5
+          turns: {pool: product_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: product_answers}}
+        unanswered: {weight: 5, turns: {pool: product_questions, count: [1, 1], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+        error: {weight: 2, each_event: *turn, signals: {http_status: 503, ai_turns: 1}}
+  spikes:
+    - {dates: [2026-11-22, 2026-11-22], weights: {error: 14}}     # a bad deploy: the errored spike
+  texts:
+    refund_questions:
+      - Where is the refund for my order {order}
+      - I returned the item two weeks ago but have not got my money back
+      - When will my refund reach my bank account
+      - My refund shows processed but nothing has arrived
+      - How long does a refund to my card usually take
+      - Can you check the status of my return and refund for {order}
+      - You promised a refund last week and I still do not have it
+      - Why was only part of my refund paid back
+    refund_answers:
+      - Your refund of Rs {amount} for {order} was processed today and reaches your account in {days} working days.
+      - The return for {order} was received and Rs {amount} is on its way to your original payment method.
+      - Refunds to cards take five to seven working days; yours was issued on {day}.
+      - I can see the refund for {order} left us on {day}; your bank may take two more days to show it.
+      - Rs {amount} was refunded to your UPI account on {day}, reference {ref}.
+      - The partial refund covers the item you returned; the shipping fee is refunded once the courier confirms pickup.
+      - Your refund for {order} is approved and will be paid within {days} days.
+      - The bank confirmed the refund for {order}; please allow until {day} for it to appear.
+    payment_questions:
+      - I was charged twice for order {order}
+      - My payment failed but the money left my account
+      - Why was my card declined at checkout
+      - The EMI option did not apply to my purchase
+      - I paid by UPI but the order still says payment pending
+      - Can you remove the extra charge on my last bill
+    payment_answers:
+      - The duplicate charge for {order} was reversed and returns to your account in {days} days.
+      - The failed payment of Rs {amount} is automatically refunded within {days} working days.
+      - Your bank declined the card; please try again or use another payment method.
+      - Your UPI payment for {order} is now confirmed and the order is being packed.
+      - The EMI plan is now applied to {order}; your first instalment is due next month.
+      - We removed the extra charge of Rs {amount}; it will show on your next statement.
+    order_questions:
+      - Where is my order {order} right now
+      - When will {order} be delivered
+      - My order tracking has not changed for two days
+      - Has my order {order} been shipped yet
+      - Can I get a delivery time for {order}
+      - The courier marked {order} delivered but it is not here
+      - Why is my order {order} delayed
+      - What is the delivery date for my last order
+    order_answers:
+      - Order {order} is out for delivery today and should arrive by evening.
+      - Your order {order} reached the local hub and will be delivered on {day}.
+      - Order {order} is packed and will be shipped by {day}.
+      - The courier will attempt delivery of {order} again on {day}.
+      - Order {order} was delayed at the hub and is now due on {day}.
+      - I have raised a missing parcel check for {order}; we will update you by {day}.
+      - Tracking for {order} updated this morning; delivery is expected on {day}.
+      - Order {order} was handed to the courier yesterday and arrives in {days} days.
+    account_questions:
+      - How do I change the phone number on my account
+      - I cannot log in to my account any more
+      - Please update my delivery address to my new flat
+      - How can I delete my saved card
+      - I want to change the email address on my profile
+      - Can you merge my two accounts into one
+    account_answers:
+      - I sent a one time code to your new number; enter it to finish the change.
+      - Your password reset link was sent to the email on your account.
+      - Your new delivery address is saved and set as the default.
+      - The saved card ending {last4} has been removed from your account.
+      - Your email address is updated; please confirm it from the link we sent.
+      - Accounts are merged within a day; you will get an email when it is done.
+    product_questions:
+      - Is the {product} available in a larger size
+      - Does the {product} come with a warranty
+      - What is the difference between the two {product} models
+      - Can I get the {product} delivered by the weekend
+      - Is there a discount on the {product} this week
+      - Which {product} would you recommend for daily use
+    product_answers:
+      - The {product} is available in all sizes and ships within {days} days.
+      - The {product} comes with a one year manufacturer warranty.
+      - The newer {product} model has a bigger battery and the same price.
+      - Yes, if you order the {product} today it arrives by {day}.
+      - The {product} is ten percent off until {day} with no code needed.
+      - Most customers choose the standard {product}; it suits daily use well.
+    wrong_answers:
+      - Your account has been closed as you requested.
+      - Our stores are open from ten to eight every day.
+      - Please place a new order as this one cannot be found.
+      - Your subscription renews automatically next month.
+      - Refunds are not possible for orders older than two days.
+      - The item you asked about is a gift card and cannot be returned.
+      - Your loyalty points expire at the end of this week.
+      - We do not deliver to your pin code at the moment.
+      - Your password was changed successfully.
+      - Cash on delivery orders cannot be tracked.
+  fills:
+    order: ["#A1842", "#A2077", "#A2391", "#A2650", "#A2918", "#A3105", "#A3377"]
+    day: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+    ref: ["UTR4471", "UTR5820", "UTR6093", "UTR7314"]
+    last4: ["4411", "0921", "7730", "5268"]
+    product: [blender, air fryer, kettle, mixer grinder, water purifier, iron]
+  actuals:
+    utilisation: {support_l1_payroll: 0.84, support_l2_payroll: 0.86, cloud_compute: 0.87}
+    invoice_gap: 0.03

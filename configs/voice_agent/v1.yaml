@@ -1,0 +1,195 @@
+# A utility's customer line on a voice agent, reported in INR. Bills, payments,
+# outage reports and plan changes; agents in the call centre take over when needed.
+version: 1
+effective_from: 2026-09-01
+extends: [_shared/llm_pricing@v7, _modalities/voice@v1]
+label: Voice agent
+labels: {voice_ops: Call centre, ai_platform: AI platform, platform: Platform}
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {call_minutes: sum, agent_minutes: sum}
+derive:
+  journey:
+    - {value: billing, when: {field: transaction_type, op: in, value: [bill_enquiry, payment]}}
+    - {value: service, when: {field: transaction_type, op: in, value: [outage_report, plan_change]}}
+  team:
+    - {value: voice_ops, when: {field: agent_minutes, op: gt, value: 0}}
+    - {value: ai_platform, when: {field: ai_turns, op: gt, value: 0}}
+transaction_types: [bill_enquiry, payment, outage_report, plan_change]
+channels: [inbound, callback]
+classification:
+  rules:
+    - {id: line_error, outcome: errored, when: {field: asr_failure, op: eq, value: true}}
+    - {id: repeated_request, outcome: looped, when: {field: loop_score, op: gte, value: 0.85}}
+    - {id: hung_up, outcome: no_answer, when: {any: [{field: abandoned, op: eq, value: true}, {field: idle_closed, op: eq, value: true}]}}
+    - {id: wrong_plan, outcome: wrong, when: {field: plan_mismatch, op: eq, value: true}}
+    - {id: agent_resolved, outcome: success, when: {all: [{field: escalated, op: eq, value: true}, {field: resolved, op: eq, value: true}]}}
+    - {id: paid, outcome: success, when: {field: payment_taken, op: eq, value: true}}
+    - {id: agent_answered, outcome: success, when: {field: response_text, op: exists}, verify_with_ml: true}
+  ml: {wrong_classifier: sklearn, review_threshold: 0.6}
+  fallback: {outcome: no_answer, status: needs_review}
+cost_drivers:
+  - {name: telephony, label: Telephony, category: infra, type: allocated, pool: telephony, owner_team: platform}
+  - {name: agent_time, label: Call centre time, category: labour, type: allocated, pool: call_centre_payroll, owner_team: voice_ops}
+cost_pools:
+  - {name: telephony, label: Telephony, category: infra, method: by_driver, driver_signal: call_minutes, estimate_monthly: 38000, expected_units: 13000}
+  - {name: call_centre_payroll, label: Call centre payroll, category: labour, method: capacity, driver_signal: agent_minutes,
+     capacity_units: 12000, estimate_monthly: 108000, owner_team: voice_ops}
+value_rules:
+  - {id: bill_explained, type: bill_enquiry, outcome: success, value: 25}
+  - {id: payment_taken, type: payment, outcome: success, value: "amount * 0.012"}
+  - {id: outage_logged, type: outage_report, outcome: success, value: 35}
+  - {id: plan_changed, type: plan_change, outcome: success, value: 240}
+  - {id: wrong, outcome: wrong, value: -180}
+  - {id: looped, outcome: looped, value: -60}
+  - {id: errored, outcome: errored, value: -30}
+  - {id: hung_up, outcome: no_answer, value: -45}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}
+simulation:
+  daily_volume: 165
+  weekend_factor: 0.7
+  hours: [7, 22]
+  gap_minutes: [0.2, 1]
+  modality: voice
+  channels: {inbound: 0.85, callback: 0.15}
+  terminal_signals: {status: call_ended}
+  types:
+    bill_enquiry:
+      share: 0.35
+      recipes:
+        answered:
+          weight: 72
+          turns: {pool: bill_questions, count: [1, 3], tokens: &tok {normal: [55, 15], round: 0}}
+          each_event: &turn {tokens_in: {normal: [4500, 900], round: 0}, tokens_out: {normal: [350, 90], round: 0}, stt_minutes: {normal: [0.6, 0.2], round: 2, min: 0.2}, call_minutes: {normal: [0.8, 0.25], round: 2, min: 0.2}}
+          signals: {ai_turns: 2, response_text: {text: bill_answers}}
+          label: success
+        wrong_answer:
+          weight: 4
+          turns: {pool: bill_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: wrong_answers}}
+          label: wrong
+        looped:
+          weight: 9
+          turns: {pool: bill_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: bill_answers}}
+        to_agent:
+          weight: 10
+          turns: {pool: bill_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, agent_minutes: {normal: [5, 1.5], round: 1, min: 1}}
+        hung_up: {weight: 5, turns: {pool: bill_questions, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+    payment:
+      share: 0.25
+      recipes:
+        paid:
+          weight: 85
+          turns: {pool: payment_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, payment_taken: true, amount: {lognormal: [7.6, 0.5], round: 0}}
+        to_agent:
+          weight: 8
+          turns: {pool: payment_requests, count: [1, 1], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, agent_minutes: {normal: [4, 1], round: 1, min: 1}}
+        hung_up: {weight: 5, turns: {pool: payment_requests, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+        error: {weight: 2, each_event: *turn, signals: {asr_failure: true, ai_turns: 1}}
+    outage_report:
+      share: 0.2
+      recipes:
+        logged:
+          weight: 70
+          turns: {pool: outage_reports, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: outage_answers}}
+          label: success
+        looped:
+          weight: 14
+          turns: {pool: outage_reports, count: [2, 4], repeat: [2, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 4, response_text: {text: outage_answers}}
+        hung_up: {weight: 10, turns: {pool: outage_reports, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+        error: {weight: 6, each_event: *turn, signals: {asr_failure: true, ai_turns: 1}}
+    plan_change:
+      share: 0.2
+      recipes:
+        changed:
+          weight: 55
+          turns: {pool: plan_requests, count: [1, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: plan_answers}}
+          label: success
+        wrong_plan:
+          weight: 6
+          turns: {pool: plan_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, plan_mismatch: true, response_text: {text: plan_answers}}
+        to_agent:
+          weight: 30
+          turns: {pool: plan_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, agent_minutes: {normal: [9, 2.5], round: 1, min: 2}}
+        hung_up: {weight: 9, turns: {pool: plan_requests, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+  texts:
+    bill_questions:
+      - Why is my electricity bill so high this month
+      - Can you explain the charges on my latest bill
+      - When is my bill due
+      - I was billed for a meter reading that looks wrong
+      - What is the fixed charge on my bill for
+      - Has my last payment been adjusted in this bill
+    bill_answers:
+      - Your bill is higher because usage rose to {units} units in the summer months.
+      - The bill has energy charges of Rs {amount} and a fixed charge for your connection load.
+      - Your bill of Rs {amount} is due on {day}.
+      - I raised a meter re-check; the corrected bill comes within {days} days.
+      - The fixed charge covers your sanctioned load of {load} kilowatts.
+      - Your last payment of Rs {amount} is adjusted in this bill.
+    payment_requests:
+      - I want to pay my bill now
+      - Can I pay the pending amount by card
+      - Please take the payment for my connection
+      - I would like to clear my dues today
+    outage_reports:
+      - There is no power in my area since morning
+      - My street lights have been off for two days
+      - The power keeps going on and off in my building
+      - There is a sparking wire near my house
+      - When will the power come back in {area}
+    outage_answers:
+      - The outage in {area} is logged; the crew expects to restore power by {time}.
+      - A complaint is raised for the street lights; reference {ref}.
+      - We have logged the fluctuation in your building; an engineer visits on {day}.
+      - The sparking wire is reported as an emergency; a team is on its way.
+      - Power in {area} should be back by {time} today.
+    plan_requests:
+      - I want to switch to the time of day tariff
+      - Can I increase my sanctioned load
+      - Please move my connection to my new address
+      - I want to add a solar net meter to my connection
+      - Can I change my bill delivery to email only
+    plan_answers:
+      - You are switched to the time of day tariff from the next billing cycle.
+      - Your load increase to {load} kilowatts is approved; a fee of Rs {amount} is added to your bill.
+      - Your connection transfer is booked; an engineer visits on {day}.
+      - The net meter application is registered; reference {ref}.
+      - Your bills will now come by email only.
+    wrong_answers:
+      - Your connection has been disconnected for non payment.
+      - Our office is closed on Sundays.
+      - Please visit the nearest branch to update your address.
+      - New connections take four weeks to approve.
+  fills:
+    area: [Indiranagar, Jayanagar, Whitefield, Koramangala, Hebbal]
+    day: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+    time: ["2 pm", "4 pm", "6 pm", "8 pm"]
+    ref: ["CMP2231", "CMP4410", "CMP5872", "CMP6105"]
+    units: ["412", "530", "618", "702"]
+    load: ["3", "5", "7"]
+  actuals:
+    utilisation: {call_centre_payroll: 0.86}

@@ -64,11 +64,11 @@ cost_pools:
   - {name: support_l2_payroll, label: Support L2 payroll, category: labour, method: capacity,
      driver_signal: l2_minutes, capacity_units: 14000, estimate_monthly: 214000, owner_team: support_l2}
 value_rules:
-  - {id: refund_answered, type: refund_status, outcome: success, value: 140}
-  - {id: payment_answered, type: payment_issue, outcome: success, value: 160}
-  - {id: order_answered, type: order_tracking, outcome: success, value: 60}
-  - {id: account_answered, type: account_change, outcome: success, value: 90}
-  - {id: product_answered, type: product_question, outcome: success, value: "basket_value * 0.04"}
+  - {id: refund_answered, type: refund_status, outcome: success, value: 75}
+  - {id: payment_answered, type: payment_issue, outcome: success, value: 90}
+  - {id: order_answered, type: order_tracking, outcome: success, value: 45}
+  - {id: account_answered, type: account_change, outcome: success, value: 60}
+  - {id: product_answered, type: product_question, outcome: success, value: "basket_value * 0.03"}
   - {id: wrong, outcome: wrong, value: -250}
   - {id: misrouted, outcome: transferred_wrong, value: -180}
   - {id: loop, outcome: looped, value: -70}

@@ -180,3 +180,12 @@ It never writes an outcome: the engine classifies the generated signals like any
 - measured pools: what was measured, plus a small invoice gap.
 
 Bills scale with SEED_SCALE and are prorated for the partial first month, so per-transaction costs and ratios are the same at any scale. The simulation schema lives in `config/` because the config schema validates it, and the generator imports from there, which avoids an import cycle. Trade-off: a recipe is a planned mix of signals, not an agent simulation; enough to plant stories, too regular to discover new ones.
+
+**Six industries with planted stories.**
+- **New configs:** `voice_agent`, `insurance_claims`, `hospital_admin` and `supply_chain` join `ecommerce` and `chatbot`. Every latest version now carries a simulation block.
+- **Insurance and supply chain** use `sequence` loop detection (a claim sent back to a queue, a shipment re-routed through a hub). **Hospital and voice** extend the voice modality.
+- **Ecommerce rescaled:** its support payroll capacity and the platform pool's expected volume were scaled to about 5k transactions a month (SPEC §15); the spec's example numbers assumed far more traffic. A successful add-to-cart now costs about $1.00, with −$5 and −$10 penalties.
+- **Chatbot tuned:** success values and the recipe mix were tuned until November roughly reproduces the design's story: ROI about 100% (design 106%); support L1 about −28% and L2 about −17% (design −30% and −15%); AI platform +375% and platform +441% (design +379% and +429%); refunds net-negative despite high volume, with AI then a person beating AI alone.
+- **Other stories:** the 22 November errored spike, the hospital's no-answer week (9 to 15 November), and insurance AI triage being cheaper per success but wrong approvals costing far more.
+
+`tests/engine/test_demo_stories.py` pins every story, so a config tweak can't silently break the demo. Trade-off: the numbers are tuned, not discovered. Every value and penalty is a stated assumption in YAML, which is the point.

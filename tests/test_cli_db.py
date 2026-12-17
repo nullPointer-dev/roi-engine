@@ -30,7 +30,8 @@ def run(*args: str) -> str:
 
 def test_cli_publish_rollback_and_rescore(database: Path):
     assert "up to date" in run("db", "upgrade")
-    assert "loaded 10 config versions" in run("config", "load", str(ROOT / "configs"))
+    files = len(list((ROOT / "configs").rglob("v*.yaml")))
+    assert f"loaded {files} config versions" in run("config", "load", str(ROOT / "configs"))
     assert "loaded 0 config versions" in run("config", "load", str(ROOT / "configs"))
     v3 = database / "v3.yaml"
     v3.write_text(
