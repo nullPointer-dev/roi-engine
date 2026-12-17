@@ -515,6 +515,49 @@ class ReviewLabel(BaseModel):
     reason: str | None = None
 
 
+# ------------------------------------------------------------------ insights
+
+
+class ScenarioOut(BaseModel):
+    id: str
+    title: str
+    segment: str
+    """The segment, readable: e.g. `journey = returns`."""
+    trigger: str | None
+    segment_filters: dict[str, str] | None
+    """List filters for the segment's transactions, when the segment is that simple."""
+    segment_count: int
+    segment_net: float
+    triggered: int
+    trigger_share: float
+    actual_net: float
+    assumed: dict[str, str]
+    assumed_net_per_transaction: float | None
+    comparable: int
+    saving: float
+
+
+class AnomalyOut(BaseModel):
+    day: str
+    metric: str
+    """net, loop_rate or cost_per_transaction."""
+    value: float
+    baseline: float
+    z: float
+    cause: str | None
+    cause_share: float | None
+    cause_baseline: float | None
+
+
+class InsightsOut(BaseModel):
+    industry: str
+    currency: str
+    scenarios: list[ScenarioOut]
+    """The config's fixes, largest saving first."""
+    anomalies: list[AnomalyOut]
+    """Days that broke their trailing pattern, strongest first."""
+
+
 # ------------------------------------------------------------------ preview
 
 

@@ -224,6 +224,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Insights
+         * @description The config's scenarios, each with the saving from re-pricing the transactions it
+         *     would change at the observed economics of the alternative; and anomalies, by a
+         *     rolling z-score on daily net return, loop rate and cost per transaction.
+         */
+        get: operations["get_insights_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ml/metrics": {
         parameters: {
             query?: never;
@@ -578,6 +600,25 @@ export interface components {
             /** Pool */
             pool: string;
         };
+        /** AnomalyOut */
+        AnomalyOut: {
+            /** Baseline */
+            baseline: number;
+            /** Cause */
+            cause: string | null;
+            /** Cause Baseline */
+            cause_baseline: number | null;
+            /** Cause Share */
+            cause_share: number | null;
+            /** Day */
+            day: string;
+            /** Metric */
+            metric: string;
+            /** Value */
+            value: number;
+            /** Z */
+            z: number;
+        };
         /** Body_upload_transactions_upload_post */
         Body_upload_transactions_upload_post: {
             /**
@@ -905,6 +946,17 @@ export interface components {
             results: components["schemas"]["ResultBrief"][];
             /** Transactions */
             transactions: number;
+        };
+        /** InsightsOut */
+        InsightsOut: {
+            /** Anomalies */
+            anomalies: components["schemas"]["AnomalyOut"][];
+            /** Currency */
+            currency: string;
+            /** Industry */
+            industry: string;
+            /** Scenarios */
+            scenarios: components["schemas"]["ScenarioOut"][];
         };
         /** MlMetricsOut */
         MlMetricsOut: {
@@ -1306,6 +1358,41 @@ export interface components {
             id: string | null;
             /** Text */
             text: string;
+        };
+        /** ScenarioOut */
+        ScenarioOut: {
+            /** Actual Net */
+            actual_net: number;
+            /** Assumed */
+            assumed: {
+                [key: string]: string;
+            };
+            /** Assumed Net Per Transaction */
+            assumed_net_per_transaction: number | null;
+            /** Comparable */
+            comparable: number;
+            /** Id */
+            id: string;
+            /** Saving */
+            saving: number;
+            /** Segment */
+            segment: string;
+            /** Segment Count */
+            segment_count: number;
+            /** Segment Filters */
+            segment_filters: {
+                [key: string]: string;
+            } | null;
+            /** Segment Net */
+            segment_net: number;
+            /** Title */
+            title: string;
+            /** Trigger */
+            trigger: string | null;
+            /** Trigger Share */
+            trigger_share: number;
+            /** Triggered */
+            triggered: number;
         };
         /** SummaryOut */
         SummaryOut: {
@@ -1966,6 +2053,57 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    get_insights_insights_get: {
+        parameters: {
+            query: {
+                industry: string;
+                journey?: string | null;
+                channel?: string | null;
+                /** @description Has a cost line owned by this team. */
+                team?: string | null;
+                primary_team?: string | null;
+                transaction_type?: string | null;
+                outcome?: string | null;
+                custom_label?: string | null;
+                status?: string | null;
+                method?: string | null;
+                handling_mode?: string | null;
+                modality?: string | null;
+                /** @description The Monday a week starts on. */
+                week?: string | null;
+                /** @description YYYY-MM */
+                month?: string | null;
+                from?: string | null;
+                to?: string | null;
+                /** @description Transaction id prefix. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

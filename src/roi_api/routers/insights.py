@@ -1,0 +1,49 @@
+"""Insights: fixes with their savings, and days that broke the pattern."""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+
+from fastapi import APIRouter, HTTPException, status
+
+from roi_api.deps import SessionDep
+from roi_api.routers.transactions import FiltersDep
+from roi_api.schemas import AnomalyOut, InsightsOut, ScenarioOut
+from roi_api.services import insights as svc
+from roi_api.services.configs import DbSource, live_version
+from roi_engine.dsl import describe
+
+router = APIRouter(tags=["insights"])
+
+
+@router.get("/insights", response_model=InsightsOut)
+def get_insights(industry: str, session: SessionDep, f: FiltersDep) -> InsightsOut:
+    """The config's scenarios, each with the saving from re-pricing the transactions it
+    would change at the observed economics of the alternative; and anomalies, by a
+    rolling z-score on daily net return, loop rate and cost per transaction."""
+    live = live_version(DbSource(session).published(industry))
+    if live is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown industry {industry!r}")
+    f.industry = industry
+    cfg = live.config
+    by_id = {s.id: s for s in cfg.insights.scenarios}
+
+    def trigger(sid: str) -> str | None:
+        t = by_id[sid].trigger
+        return describe(t) if t is not None else None
+
+    return InsightsOut(
+        industry=industry,
+        currency=cfg.currency,
+        scenarios=[
+            ScenarioOut(
+                **asdict(r),
+                segment=describe(by_id[r.id].segment),
+                trigger=trigger(r.id),
+                segment_filters=svc.segment_filters(by_id[r.id].segment),
+                assumed=by_id[r.id].assume.economics_of,
+            )
+            for r in svc.scenarios(session, f, cfg)
+        ],
+        anomalies=[AnomalyOut(**asdict(a)) for a in svc.find_anomalies(session, f, cfg, industry)],
+    )

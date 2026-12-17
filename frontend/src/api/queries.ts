@@ -109,3 +109,11 @@ export function useReview(params: Params) {
     placeholderData: keepPreviousData,
   });
 }
+
+export function useInsights(params: Params) {
+  return useQuery({
+    queryKey: ["insights", params],
+    queryFn: ({ signal }) => get<S["InsightsOut"]>("/insights", params, signal),
+    staleTime: MINUTE,
+  });
+}

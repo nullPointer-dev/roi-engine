@@ -7,6 +7,7 @@ import {
   API,
   dataQuality,
   dimensions,
+  insights,
   outcomes,
   shellHandlers,
   summary,
@@ -23,6 +24,7 @@ function serve() {
     http.get(`${API}/roi/outcomes`, () => HttpResponse.json(outcomes())),
     http.get(`${API}/roi/timeseries`, () => HttpResponse.json(timeseries())),
     http.get(`${API}/data-quality`, () => HttpResponse.json(dataQuality())),
+    http.get(`${API}/insights`, () => HttpResponse.json(insights())),
   );
 }
 
@@ -92,6 +94,22 @@ describe("overview", () => {
     await router.navigate("/?industry=alpha_ops&period=2026-11");
     await userEvent.click(await screen.findByRole("button", { name: "Click the first point" }));
     await waitFor(() => expect(search(router).get("from")).toBe("2026-11-20"));
+  });
+
+  it("ranks fixes by saving, then the day that broke the pattern", async () => {
+    serve();
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    const fixes = await screen.findByRole("region", { name: "Fix these first" });
+    const items = await within(fixes).findAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("₹1.12L");
+    expect(items[0]).toHaveTextContent("a month");
+    expect(items[0]).toHaveTextContent("Hand journey A to a person after two repeats");
+    expect(
+      within(items[0]!).getByRole("link", { name: "See the 7,076 transactions" }),
+    ).toHaveAttribute("href", "/transactions?industry=alpha_ops&period=2026-11&journey=journey_a");
+    expect(items[1]).toHaveTextContent("Find out why errored rose on 22 November");
+    expect(items[1]).toHaveTextContent("Errored runs at 2.9% on a normal day");
+    expect(items[1]).toHaveTextContent("z-score of 4.1");
   });
 
   it("asks for data when the industry has none yet", async () => {

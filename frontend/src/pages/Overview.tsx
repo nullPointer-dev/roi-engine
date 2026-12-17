@@ -10,6 +10,7 @@ import type { S } from "../api/client";
 import {
   useDataQuality,
   useDimensions,
+  useInsights,
   useOutcomes,
   useSummary,
   useTimeseries,
@@ -22,12 +23,21 @@ import { Panel } from "../components/Panel";
 import { Statement } from "../components/Statement";
 import { EmptyState, Region, SkeletonBlock } from "../components/states";
 import { UploadEvents } from "../components/UploadEvents";
-import { bucketLabel, monthName, previousMonth, rangeLabel } from "../lib/dates";
+import {
+  bucketLabel,
+  dayLabel,
+  monthName,
+  monthRange,
+  previousMonth,
+  rangeLabel,
+} from "../lib/dates";
 import { amount, count, money, NO_SCALE, percent, scaleFor, unitName } from "../lib/format";
 import { type Bucket, BUCKETS, useGlobal } from "../lib/global";
 import {
+  anomalyHeadline,
   changePhrase,
   clickedIndex,
+  headlineMoney,
   isPartial,
   type TrendPoint,
   trendHeadline,
@@ -68,8 +78,9 @@ export function OverviewPage() {
       />
       <div className="grid">
         <StatementPanel month={month} before={before} />
-        <OutcomesPanel month={month} />
+        <FixesPanel month={month} />
         <TrendPanel month={month} key={params.get("bucket") ?? "day"} />
+        <OutcomesPanel month={month} />
       </div>
     </main>
   );
@@ -217,6 +228,102 @@ function StatementBody({ s, before }: { s: S["SummaryOut"]; before: string }) {
   );
 }
 
+/** Fix these first: the config's scenarios by saving, then the days that broke the pattern. */
+function FixesPanel({ month }: { month: string }) {
+  const g = useGlobal();
+  const insights = useInsights(g.scope());
+  const m = g.money;
+  const whole = g.range && g.range.to === monthRange(g.period ?? "").to;
+  return (
+    <Panel
+      id="first"
+      className="span-5"
+      title="Fix these first"
+      note={`Savings re-scored on ${month}’s transactions`}
+    >
+      <Region
+        query={insights}
+        what="Fixes"
+        skeleton={<SkeletonBlock lines={6} />}
+        isEmpty={(i) =>
+          !i.scenarios.some((s) => s.saving > 0) && !i.anomalies.some((a) => a.metric === "net")
+        }
+        empty={<EmptyState title={`Nothing stands out in ${month}`} />}
+      >
+        {(i) => {
+          const fixes = i.scenarios.filter((s) => s.saving > 0).slice(0, 2);
+          const days = i.anomalies.filter((a) => a.metric === "net").slice(0, 3 - fixes.length);
+          return (
+            <ol className="actions">
+              {fixes.map((s) => (
+                <li key={s.id}>
+                  <div className="actions__fig fig">
+                    {headlineMoney(s.saving, m)}
+                    <small>{whole ? "a month" : "in this period"}</small>
+                  </div>
+                  <div>
+                    <h3>{s.title}</h3>
+                    <p>
+                      {percent(s.trigger_share, m.locale)} of the {count(s.segment_count, m.locale)}{" "}
+                      transactions where {s.segment}
+                      {s.trigger ? ` meet ${s.trigger}` : ""}, and together they{" "}
+                      {s.segment_net < 0 ? "lost" : "returned"}{" "}
+                      {headlineMoney(Math.abs(s.segment_net), m)} in {month}.
+                    </p>
+                    {s.segment_filters && (
+                      <p className="links">
+                        <Link to={g.linkTo("/transactions", s.segment_filters)}>
+                          See the {count(s.segment_count, m.locale)} transactions
+                        </Link>
+                      </p>
+                    )}
+                  </div>
+                </li>
+              ))}
+              {days.map((a) => (
+                <li key={`${a.metric}-${a.day}`}>
+                  <div className="actions__fig fig">
+                    {a.cause_share != null
+                      ? percent(a.cause_share, m.locale, { digits: 1 })
+                      : headlineMoney(a.value, m)}
+                    <small>
+                      {a.cause ? `${label(a.cause, g.labels).toLowerCase()} on ` : "on "}
+                      {bucketLabel(a.day, m.locale)}
+                    </small>
+                  </div>
+                  <div>
+                    <h3>
+                      {a.cause
+                        ? `Find out why ${label(a.cause, g.labels).toLowerCase()} rose on ${dayLabel(a.day, m.locale)}`
+                        : `Look into ${dayLabel(a.day, m.locale)}`}
+                    </h3>
+                    <p>
+                      {a.cause && a.cause_baseline != null
+                        ? `${label(a.cause, g.labels)} runs at ${percent(a.cause_baseline, m.locale, { digits: 1 })} on a normal day. `
+                        : ""}
+                      Net return fell to {headlineMoney(a.value, m)} against{" "}
+                      {headlineMoney(a.baseline, m)} usually, flagged at a z-score of{" "}
+                      {new Intl.NumberFormat(m.locale, { maximumFractionDigits: 1 }).format(
+                        Math.abs(a.z),
+                      )}
+                      .
+                    </p>
+                    <p className="links">
+                      <Link to={g.linkTo("/transactions", { from: a.day, to: a.day })}>
+                        See that day
+                      </Link>
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          );
+        }}
+      </Region>
+    </Panel>
+  );
+}
+
 function OutcomesPanel({ month }: { month: string }) {
   const g = useGlobal();
   const outcomes = useOutcomes(g.scope());
@@ -338,7 +445,15 @@ function TrendPanel({ month }: { month: string }) {
       ? { days: weekDays(p.bucket, range.from, range.to), of: 7 }
       : {}),
   }));
-  const head = trendHeadline(points, g.money, g.bucket);
+  // Daily: the day the API's anomaly detection flagged. Weekly and monthly: the lowest
+  // full bucket, as anomalies are found on days.
+  const insights = useInsights(g.scope());
+  const anomaly =
+    g.bucket === "day" ? insights.data?.anomalies.find((a) => a.metric === "net") : undefined;
+  const head =
+    g.bucket === "day"
+      ? anomalyHeadline(points, anomaly, g.money, (o) => label(o, g.labels))
+      : { ...trendHeadline(points, g.money, g.bucket), cause: null };
   const scale = scaleFor(
     points.map((p) => p.net),
     g.money.locale,
@@ -356,7 +471,7 @@ function TrendPanel({ month }: { month: string }) {
   return (
     <Panel
       id="trend"
-      className="span-12"
+      className="span-7"
       title={series.data ? head.title : "Net return over time"}
       note={`${humanise(g.bucket === "day" ? "daily" : `${g.bucket}ly`)} net return in ${unitName(scale, g.money)}. The flat rule is ${monthly ? "the" : `${month}’s`} average${g.bucket === "week" ? " of full weeks; * marks a partial week, left out of the comparison" : ""}. Choose a point to see its transactions.`}
     >
@@ -403,7 +518,7 @@ function pointLabel(p: TrendPoint, locale: string): string {
 
 function trendOption(
   points: TrendPoint[],
-  head: { low: number | null; average: number | null },
+  head: { low: number | null; average: number | null; cause: string | null },
   locale: string,
   scale: ReturnType<typeof scaleFor>,
   fmt: (v: number) => string,
@@ -492,7 +607,10 @@ function trendOption(
                 fontSize: 13,
                 textBorderColor: v.halo,
                 textBorderWidth: 4,
-                formatter: `${amount(low.net, locale, scale, { digits: 1 })} on ${bucketLabel(low.bucket, locale)}`,
+                formatter: [
+                  `${amount(low.net, locale, scale, { digits: 1 })} on ${bucketLabel(low.bucket, locale)}`,
+                  ...(head.cause ? [head.cause] : []),
+                ].join("\n"),
               },
               data: [{ name: "lowest", coord: [head.low ?? 0, low.net] }],
             }

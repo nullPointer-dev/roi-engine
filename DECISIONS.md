@@ -374,3 +374,12 @@ Trade-off: the classifier reads the reply alone, so an on-topic but wrong reply 
 - **The tab** shows how many transactions wait.
 
 Trade-off: the queue offers only the lean and success-or-wrong as one-click labels, the common case. Any other outcome goes through the late-outcome endpoint.
+
+**Insights.** `GET /insights` returns the config's fixes with their savings, and the days that broke the pattern.
+- **Scenarios (`insights.scenarios`, Q4's shape):** a segment, a trigger picking the transactions a fix would change, and an assumption (`economics_of: {handling_mode: ai_then_human}`).
+  - **Saving:** re-scoring under that assumption. Each triggered transaction takes the observed average net return of transactions that already match it: in the segment, or in `compare_with` when the alternative lies outside it (voice compared with chat). A fix never reports a negative saving.
+  - **Chatbot v5** adds two scenarios with pricing unchanged. On the seeded November, handing refunds to a person after two repeats saves ₹1.23L a month (design ₹1.12L), and moving voice order-tracking to chat saves ₹15K.
+- **Anomalies:** a rolling z-score against the trailing 14 days (configurable) on daily net return, loop rate and cost per transaction, flagged at |z| ≥ 3 in the bad direction. A perfectly flat window flags any change, with z capped at ±99. Each flagged day names the outcome whose share rose most against its trailing average.
+- **Overview:** "Fix these first" lists the fixes by saving, then flagged days, each linking to its transactions. The daily trend marks the API's anomaly, with its cause, replacing Phase 3's low-point heuristic. Weekly and monthly views keep the heuristic, because anomalies are found on days.
+
+Trade-off: the saving assumes the triggered transactions would perform like the ones already handled the other way, which ignores selection (escalated chats may be easier or harder ones). It is an estimate to rank fixes by, and the copy says "re-scored", not "guaranteed".

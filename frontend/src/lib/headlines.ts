@@ -96,3 +96,46 @@ export function clickedIndex(
   if (params.componentType === "markPoint") return marked;
   return params.dataIndex;
 }
+
+export type NetAnomaly = {
+  day: string;
+  value: number;
+  cause: string | null;
+  cause_share: number | null;
+};
+
+/**
+ * The daily trend's title from the API's anomaly detection: the day net return broke
+ * its trailing pattern, with what rose that day; otherwise the average.
+ */
+export function anomalyHeadline(
+  points: TrendPoint[],
+  anomaly: NetAnomaly | undefined,
+  m: Money,
+  causeName: (outcome: string) => string,
+): { title: string; low: number | null; average: number | null; cause: string | null } {
+  const base = trendHeadline(points, m, "day");
+  const average = points.length ? points.reduce((s, p) => s + p.net, 0) / points.length : null;
+  const i = anomaly ? points.findIndex((p) => p.bucket === anomaly.day) : -1;
+  if (!anomaly || i < 0) {
+    return {
+      title: points.length
+        ? `Net return averaged ${headlineMoney(average ?? 0, m)} a day`
+        : base.title,
+      low: null,
+      average,
+      cause: null,
+    };
+  }
+  const verb = anomaly.value < 0 ? "turned negative, to" : "fell to";
+  const cause =
+    anomaly.cause && anomaly.cause_share != null
+      ? `${causeName(anomaly.cause).toLowerCase()} rose to ${percent(anomaly.cause_share, m.locale, { digits: 1 })}`
+      : null;
+  return {
+    title: `Net return ${verb} ${headlineMoney(anomaly.value, m)} on ${dayLabel(anomaly.day, m.locale)}`,
+    low: i,
+    average,
+    cause,
+  };
+}

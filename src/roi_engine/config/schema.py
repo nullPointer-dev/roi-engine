@@ -261,6 +261,46 @@ class ComparisonConfig(Strict):
     baseline_outcome: Outcome = Outcome.ERRORED
 
 
+class Assumption(Strict):
+    economics_of: dict[str, str] = Field(
+        min_length=1,
+        description=(
+            "Dimensions whose observed economics the triggered transactions would take, "
+            "e.g. {handling_mode: ai_then_human} or {channel: web_chat}."
+        ),
+    )
+
+
+class Scenario(Strict):
+    """A fix to suggest, with its saving computed by re-pricing the transactions it
+    would change at the observed economics of the alternative."""
+
+    id: str
+    title: str = Field(description="The action, in words: shown as the fix.")
+    segment: Condition = Field(description="Which transactions the fix is about.")
+    trigger: Condition | None = Field(
+        default=None, description="Which of them it would change; all of them if omitted."
+    )
+    assume: Assumption
+    compare_with: Condition | None = Field(
+        default=None,
+        description=(
+            "Where the assumed economics are observed; the segment if omitted. E.g. a "
+            "voice segment compares with the same type on chat."
+        ),
+    )
+
+
+class AnomalyConfig(Strict):
+    window_days: int = Field(default=14, ge=3, description="Trailing days a day is compared with.")
+    z: float = Field(default=3.0, gt=0, description="How many standard deviations count.")
+
+
+class InsightsConfig(Strict):
+    scenarios: list[Scenario] = Field(default_factory=list)
+    anomalies: AnomalyConfig = Field(default_factory=AnomalyConfig)
+
+
 # ---------------------------------------------------------------- the whole file
 
 DerivedDimension = Literal["journey", "channel", "team"]
@@ -300,6 +340,7 @@ class IndustryConfig(Strict):
     value_rules: list[ValueRule] = Field(default_factory=list)
     aggregation: AggregationConfig = Field(default_factory=AggregationConfig)
     comparison: ComparisonConfig = Field(default_factory=ComparisonConfig)
+    insights: InsightsConfig = Field(default_factory=InsightsConfig)
     simulation: SimulationConfig | None = Field(
         default=None, description="Used only by the demo data generator."
     )

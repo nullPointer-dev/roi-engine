@@ -402,3 +402,40 @@ export function reviewQueue(): S["ReviewQueue"] {
     next_cursor: null,
   };
 }
+
+export function insights(): S["InsightsOut"] {
+  return {
+    industry: "alpha_ops",
+    currency: "INR",
+    scenarios: [
+      {
+        id: "handoff",
+        title: "Hand journey A to a person after two repeats",
+        segment: "journey = journey_a",
+        trigger: "step_repeats >= 2",
+        segment_filters: { journey: "journey_a" },
+        segment_count: 7076,
+        segment_net: -184000,
+        triggered: 1486,
+        trigger_share: 0.21,
+        actual_net: -150000,
+        assumed: { handling_mode: "ai_then_human" },
+        assumed_net_per_transaction: 2.1,
+        comparable: 1460,
+        saving: 112000,
+      },
+    ],
+    anomalies: [
+      {
+        day: "2026-11-22",
+        metric: "net",
+        value: 9600,
+        baseline: 22600,
+        z: -4.1,
+        cause: "errored",
+        cause_share: 0.098,
+        cause_baseline: 0.029,
+      },
+    ],
+  };
+}
