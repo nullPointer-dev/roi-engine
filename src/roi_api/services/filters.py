@@ -76,14 +76,31 @@ class Filters:
         return query
 
     def previous(self) -> Filters | None:
-        """The same filters over the equally long window just before this one."""
+        """The same filters over the window just before this one: the same number of
+        whole months when the window is whole months (November against October),
+        otherwise the same number of days."""
         if self.date_from is None or self.date_to is None:
             return None
-        span = (self.date_to - self.date_from).days + 1
         out = Filters(**{f.name: getattr(self, f.name) for f in fields(self)})
-        out.date_from = self.date_from - timedelta(days=span)
         out.date_to = self.date_from - timedelta(days=1)
+        months = _whole_months(self.date_from, self.date_to)
+        if months:
+            start = self.date_from
+            for _ in range(months):
+                start = (start - timedelta(days=1)).replace(day=1)
+            out.date_from = start
+        else:
+            out.date_from = self.date_from - timedelta(
+                days=(self.date_to - self.date_from).days + 1
+            )
         return out
+
+
+def _whole_months(start: date, end: date) -> int:
+    """How many whole calendar months [start, end] covers exactly, or 0."""
+    if start.day != 1 or (end + timedelta(days=1)).day != 1:
+        return 0
+    return (end.year - start.year) * 12 + end.month - start.month + 1
 
 
 def filters(

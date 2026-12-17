@@ -160,6 +160,8 @@ def test_reconciliation_endpoint_and_errors(client: TestClient, november):
         "cloud_compute",
     }
     assert all(p["actual"] is None and p["estimated"] >= 0 for p in rec["periods"][0]["pools"])
+    drivers = {p["pool"]: p["driver_signals"] for p in rec["periods"][0]["pools"]}
+    assert drivers["support_l1_payroll"] == ["l1_minutes"]  # shared by the pool's driver signal
     assert client.get("/reconciliation", params={"industry": "nobody"}).status_code == 404
     bad = client.post(
         "/actuals",

@@ -25,6 +25,7 @@ from roi_api.services.configs import DbSource, NotFoundError, live_version
 from roi_api.services.scoring import load_events, load_labels, load_rates, persist
 from roi_engine.allocation import Actual
 from roi_engine.config import ConfigError
+from roi_engine.config.schema import PerUnitDriver
 from roi_engine.pipeline import score_batch
 
 PERIOD = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -165,6 +166,7 @@ class PoolLine:
     label: str | None
     category: str
     method: str
+    driver_signals: list[str]
     actual: float | None
     """None until a bill arrives for the period."""
     attributed: float
@@ -205,6 +207,17 @@ def reconciliation(
     if live is None:
         raise NotFoundError(f"unknown industry {industry!r}")
     pools = {p.name: p for v in versions for p in v.config.cost_pools}
+    signals: dict[str, list[str]] = defaultdict(list)
+    for pool in pools.values():
+        if pool.driver_signal:
+            signals[pool.name].append(pool.driver_signal)
+    for d in live.config.cost_drivers:
+        if (
+            isinstance(d, PerUnitDriver)
+            and d.reconcile_pool
+            and d.signal not in signals[d.reconcile_pool]
+        ):
+            signals[d.reconcile_pool].append(d.signal)
 
     runs: dict[tuple[str, str], AllocationRow] = {}
     q = select(AllocationRow).where(AllocationRow.industry == industry).order_by(AllocationRow.id)
@@ -245,6 +258,7 @@ def reconciliation(
                     label=pool.label,
                     category=pool.category.value,
                     method=pool.method,
+                    driver_signals=signals.get(name, []),
                     actual=actual,
                     attributed=attributed,
                     estimated=estimated,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import itertools
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -177,6 +177,24 @@ def test_handling_modes_teams_and_dimensions(client: TestClient, data):
     assert dims["journeys"] == ["account", "orders", "product", "refunds"]
     assert "voice" in dims["channels"] and "support_l2" in dims["teams"]
     assert dims["weeks"] == ["2026-11-02", "2026-11-09"]
+    assert dims["config_versions"] == [3]  # which versions scored these transactions
+
+
+def test_previous_window_is_the_previous_calendar_month_for_whole_months():
+    november = Filters(date_from=date(2026, 11, 1), date_to=date(2026, 11, 30))
+    prev = november.previous()
+    assert prev is not None and (prev.date_from, prev.date_to) == (
+        date(2026, 10, 1),
+        date(2026, 10, 31),
+    )
+    quarter = Filters(date_from=date(2026, 10, 1), date_to=date(2026, 12, 31)).previous()
+    assert quarter is not None and quarter.date_from == date(2026, 7, 1)
+    week = Filters(date_from=date(2026, 11, 9), date_to=date(2026, 11, 15)).previous()
+    assert week is not None and (week.date_from, week.date_to) == (
+        date(2026, 11, 2),
+        date(2026, 11, 8),
+    )
+    assert Filters(date_from=date(2026, 11, 1)).previous() is None
 
 
 def test_data_quality(client: TestClient, data):

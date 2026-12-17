@@ -157,6 +157,8 @@ class PoolReconciliation(BaseModel):
     label: str | None
     category: str
     method: str
+    driver_signals: list[str]
+    """What the pool is shared by (capacity, by_driver) or measured from (measured pools)."""
     actual: float | None
     attributed: float
     estimated: float
@@ -330,6 +332,8 @@ class DimensionsOut(BaseModel):
     custom_labels: list[str]
     weeks: list[str]
     months: list[str]
+    config_versions: list[int]
+    """The config versions that scored these transactions."""
 
 
 class GroupRow(BaseModel):

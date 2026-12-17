@@ -172,6 +172,7 @@ class Dimensions:
     custom_labels: list[str]
     weeks: list[str]
     months: list[str]
+    config_versions: list[int]
 
 
 def dimensions(session: Session, f: Filters) -> Dimensions:
@@ -198,6 +199,9 @@ def dimensions(session: Session, f: Filters) -> Dimensions:
         custom_labels=distinct_values(ResultRow.custom_label),
         weeks=distinct_values(ResultRow.week),
         months=distinct_values(ResultRow.month),
+        config_versions=sorted(
+            int(v) for (v,) in session.execute(f.apply(select(ResultRow.config_version).distinct()))
+        ),
     )
 
 

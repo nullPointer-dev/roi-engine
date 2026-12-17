@@ -211,3 +211,10 @@ Trade-off: the COPY path is Postgres-only code, but the same tests cover it on b
 ## Phase 3: frontend core
 
 **Value created and penalties as separate sums.** `Totals` keeps the signed `value` and adds `penalties`, the sum of negative values. Value created (`gains`) is the difference. The Overview statement needs these lines: value created, less infra, labour and penalties, down to net return. The SQL path and the team split carry it too, under the same cost-share rule as value, and the SQL-vs-engine test covers it. Trade-off: one more sum in every aggregate query, which is cheap next to computing the split in the browser from per-transaction rows.
+
+**What the dashboard reads that the API didn't return.**
+- **Previous window:** for a window of whole calendar months it is the same number of months before it, so November compares with October as the design says. Any other window still compares with the same number of days before it.
+- **Config versions:** `/dimensions` lists the versions that scored the transactions, so a page can say "scored with v3".
+- **Pool drivers:** each reconciliation line names its driver signals, so Costs can say what a pool is shared by.
+
+Trade-off: these are small read-only additions to existing endpoints, not new ones, so the API surface in SPEC §13 is unchanged.
