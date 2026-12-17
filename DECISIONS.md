@@ -101,3 +101,11 @@ Simulation blocks come in Phase 2. Why both stories: the approved Q7.
 **Negative driver units are ignored (fix).** The every-transaction property test found that a negative signal (`calls: -5`) produced a negative cost. Missing, zero or negative units now produce no cost line, and count as zero units in allocation. Trade-off: bad data is silently costed at zero. Phase 2's data-quality view is where it surfaces.
 
 **`score_batch()`: many industries and versions in one call.** Each transaction is priced by its own industry's config, named on its first event, in the version in effect at that event. A transaction from before the first version takes the earliest version. One with no config at all comes back in `unscored`, never dropped. A bill is allocated over every transaction of its industry and period, even when they were priced by different versions: the newest version in the period defines the pool, and each transaction's units come from its own version. Stored allocation rates price transactions in a period reconciled earlier, and a person's label (late outcome or review) overrides classification. Transaction ids are unique within a tenant, so the same id in two industries of one tenant is one transaction. Trade-off: sources that reuse ids across industries must send different tenants.
+
+**Database tables and the first migration.** SQLAlchemy 2 with typed declarative tables and one Alembic migration, checked by a test that upgrades a fresh database, compares it with the declared tables and downgrades again.
+- **Results keep history:** a re-score inserts a new row and clears `is_current` on the old one. A partial unique index allows exactly one current result per transaction.
+- **Results are denormalised:** they carry their dimensions and their local `day`, `week` and `month` (in the config's timezone), so every aggregate is a plain GROUP BY on `results`, joined to `cost_lines` only for teams and provenance.
+- **Timezones:** a `UTCDateTime` type keeps timestamps timezone-aware on SQLite as well as Postgres.
+- **Human labels:** `review_labels` already holds late outcomes, and Phase 4 adds review labels to it.
+
+Trade-offs: denormalising means a re-score must rewrite the dimensions, which it does anyway because every re-score writes a new row. Money is stored as float (see Phase 1).
