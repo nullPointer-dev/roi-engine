@@ -136,3 +136,12 @@ Trade-off: a batch re-scores whole transactions, so a 50-event transaction pays 
 - **Validation:** bad input (unknown pool, a currency the fx table lacks, a malformed period) returns every problem in one 422.
 
 Trade-off: a bill re-scores the whole period, about 12k transactions a month at the demo scale. That's fine as a batch job; at real scale it would run as a background job.
+
+**Transactions: list, receipt, late outcomes and re-score.**
+- **One filter set everywhere:** the list and every aggregate take the same filters (`services/filters.py`), so any figure can drill down with its own query string. Besides §13's filters there are `primary_team`, `handling_mode`, `modality`, `week`, `month`, `custom_label`, `method` and `q`; they're needed so every pivot cell can drill down (approved Q10).
+- **Teams and dates:** `team` means "has a cost line owned by this team", matching team costing. `from` and `to` are local days in the industry's timezone.
+- **The receipt** carries the statement for one transaction, the readable rule that decided it, the matched value rule, cost lines with provenance and owner, the signals, the config lineage and hash, and the full history.
+- **Late outcome:** stored as a person's label, so it survives every later re-score.
+- **`/rescore`:** re-prices a range under the versions now in effect, and returns totals before and after.
+
+Trade-off: the cursor is an opaque offset, not a keyset. That's simple and works for any sort; under concurrent inserts a page can shift by a row, which is acceptable for a dashboard.

@@ -173,3 +173,129 @@ class ReconciliationOut(BaseModel):
     industry: str
     currency: str
     periods: list[PeriodReconciliationOut]
+
+
+# ------------------------------------------------------------------ transactions
+
+
+class TransactionRowOut(BaseModel):
+    transaction_id: str
+    tenant: str
+    industry: str
+    ts: datetime
+    day: str
+    journey: str | None
+    channel: str | None
+    transaction_type: str
+    handling_mode: str | None
+    modality: str | None
+    primary_team: str | None
+    state: str
+    outcome: str
+    custom_label: str | None
+    method: str
+    confidence: float
+    status: str
+    cost_to_serve: float
+    outcome_value: float
+    net_value: float
+    roi: float | None
+    waste: float
+    config_version: int
+
+
+class TransactionPage(BaseModel):
+    items: list[TransactionRowOut]
+    total: int
+    next_cursor: str | None
+
+
+class CostLineOut(BaseModel):
+    driver: str
+    label: str | None
+    category: str
+    provenance: str
+    owner_team: str | None
+    pool: str | None
+    units: float | None
+    rate: float | None
+    amount: float
+    original_amount: float | None
+    original_currency: str | None
+
+
+class RuleOut(BaseModel):
+    id: str | None
+    text: str
+    """The rule, readable: e.g. `loop_score >= 0.85`."""
+
+
+class ValueRuleOut(BaseModel):
+    id: str
+    type: str
+    outcome: str
+    channel: str | None
+    journey: str | None
+    modality: str | None
+    value: float | str
+
+
+class HistoryEntry(BaseModel):
+    seq: int
+    trigger: str
+    outcome: str
+    custom_label: str | None
+    method: str
+    status: str
+    cost_to_serve: float
+    net_value: float
+    roi: float | None
+    config_version: int
+    created_at: datetime
+
+
+class Receipt(TransactionRowOut):
+    currency: str
+    locale: str
+    infra: float
+    labour: float
+    reason: str
+    rule: RuleOut | None
+    value_rule: ValueRuleOut | None
+    cost_lines: list[CostLineOut]
+    signals: dict[str, Any]
+    missing_signals: list[str]
+    event_count: int
+    closed_by: str | None
+    last_ts: datetime | None
+    config_name: str
+    config_hash: str
+    lineage: list[str]
+    history: list[HistoryEntry]
+
+
+class OutcomeChange(BaseModel):
+    outcome: str = Field(description="A canonical outcome or one of the industry's custom labels.")
+    reason: str | None = None
+    author: str | None = None
+
+
+class TotalsOut(BaseModel):
+    count: int
+    infra: float
+    labour: float
+    cost: float
+    value: float
+    net: float
+    roi: float | None
+    successes: int
+    cost_per_success: float | None
+    net_per_transaction: float | None
+    waste: float
+
+
+class RescoreOut(BaseModel):
+    industry: str
+    transactions: int
+    before: TotalsOut
+    after: TotalsOut
