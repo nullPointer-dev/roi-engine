@@ -4,17 +4,25 @@
     roi config diff NAME A B [ROOT]     text and resolved diff between two versions
     roi score DIR                       score DIR/events.jsonl under DIR/config.yaml
 
-`publish` and `rollback` need the config store and arrive with the API in phase 2.
+Against the database (DATABASE_URL):
+    roi db upgrade                      apply migrations
+    roi config load [ROOT]              add config files not yet in the store
+    roi config publish NAME [VERSION]   publish a draft, or --file a new version
+    roi config rollback NAME --to N     publish version N again as a new version
+    roi rescore INDUSTRY                re-score stored transactions (history kept)
 """
 
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import typer
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
 from roi_engine import ConfigError, Outcome, Result, load_dir, score_report
 from roi_engine.aggregate import outcome_economics
@@ -24,6 +32,8 @@ from roi_engine.config.resolve import ResolvedConfig, resolve_document, validate
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Transaction ROI Engine")
 config_app = typer.Typer(no_args_is_help=True, help="Validate and compare configs.")
 app.add_typer(config_app, name="config")
+db_app = typer.Typer(no_args_is_help=True, help="Database maintenance.")
+app.add_typer(db_app, name="db")
 
 MINUS = "−"
 _SYMBOLS = {"USD": "$", "INR": "₹", "EUR": "€", "GBP": "£"}
@@ -158,6 +168,138 @@ def score_cmd(
             )
     if report.duplicates_ignored:
         typer.echo(f"\n{report.duplicates_ignored} duplicate events ignored")
+
+
+def _session() -> Session:
+    from roi_api.db.session import make_engine, session_factory
+    from roi_api.settings import get_settings
+
+    return session_factory(make_engine(get_settings().database_url))()
+
+
+def _fail(message: str) -> NoReturn:
+    typer.echo(message, err=True)
+    raise typer.Exit(1)
+
+
+@db_app.command("upgrade")
+def db_upgrade() -> None:
+    """Apply database migrations up to the latest."""
+    from alembic import command
+    from alembic.config import Config
+
+    from roi_api.settings import get_settings
+
+    cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    cfg.attributes["url"] = get_settings().database_url
+    command.upgrade(cfg, "head")
+    typer.echo("database is up to date")
+
+
+@config_app.command("load")
+def load(root: Annotated[Path, typer.Argument()] = Path("configs")) -> None:
+    """Add every config file version that is not yet in the store, as published."""
+    from roi_api.services.configs import seed_from_dir
+
+    with _session() as session:
+        try:
+            added = seed_from_dir(session, root)
+        except ConfigError as exc:
+            _fail(exc.render())
+    typer.echo(f"loaded {len(added)} config versions" + (f": {', '.join(added)}" if added else ""))
+
+
+@config_app.command("publish")
+def publish_cmd(
+    name: str,
+    version: Annotated[int | None, typer.Argument()] = None,
+    file: Annotated[
+        Path | None, typer.Option(help="Publish this YAML file as a new version.")
+    ] = None,
+    note: Annotated[str | None, typer.Option(help="Change note.")] = None,
+    author: Annotated[str | None, typer.Option()] = None,
+    rescore: Annotated[
+        bool, typer.Option(help="Re-score stored transactions from its date.")
+    ] = False,
+) -> None:
+    """Publish a saved draft (NAME VERSION), or a YAML file as a new version (--file)."""
+    from roi_api.services import configs as store
+
+    if (version is None) == (file is None):
+        _fail("give either a draft VERSION or --file")
+    with _session() as session:
+        try:
+            if file is not None:
+                version = store.create_draft(
+                    session, name, file.read_text(), author=author, change_note=note
+                ).version
+            assert version is not None
+            row = store.publish(session, name, version, author=author, change_note=note)
+        except ConfigError as exc:
+            _fail(exc.render())
+        except (store.NotFoundError, store.ConflictError) as exc:
+            _fail(str(exc))
+        typer.echo(f"published {name} v{row.version} ({(row.resolved_hash or '')[:12]})")
+        if rescore:
+            _rescore(session, name, row.effective_from, None, "publish")
+
+
+@config_app.command("rollback")
+def rollback_cmd(
+    name: str,
+    to: Annotated[int, typer.Option(help="The version to publish again.")],
+    note: Annotated[str | None, typer.Option()] = None,
+    author: Annotated[str | None, typer.Option()] = None,
+    rescore: Annotated[bool, typer.Option()] = False,
+) -> None:
+    """Publish an earlier version again as a new version. History is append-only."""
+    from roi_api.services import configs as store
+
+    with _session() as session:
+        try:
+            row = store.rollback(session, name, to, author=author, change_note=note)
+        except (store.NotFoundError, store.ConflictError) as exc:
+            _fail(str(exc))
+        typer.echo(f"published {name} v{row.version}, a copy of v{to}")
+        if rescore:
+            _rescore(session, name, row.effective_from, None, "publish")
+
+
+def _rescore(
+    session: Session, industry: str, start: date | None, end: date | None, trigger: str
+) -> None:
+    from sqlalchemy import select
+
+    from roi_api.db.tables import ResultRow
+    from roi_api.services import scoring
+    from roi_api.services.filters import Filters
+
+    f = Filters(industry=industry, date_from=start, date_to=end)
+    keys = [
+        (t, x)
+        for t, x in session.execute(f.apply(select(ResultRow.tenant, ResultRow.transaction_id)))
+    ]
+    scoring.rescore(session, keys, trigger=trigger)
+    typer.echo(f"re-scored {len(keys)} {industry} transactions")
+
+
+@app.command("rescore")
+def rescore_cmd(
+    industry: str,
+    date_from: Annotated[
+        str | None, typer.Option("--from", help="First local day, YYYY-MM-DD.")
+    ] = None,
+    date_to: Annotated[str | None, typer.Option("--to", help="Last local day, YYYY-MM-DD.")] = None,
+) -> None:
+    """Re-score stored transactions under the versions now in effect (history kept)."""
+    with _session() as session:
+        _rescore(
+            session,
+            industry,
+            date.fromisoformat(date_from) if date_from else None,
+            date.fromisoformat(date_to) if date_to else None,
+            "rescore",
+        )
 
 
 if __name__ == "__main__":  # pragma: no cover
