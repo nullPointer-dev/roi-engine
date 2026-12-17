@@ -14,7 +14,7 @@ import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { Receipt } from "../components/Receipt";
 import { EmptyState, Region, SkeletonRows } from "../components/states";
-import { dayLabel } from "../lib/dates";
+import { dayLabel, isDay } from "../lib/dates";
 import { count, money, NO_SCALE, percent } from "../lib/format";
 import { compact, useGlobal } from "../lib/global";
 import { label, methodLabel, OUTCOMES, outcomeMark } from "../lib/labels";
@@ -51,6 +51,7 @@ const EXTRA_NAMES: Record<(typeof EXTRA)[number], string> = {
   custom_label: "label",
 };
 const NEEDS_REVIEW = "needs_review";
+const DATE_PARAMS = ["from", "to", "week"] as const;
 const OPEN = "open";
 /** Statuses offered in the "Ended as" select next to the outcomes. */
 const STATUS_CHOICES: Record<string, string> = {
@@ -61,7 +62,23 @@ const STATUS_CHOICES: Record<string, string> = {
 export function TransactionsPage() {
   const g = useGlobal();
   const [params, setParams] = useSearchParams();
-  const get = (k: string) => params.get(k) ?? "";
+  // Dates in the URL are checked like industry and period: a malformed one is dropped.
+  const bad = DATE_PARAMS.filter((k) => params.has(k) && !isDay(params.get(k) ?? "")).join(",");
+  const get = (k: string) => {
+    const v = params.get(k) ?? "";
+    return (DATE_PARAMS as readonly string[]).includes(k) && !isDay(v) ? "" : v;
+  };
+  useEffect(() => {
+    if (!bad) return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        bad.split(",").forEach((k) => next.delete(k));
+        return next;
+      },
+      { replace: true },
+    );
+  }, [bad, setParams]);
 
   // "Needs review" sits in the outcome select but filters on status.
   const outcome = get("outcome");
