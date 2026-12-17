@@ -1,6 +1,6 @@
 {
   "chatbot": {
-    "accuracy": 0.9227,
+    "accuracy": 0.9536,
     "confusion": {
       "errored": {
         "errored": 211,
@@ -25,27 +25,27 @@
       },
       "success": {
         "errored": 0,
-        "looped": 1,
+        "looped": 4,
         "no_answer": 0,
-        "success": 4686,
-        "wrong": 545
+        "success": 4925,
+        "wrong": 321
       },
       "wrong": {
         "errored": 0,
-        "looped": 0,
+        "looped": 3,
         "no_answer": 0,
-        "success": 8,
-        "wrong": 276
+        "success": 1,
+        "wrong": 285
       }
     },
     "decided_by": {
-      "ml": 0.5678,
-      "rule": 0.4322
+      "ml": 0.5686,
+      "rule": 0.4314
     },
     "held_out_templates": 19,
     "loop_similarity": "embedding",
-    "macro_f1": 0.8874,
-    "model": "gbm-397db934",
+    "macro_f1": 0.9192,
+    "model": "gbm-3b5828af",
     "per_class": {
       "errored": {
         "f1": 1.0,
@@ -54,8 +54,8 @@
         "support": 211
       },
       "looped": {
-        "f1": 0.9947,
-        "precision": 0.9992,
+        "f1": 0.9923,
+        "precision": 0.9943,
         "recall": 0.9903,
         "support": 1240
       },
@@ -66,22 +66,22 @@
         "support": 358
       },
       "success": {
-        "f1": 0.943,
-        "precision": 0.9958,
-        "recall": 0.8956,
-        "support": 5232
+        "f1": 0.9668,
+        "precision": 0.9974,
+        "recall": 0.9381,
+        "support": 5250
       },
       "wrong": {
-        "f1": 0.4995,
-        "precision": 0.3362,
-        "recall": 0.9718,
-        "support": 284
+        "f1": 0.6369,
+        "precision": 0.4703,
+        "recall": 0.9862,
+        "support": 289
       }
     },
-    "transactions": 7325
+    "transactions": 7348
   },
   "ecommerce": {
-    "accuracy": 0.9906,
+    "accuracy": 1.0,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -108,15 +108,15 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 97,
-        "wrong": 1
+        "success": 85,
+        "wrong": 0
       },
       "wrong": {
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
         "success": 0,
-        "wrong": 8
+        "wrong": 6
       }
     },
     "decided_by": {
@@ -124,8 +124,8 @@
     },
     "held_out_templates": 7,
     "loop_similarity": "embedding",
-    "macro_f1": 0.9681,
-    "model": "gbm-397db934",
+    "macro_f1": 1.0,
+    "model": "gbm-3b5828af",
     "per_class": {
       "errored": {
         "f1": 0.0,
@@ -146,22 +146,22 @@
         "support": 0
       },
       "success": {
-        "f1": 0.9949,
+        "f1": 1.0,
         "precision": 1.0,
-        "recall": 0.9898,
-        "support": 98
+        "recall": 1.0,
+        "support": 85
       },
       "wrong": {
-        "f1": 0.9412,
-        "precision": 0.8889,
+        "f1": 1.0,
+        "precision": 1.0,
         "recall": 1.0,
-        "support": 8
+        "support": 6
       }
     },
-    "transactions": 106
+    "transactions": 91
   },
   "hospital_admin": {
-    "accuracy": 0.9395,
+    "accuracy": 0.9742,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -188,8 +188,8 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 413,
-        "wrong": 27
+        "success": 409,
+        "wrong": 11
       },
       "wrong": {
         "errored": 0,
@@ -204,8 +204,8 @@
     },
     "held_out_templates": 11,
     "loop_similarity": "embedding",
-    "macro_f1": 0.638,
-    "model": "gbm-397db934",
+    "macro_f1": 0.7542,
+    "model": "gbm-3b5828af",
     "per_class": {
       "errored": {
         "f1": 0.0,
@@ -226,22 +226,22 @@
         "support": 0
       },
       "success": {
-        "f1": 0.9683,
+        "f1": 0.9867,
         "precision": 1.0,
-        "recall": 0.9386,
-        "support": 440
+        "recall": 0.9738,
+        "support": 420
       },
       "wrong": {
-        "f1": 0.3077,
-        "precision": 0.1818,
+        "f1": 0.5217,
+        "precision": 0.3529,
         "recall": 1.0,
         "support": 6
       }
     },
-    "transactions": 446
+    "transactions": 426
   },
   "voice_agent": {
-    "accuracy": 0.9233,
+    "accuracy": 0.9678,
     "confusion": {
       "errored": {
         "errored": 0,
@@ -268,8 +268,8 @@
         "errored": 0,
         "looped": 0,
         "no_answer": 0,
-        "success": 283,
-        "wrong": 24
+        "success": 325,
+        "wrong": 11
       },
       "wrong": {
         "errored": 0,
@@ -284,8 +284,8 @@
     },
     "held_out_templates": 8,
     "loop_similarity": "embedding",
-    "macro_f1": 0.6463,
-    "model": "gbm-397db934",
+    "macro_f1": 0.7526,
+    "model": "gbm-3b5828af",
     "per_class": {
       "errored": {
         "f1": 0.0,
@@ -306,18 +306,18 @@
         "support": 0
       },
       "success": {
-        "f1": 0.9593,
+        "f1": 0.9834,
         "precision": 1.0,
-        "recall": 0.9218,
-        "support": 307
+        "recall": 0.9673,
+        "support": 336
       },
       "wrong": {
-        "f1": 0.3333,
-        "precision": 0.2,
+        "f1": 0.5217,
+        "precision": 0.3529,
         "recall": 1.0,
         "support": 6
       }
     },
-    "transactions": 313
+    "transactions": 342
   }
 }

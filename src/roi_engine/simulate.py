@@ -72,9 +72,13 @@ def light(text: str, rng: random.Random) -> str:
 
 @dataclass(slots=True)
 class _Texts:
+    """Template filling for one transaction (or one corpus example): a placeholder keeps
+    the value it first got, so the reply names the order the person asked about."""
+
     pools: Mapping[str, Sequence[str]]
     fills: Mapping[str, Sequence[str]]
     rng: random.Random
+    memo: dict[str, str] = field(default_factory=dict)
 
     def fill(self, pool: str, index: int | None = None) -> tuple[str, int]:
         """(text with placeholders filled, template index)."""
@@ -82,20 +86,26 @@ class _Texts:
         i = self.rng.randrange(len(templates)) if index is None else index
 
         def one(m: re.Match[str]) -> str:
-            values = self.fills.get(m.group(1))
+            name = m.group(1)
+            if name in self.memo:
+                return self.memo[name]
+            values = self.fills.get(name)
             if values:
-                return self.rng.choice(values)
-            if m.group(1) == "days":
-                return str(self.rng.randint(2, 9))
-            if m.group(1) in ("n", "amount", "id"):
-                return str(self.rng.randint(100, 99999))
-            return m.group(0)
+                value = self.rng.choice(values)
+            elif name == "days":
+                value = str(self.rng.randint(2, 9))
+            elif name in ("n", "amount", "id"):
+                value = str(self.rng.randint(100, 99999))
+            else:
+                return m.group(0)
+            self.memo[name] = value
+            return value
 
         return _PLACEHOLDER.sub(one, templates[i]), i
 
-    def render(self, pool: str) -> tuple[str, str]:
+    def render(self, pool: str, index: int | None = None) -> tuple[str, str]:
         """(paraphrased text, template id), for replies and other free text."""
-        text, i = self.fill(pool)
+        text, i = self.fill(pool, index)
         return paraphrase(text, self.rng), f"{pool}#{i}"
 
     def distinct(self, pool: str, k: int, exclude: int) -> list[int]:
@@ -105,15 +115,36 @@ class _Texts:
         return [others[i % len(others)] for i in range(k)] if others else [exclude] * k
 
 
+def aligned_answers(sim: SimulationConfig, reply_field: str | None) -> dict[str, str]:
+    """Question pool -> the answer pool its type's success recipe replies from, when the
+    two are the same length: such pools are written index-aligned, so answer i answers
+    question i. A reply drawn from that pool answers the first turn's template."""
+    out: dict[str, str] = {}
+    for spec in sim.types.values():
+        for recipe in spec.recipes.values():
+            reply = recipe.signals.get(reply_field) if reply_field else None
+            if recipe.label != "success" or recipe.turns is None or not isinstance(reply, dict):
+                continue
+            answers = str(reply.get("text", ""))
+            question = recipe.turns.pool
+            if answers in sim.texts and len(sim.texts[answers]) == len(sim.texts[question]):
+                out.setdefault(question, answers)
+    return out
+
+
 # ---------------------------------------------------------------- distributions
 
 
-def sample(spec: Dist, rng: random.Random, texts: _Texts) -> tuple[Any, str | None]:
-    """A value from a distribution spec, plus a template id when it is text."""
+def sample(
+    spec: Dist, rng: random.Random, texts: _Texts, answer: Mapping[str, int] | None = None
+) -> tuple[Any, str | None]:
+    """A value from a distribution spec, plus a template id when it is text. `answer`
+    maps an answer pool to the template index that answers the question asked."""
     if not isinstance(spec, dict):
         return spec, None
     if "text" in spec:
-        return texts.render(str(spec["text"]))
+        pool = str(spec["text"])
+        return texts.render(pool, (answer or {}).get(pool))
     value: Any
     if "uniform" in spec:
         a, b = spec["uniform"]
@@ -217,6 +248,7 @@ def simulate(
         raise ValueError(f"{industry} has no simulation block")
     rng = random.Random(f"{seed}:{industry}")  # noqa: S311  (reproducible demo data)
     names = fields_of(cfg)
+    answers = aligned_answers(sim, names.text)
     zone = ZoneInfo(cfg.timezone)
     end = end.astimezone(UTC)
     anchor = end.astimezone(zone).date()
@@ -260,6 +292,7 @@ def simulate(
                 _Texts(sim.texts, sim.fills, own),
                 own,
                 still_open,
+                answers,
             )
             if any(datetime.fromisoformat(e["timestamp"]) > end for e in events):
                 events = [e for e in events if datetime.fromisoformat(e["timestamp"]) <= end]
@@ -294,13 +327,17 @@ def _transaction(
     texts: _Texts,
     rng: random.Random,
     still_open: bool,
+    answers: Mapping[str, str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     steps: list[dict[str, Any]] = []
+    answer: dict[str, int] = {}
     if recipe.turns is not None and names.turns:
         t = recipe.turns
         n = rng.randint(*t.count)
         repeats = rng.randint(*t.repeat)
         base, index = texts.fill(t.pool)
+        if answers and t.pool in answers:  # the reply answers this first question
+            answer[answers[t.pool]] = index
         turns = [light(base, rng) for _ in range(1 + repeats)]
         turns += [
             light(texts.fill(t.pool, i)[0], rng)
@@ -330,7 +367,7 @@ def _transaction(
             signals[name], _ = sample(spec, rng, texts)
         if i == len(steps) - 1:
             for name, spec in recipe.signals.items():
-                value, template = sample(spec, rng, texts)
+                value, template = sample(spec, rng, texts, answer)
                 signals[name] = value
                 if recipe.label and name == names.text and template:
                     label = {

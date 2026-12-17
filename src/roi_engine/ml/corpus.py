@@ -4,12 +4,12 @@ Separate from the demo data: the demo is a realistic mix (few wrong replies), wh
 a classifier needs both classes in quantity. The corpus is class-balanced, a few
 thousand examples per industry (`classification.ml.corpus.size`), built from:
 
-- **success**: a request from a type's question pool with a reply from the pool its
-  labelled success recipe uses;
-- **wrong**: the same requests with a reply from the type's labelled wrong recipe
-  (off-topic replies), or with a reply written for another transaction type
-  (on-topic for the business, wrong for this question), half and half when both
-  exist.
+- **success**: when the question and answer pools are index-aligned (the same
+  length: answer i answers question i), a question with its own answer, with the same
+  order number or product in both;
+- **wrong**, each kind equally often where it exists: an off-topic reply from the
+  type's labelled wrong recipe; a reply written for another transaction type; or,
+  with aligned pools, this type's answer to a different question, the hardest case.
 
 Requests get light retyping and replies paraphrase noise (synonyms, filler, word
 order, typos), and `label_noise` of the labels are flipped, as real labels are.
@@ -39,7 +39,7 @@ from roi_engine.config.schema import BEHAVIOURS, IndustryConfig
 from roi_engine.config.simulation import Recipe
 from roi_engine.derive import derive_dimensions
 from roi_engine.models import Outcome
-from roi_engine.simulate import _Texts, light, paraphrase, sample
+from roi_engine.simulate import _Texts, aligned_answers, light, paraphrase, sample
 from roi_engine.value import price
 
 SPLITS = ("train", "calibration", "test")
@@ -118,11 +118,18 @@ def pairs(cfg: IndustryConfig) -> list[_Pair]:
     wrong_recipe = next((p.recipe for p in found if p.label == "wrong"), None)
     if wrong_recipe is None:
         return found
-    # A reply written for another type answers a different question: wrong here.
+    aligned = aligned_answers(sim, reply_field)
     for p in [p for p in found if p.label == "success"]:
+        # A reply written for another type answers a different question: wrong here.
         for other, (pool, _) in success_pools.items():
             if other != p.ttype and pool != p.reply_pool:
                 found.append(_Pair(p.ttype, p.request_pool, pool, "wrong:other", wrong_recipe))
+        # With aligned pools, this type's answer to a different question is wrong too:
+        # the hardest case, on topic for the journey but not for the person.
+        if aligned.get(p.request_pool) == p.reply_pool:
+            found.append(
+                _Pair(p.ttype, p.request_pool, p.reply_pool, "wrong:same_type", wrong_recipe)
+            )
     return found
 
 
@@ -136,8 +143,8 @@ def generate(
     if sim is None or not any(p.label == "success" for p in options):
         return []
     rng = random.Random(f"{seed}:{industry}")  # noqa: S311  (a reproducible corpus)
-    texts = _Texts(sim.texts, sim.fills, rng)
-    by_split = {s: _templates_in(industry, sim.texts, s) for s in SPLITS}
+    aligned = aligned_answers(sim, cfg.signals.ml_text)
+    by_split = {s: _templates_in(industry, sim.texts, s, aligned) for s in SPLITS}
     shares = {t: s.share for t, s in sim.types.items()}
     features = cfg.classification.ml.features
 
@@ -156,14 +163,24 @@ def generate(
         ]
         if not candidates:
             continue
-        if want_wrong:  # half off-topic replies, half replies for another type
+        if want_wrong:  # each kind of wrong reply equally often
             kinds = {p.label for p in candidates}
             kind = rng.choice(sorted(kinds))
             candidates = [p for p in candidates if p.label == kind]
         weights = [shares.get(p.ttype, 1.0) for p in candidates]
         pair = rng.choices(candidates, weights=weights)[0]
         qi = rng.choice(by_split[split][pair.request_pool])
-        ri = rng.choice(by_split[split][pair.reply_pool])
+        paired = aligned.get(pair.request_pool) == pair.reply_pool
+        if pair.label == "success" and paired:
+            ri = qi  # the answer to this question
+        elif pair.label == "wrong:same_type":
+            others = [i for i in by_split[split][pair.reply_pool] if i != qi]
+            if not others:
+                continue
+            ri = rng.choice(others)
+        else:
+            ri = rng.choice(by_split[split][pair.reply_pool])
+        texts = _Texts(sim.texts, sim.fills, rng)  # one order or product per example
         request = light(texts.fill(pair.request_pool, qi)[0], rng)
         reply = paraphrase(texts.fill(pair.reply_pool, ri)[0], rng)
         signals = {name: sample(d, rng, texts)[0] for name, d in pair.recipe.signals.items()}
@@ -196,11 +213,15 @@ def generate(
 
 
 def _templates_in(
-    industry: str, pools: Mapping[str, list[str]], split: str
+    industry: str, pools: Mapping[str, list[str]], split: str, aligned: Mapping[str, str]
 ) -> dict[str, list[int]]:
+    """Template indexes of each pool in `split`. An answer pool aligned to a question
+    pool takes the question pool's split, so a question and its answer stay together."""
+    answer_of = {a: q for q, a in aligned.items()}
     out: dict[str, list[int]] = {}
     for pool, items in pools.items():
-        where = splits_of(industry, pool, len(items))
+        source = answer_of.get(pool, pool)
+        where = splits_of(industry, source, len(items))
         out[pool] = [i for i in range(len(items)) if where[i] == split]
     return out
 

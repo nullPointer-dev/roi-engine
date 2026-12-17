@@ -153,4 +153,6 @@ def test_ecommerce_uses_the_statements_numbers():
     assert total(carts).cost / len(carts) == pytest.approx(1.0, abs=0.03)  # $1.00 to serve
     assert {r.outcome_value for r in nov if r.outcome is Outcome.WRONG} == {-5.0}
     assert {r.outcome_value for r in nov if r.outcome is Outcome.LOOPED} <= {-10.0, -15.0}
-    assert all(r.config_version == 4 for r in nov)  # v4 re-prices v2's and v3's transactions
+    assert all(
+        r.config_version == 5 for r in nov
+    )  # v5 re-prices the earlier versions' transactions

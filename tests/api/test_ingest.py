@@ -57,7 +57,7 @@ def test_single_event_is_scored(client: TestClient, db: Session):
     ).json()
     assert (body["accepted"], body["duplicates"], body["transactions"]) == (1, 0, 1)
     (r,) = body["results"]
-    assert (r["outcome"], r["status"], r["config_version"]) == ("success", "provisional", 4)
+    assert (r["outcome"], r["status"], r["config_version"]) == ("success", "provisional", 5)
     assert r["outcome_value"] == 1.5
     (row,) = results(db, "t1")
     local_month = (NOW - timedelta(days=30)).astimezone(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m")

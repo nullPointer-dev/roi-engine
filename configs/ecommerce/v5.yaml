@@ -1,0 +1,248 @@
+# E-commerce, reported in USD with the problem statement's own numbers:
+# about $1 of infra and labour to serve an add-to-cart, a $5 penalty for a wrong
+# outcome and a $10 penalty for a looped chat question.
+# v2: the loop penalty rises from $6 to $10, and the pins move to llm_pricing v7 and chat v2.
+# v3: the platform bill estimate rises from $5,000 to $5,600 a month, so a successful
+#     add-to-cart costs $1.00 to serve, as the statement says. Same effective date as v2,
+#     so it re-prices the same transactions.
+# v4: the classifier cascade. The config names what the classifier reads (the request in
+#     `turns`, behaviour after the reply in rephrased, asked_for_person, negative_reply and
+#     recontacted), what a person's check costs ($0.40) and the LLM judge for the uncertain
+#     band (model, prices, policies by journey). Labelled recipes gain that behaviour, the
+#     text pools gain templates for the training corpus, and signals gain plain-language
+#     labels. The demo generator now draws each transaction from its own random stream,
+#     which moves the simulated volumes, so the platform bill estimate is re-set from
+#     $5,600 to $5,130 a month to keep a successful add-to-cart at $1.00 to serve.
+#     Values and penalties are unchanged.
+# v5: question and answer pools are index-aligned, so answer i answers question i (two
+#     status answers re-ordered, one rewritten), for the same reason as chatbot v7.
+version: 5
+effective_from: 2026-11-01
+extends: [_shared/llm_pricing@v7, _modalities/chat@v2]   # pinned versions
+label: E-commerce
+labels: {after_sale: After sale}
+signal_labels:
+  http_status: {noun: error code}
+  timeout: {noun: timed out, verb: time out}
+  abandoned: {noun: abandoned, verb: are abandoned}
+  item_mismatch: {noun: wrong item, verb: add the wrong item}
+  cart_updated: {noun: updated basket, verb: update the basket}
+  items_dropped: {noun: items dropped}
+  response_text: a reply
+  rephrased: {noun: rephrased request, verb: rephrase the request}
+  asked_for_person: {noun: request for a person, verb: ask for a person}
+  negative_reply: {noun: unhappy reply, verb: reply unhappily}
+  recontacted: {noun: repeat contact, verb: get in touch again}
+currency: USD
+locale: en-US
+timezone: Asia/Kolkata
+fx: {INR: 0.0119}                     # support payroll is in INR
+derive:
+  journey:                            # first match wins
+    - {value: purchase, when: {field: transaction_type, op: in, value: [add_to_cart, checkout]}}
+    - {value: after_sale, when: {field: transaction_type, op: eq, value: order_status}}
+transaction_types: [add_to_cart, checkout, order_status]
+channels: [web, app, chat, voice]
+outcomes:
+  custom_labels: {partial_success: success}
+classification:
+  rules:                              # ordered, first match wins
+    - id: server_error
+      outcome: errored
+      when: {any: [{field: http_status, op: gte, value: 500}, {field: timeout, op: eq, value: true}]}
+    - id: repeated_question
+      outcome: looped
+      when: {field: loop_score, op: gte, value: 0.85}
+    - id: unanswered
+      outcome: no_answer
+      when: {any: [{field: abandoned, op: eq, value: true}, {field: idle_closed, op: eq, value: true}]}
+    - id: item_mismatch
+      outcome: wrong
+      when: {field: item_mismatch, op: eq, value: true}
+    - id: partly_done
+      outcome: partial_success
+      when: {all: [{field: cart_updated, op: eq, value: true}, {field: items_dropped, op: gt, value: 0}]}
+    - id: cart_updated
+      outcome: success
+      when: {field: cart_updated, op: eq, value: true}
+    - id: answered
+      outcome: success
+      when: {field: response_text, op: exists}
+      verify_with_ml: true            # the classifier decides success vs wrong
+  ml:
+    wrong_classifier: sklearn
+    review_threshold: 0.6
+    features:
+      request: turns
+      behaviour: {rephrased: rephrased, escalated: asked_for_person, negative: negative_reply, recontacted: recontacted}
+    review_cost: 0.4
+    min_precision: 0.8
+    corpus: {size: 3000, label_noise: 0.04}
+    judge:
+      model: anthropic/claude-haiku-5.5
+      price_in: 0.10
+      price_out: 0.50
+      currency: USD
+      owner_team: platform
+      policies:
+        after_sale: "A correct reply gives this order's delivery status or date, or the action taken on it. A reply about another topic, or one that does not say where the order is, is wrong."
+        "*": "A correct reply answers the request asked, specifically. A reply about something else is wrong."
+  fallback: {outcome: no_answer, status: needs_review}
+cost_drivers:
+  - {name: platform, label: Platform, category: infra, type: allocated, pool: platform_monthly, owner_team: platform}
+  - {name: agent_time, label: Agent time, category: labour, type: allocated, pool: support_payroll, owner_team: support}
+cost_pools:
+  - {name: platform_monthly, label: Platform, category: infra, method: by_driver, driver_signal: compute_ms,
+     estimate_monthly: 5130, expected_volume: 5000, currency: USD}
+  - {name: support_payroll, label: Support payroll, category: labour, method: capacity, driver_signal: agent_minutes,
+     capacity_units: 5200, estimate_monthly: 41000, currency: INR}   # rate = bill / capacity; the rest is idle
+value_rules:                          # most specific match wins; "*" = any type
+  - {id: cart_margin, type: add_to_cart, outcome: success, value: "cart_value * 0.03"}
+  - {id: checkout_margin, type: checkout, outcome: success, value: "order_value * 0.05"}
+  - {id: status_answered, type: order_status, outcome: success, value: 0.5}
+  - {id: wrong, outcome: wrong, value: -5}          # the statement's $5
+  - {id: loop, outcome: looped, value: -10}         # the statement's $10
+  - {id: loop_voice, outcome: looped, channel: voice, value: -15}
+  - {id: errored, outcome: errored, value: -2}
+  - {id: unanswered, outcome: no_answer, value: -2}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}
+simulation:                           # demo data only: about 5k transactions a month
+  daily_volume: 165
+  weekend_factor: 1.25
+  hours: [8, 24]
+  modality: chat
+  channels: {web: 0.55, app: 0.45}
+  terminal_signals: {status: completed}
+  types:
+    add_to_cart:
+      share: 0.5
+      recipes:
+        added:
+          weight: 60
+          each_event: &cart {compute_ms: {normal: [260, 60], round: 0}, tokens_in: {normal: [2400, 500], round: 0}, tokens_out: {normal: [300, 80], round: 0}}
+          signals: {ai_turns: 1, cart_updated: true, cart_value: {lognormal: [4.1, 0.5], round: 2}}
+        added_with_help:
+          weight: 18
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, cart_updated: true, cart_value: {lognormal: [4.3, 0.5], round: 2}, agent_minutes: {normal: [2.5, 0.8], round: 1, min: 0.5}}
+        partly_added:
+          weight: 6
+          each_event: *cart
+          signals: {ai_turns: 1, cart_updated: true, items_dropped: 1, cart_value: {lognormal: [3.9, 0.5], round: 2}}
+        wrong_item:
+          weight: 7
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, item_mismatch: true, agent_minutes: {normal: [3, 1], round: 1, min: 0.5}}
+        abandoned:
+          weight: 6
+          each_event: *cart
+          signals: {ai_turns: 1, abandoned: true}
+        error:
+          weight: 3
+          each_event: *cart
+          signals: {ai_turns: 1, http_status: {choice: {500: 60, 503: 40}}}
+    checkout:
+      share: 0.3
+      recipes:
+        paid:
+          weight: 72
+          each_event: *cart
+          signals: {ai_turns: 1, cart_updated: true, order_value: {lognormal: [4.7, 0.5], round: 2}}
+        paid_with_help:
+          weight: 13
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, cart_updated: true, order_value: {lognormal: [4.8, 0.5], round: 2}, agent_minutes: {normal: [2, 0.6], round: 1, min: 0.5}}
+        wrong_item: {weight: 5, each_event: *cart, signals: {ai_turns: 1, escalated: true, item_mismatch: true, agent_minutes: 3}}
+        abandoned: {weight: 7, each_event: *cart, signals: {ai_turns: 1, abandoned: true}}
+        error: {weight: 3, each_event: *cart, signals: {ai_turns: 1, timeout: true}}
+    order_status:
+      share: 0.2
+      channels: {chat: 0.75, voice: 0.25}
+      recipes:
+        answered:
+          weight: 62
+          turns: {pool: status_questions, count: [1, 2], tokens: {normal: [350, 80], round: 0}}
+          each_event: &chat {compute_ms: {normal: [180, 50], round: 0}, tokens_in: {normal: [3500, 700], round: 0}, tokens_out: {normal: [500, 120], round: 0}}
+          signals: {ai_turns: {uniform: [1, 2], round: 0}, response_text: {text: status_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_answer:
+          weight: 6
+          turns: {pool: status_questions, count: [1, 2], tokens: 350}
+          each_event: *chat
+          signals: {ai_turns: 1, response_text: {text: wrong_answers}, rephrased: {chance: 0.4}, asked_for_person: {chance: 0.3}, negative_reply: {chance: 0.35}, recontacted: {chance: 0.35}}
+          label: wrong
+        looped:
+          weight: 18
+          turns: {pool: status_questions, count: [2, 3], repeat: [2, 3], tokens: {normal: [350, 80], round: 0}}
+          each_event: *chat
+          signals: {ai_turns: 4, response_text: {text: status_answers}}
+        escalated:
+          weight: 8
+          turns: {pool: status_questions, count: [1, 2], tokens: 350}
+          each_event: *chat
+          signals: {ai_turns: 2, escalated: true, agent_minutes: {normal: [4, 1], round: 1}, response_text: {text: status_answers}}
+        unanswered: {weight: 4, turns: {pool: status_questions, count: [1, 1], tokens: 300}, each_event: *chat, signals: {ai_turns: 1}, terminal: false}
+        error: {weight: 2, each_event: *chat, signals: {ai_turns: 1, http_status: 502}}
+  texts:
+    status_questions:
+      - Where is my order {order} right now
+      - When will order {order} be delivered to my address
+      - My parcel tracking has not updated for three days
+      - Has order {order} been shipped yet or is it still packing
+      - Can you tell me the delivery date for my last order
+      - The courier says delivered but I have not received order {order}
+      - Why is my order {order} showing as delayed
+      - I want to know the status of the order I placed yesterday
+      - Is order {order} arriving this week
+      - The tracking for {order} says label created only
+      - Can you check where order {order} is
+      - My order {order} shows delivered to a neighbour
+      - How long until order {order} gets here
+      - Order {order} has been in transit for a week
+      - Was my order {order} sent with express delivery
+      - Did order {order} leave the warehouse
+    status_answers:
+      - Order {order} left our warehouse today and should reach you in {days} days.
+      - Your order {order} is with the courier and is scheduled for delivery on {day}.
+      - Order {order} is packed and will be handed to the courier this evening.
+      - Order {order} was shipped this morning and arrives on {day}.
+      - Your parcel is at the local depot and goes out for delivery on {day}.
+      - I can see order {order} was delivered to the safe place you chose at {time}.
+      - Order {order} was delayed by weather and is now expected on {day}.
+      - Tracking for order {order} updated an hour ago; it arrives on {day}.
+      - Order {order} arrives on {day}; the courier will text you a time window.
+      - The label for {order} was created and the courier collects it today.
+      - Order {order} is at the regional sort centre and reaches you on {day}.
+      - The courier left {order} with your neighbour at number twelve at {time}.
+      - Order {order} is due in {days} days by standard delivery.
+      - Order {order} was held at customs and is released for delivery on {day}.
+      - Order {order} went by express and is out for delivery now.
+      - Order {order} left the warehouse this morning and arrives on {day}.
+    wrong_answers:
+      - Your order has been cancelled and a refund will be issued.
+      - Our stores are open from nine to six every day.
+      - Order {order} cannot be found, please place a new order.
+      - You can change your password from the account page.
+      - Delivery is free on all orders above fifty dollars.
+      - Your subscription renews automatically next month.
+      - Gift cards cannot be used for marketplace items.
+      - Your account email has been updated.
+      - Returns must be started within thirty days.
+      - We have added the item to your wishlist.
+      - Our new collection launches on Friday.
+      - You can rate your purchase from the orders page.
+      - Price match requests are reviewed within a week.
+      - Your loyalty tier has been upgraded.
+      - Assembly service is not available in your area.
+      - This product is sold by a partner seller.
+      - Payment by cheque is no longer accepted.
+      - We do not have that size in stock.
+      - The chat is ending now, thank you.
+      - Our warehouse is closed on public holidays.
+  fills:
+    order: ["#40213", "#40876", "#41190", "#41532", "#42007", "#42388"]
+    day: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+    time: ["10:42", "13:05", "16:30", "18:12"]
+  actuals:
+    utilisation: {support_payroll: 0.86}

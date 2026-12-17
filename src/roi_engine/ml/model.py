@@ -310,7 +310,7 @@ def choose_thresholds(
     import numpy as np
 
     p, y = np.asarray(p, dtype=float), np.asarray(y)
-    steps = np.linspace(0.0, 1.0, grid)
+    steps = np.round(np.linspace(0.0, 1.0, grid), 4)
     best: Thresholds | None = None
     for hi in steps:
         auto_wrong = p >= hi
