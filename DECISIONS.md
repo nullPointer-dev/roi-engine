@@ -207,3 +207,7 @@ At SEED_SCALE=0.25 it seeds about 52k transactions and 117k events in about 25 s
 Trade-off: the COPY path is Postgres-only code, but the same tests cover it on both databases.
 
 **Demo window pinned to a date.** The seed's 90 days end on `DEMO_END_DATE` (default 2026-12-31, at the end of that day in each industry's timezone), not today. A reviewer who runs `docker compose up` in January sees the same stories, dates and numbers as the recording and the README, because the RNG seed was already fixed. November stays complete and billed; December stays estimated, because a month only gets bills once the window has passed its end. Trade-off: before 31 December the demo holds future-dated transactions. The few ecommerce transactions still open at the window's end are closed by the idle sweeper only once real time passes them, so a later run differs by those few no-answer results, not by any story.
+
+## Phase 3: frontend core
+
+**Value created and penalties as separate sums.** `Totals` keeps the signed `value` and adds `penalties`, the sum of negative values. Value created (`gains`) is the difference. The Overview statement needs these lines: value created, less infra, labour and penalties, down to net return. The SQL path and the team split carry it too, under the same cost-share rule as value, and the SQL-vs-engine test covers it. Trade-off: one more sum in every aggregate query, which is cheap next to computing the split in the browser from per-transaction rows.

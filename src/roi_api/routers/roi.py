@@ -187,6 +187,7 @@ def teams(
         total.infra += t.infra
         total.labour += t.labour
         total.value += t.value
+        total.penalties += t.penalties
         total.waste += t.waste
         total.successes += t.successes
     return TeamsOut(

@@ -43,23 +43,26 @@ GROUPABLE = (
     "team",
 )
 
+PENALTY = case((ResultRow.outcome_value < 0, ResultRow.outcome_value), else_=0.0)
 SUMS = (
     func.count(ResultRow.id),
     func.coalesce(func.sum(ResultRow.infra), 0.0),
     func.coalesce(func.sum(ResultRow.labour), 0.0),
     func.coalesce(func.sum(ResultRow.outcome_value), 0.0),
+    func.coalesce(func.sum(PENALTY), 0.0),
     func.coalesce(func.sum(ResultRow.waste), 0.0),
     func.coalesce(func.sum(case((ResultRow.outcome == "success", 1), else_=0)), 0),
 )
 
 
 def to_totals(row: Sequence[Any]) -> Totals:
-    count, infra, labour, value, waste, successes = row
+    count, infra, labour, value, penalties, waste, successes = row
     return Totals(
         count=int(count),
         infra=float(infra),
         labour=float(labour),
         value=float(value),
+        penalties=float(penalties),
         waste=float(waste),
         successes=int(successes),
     )
@@ -110,16 +113,18 @@ def team_group(
             func.sum(case((CostLineRow.category == "infra", CostLineRow.amount), else_=0.0)),
             func.sum(case((CostLineRow.category == "labour", CostLineRow.amount), else_=0.0)),
             func.sum(ResultRow.outcome_value * share),
+            func.sum(PENALTY * share),
             func.sum(ResultRow.waste * share),
         ).join(CostLineRow, CostLineRow.result_id == ResultRow.id)
     ).group_by(CostLineRow.owner_team, *extra)
     for team, *rest in session.execute(lines):
-        keys, (infra, labour, value, waste) = rest[: len(extra)], rest[len(extra) :]
+        keys, (infra, labour, value, penalties, waste) = rest[: len(extra)], rest[len(extra) :]
         t = out[(team, *keys)]
         t.infra += float(infra or 0.0)
         t.labour += float(labour or 0.0)
         if split == "cost_share":
             t.value += float(value or 0.0)
+            t.penalties += float(penalties or 0.0)
             t.waste += float(waste or 0.0)
 
     primary = f.apply(
@@ -129,23 +134,28 @@ def team_group(
             func.count(ResultRow.id),
             func.coalesce(func.sum(case((ResultRow.outcome == "success", 1), else_=0)), 0),
             func.coalesce(func.sum(ResultRow.outcome_value), 0.0),
+            func.coalesce(func.sum(PENALTY), 0.0),
             func.coalesce(func.sum(ResultRow.waste), 0.0),
             func.coalesce(
                 func.sum(case((ResultRow.cost_to_serve <= 0, ResultRow.outcome_value), else_=0.0)),
                 0.0,
             ),
+            func.coalesce(func.sum(case((ResultRow.cost_to_serve <= 0, PENALTY), else_=0.0)), 0.0),
         )
     ).group_by(ResultRow.primary_team, *extra)
     for team, *rest in session.execute(primary):
-        keys, (count, successes, value, waste, free_value) = rest[: len(extra)], rest[len(extra) :]
+        keys = rest[: len(extra)]
+        count, successes, value, penalties, waste, free_value, free_penalties = rest[len(extra) :]
         t = out[(team, *keys)]
         t.count += int(count)
         t.successes += int(successes)
         if split == "primary":
             t.value += float(value)
+            t.penalties += float(penalties)
             t.waste += float(waste)
-        else:
-            t.value += float(free_value)  # no cost to share it by
+        else:  # a transaction with no cost has no cost to share its value by
+            t.value += float(free_value)
+            t.penalties += float(free_penalties)
     return dict(out)
 
 

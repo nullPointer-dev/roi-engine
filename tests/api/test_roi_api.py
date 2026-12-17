@@ -93,6 +93,7 @@ def test_sql_matches_engine(db: Session, data):
         assert (sql[key].count, sql[key].successes) == (t.count, t.successes)
         assert sql[key].cost == pytest.approx(t.cost) and sql[key].net == pytest.approx(t.net)
         assert sql[key].roi == pytest.approx(t.roi)
+        assert sql[key].penalties == pytest.approx(t.penalties)
     for split in ("cost_share", "primary"):
         sql_teams = {k[0]: v for k, v in agg.team_group(db, f, [], split=split).items()}
         ref_teams = team_totals(results, split)
@@ -100,6 +101,7 @@ def test_sql_matches_engine(db: Session, data):
         for team, t in ref_teams.items():
             assert sql_teams[team].cost == pytest.approx(t.cost)
             assert sql_teams[team].value == pytest.approx(t.value)
+            assert sql_teams[team].penalties == pytest.approx(t.penalties)
             assert sql_teams[team].count == t.count
     by_outcome = {Outcome(k[0]): v for k, v in agg.group(db, f, ["outcome"]).items()}
     for row in outcome_economics(results, Outcome.ERRORED):

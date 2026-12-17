@@ -294,6 +294,11 @@ class TotalsOut(BaseModel):
     labour: float
     cost: float
     value: float
+    """Signed: values less penalties."""
+    gains: float
+    """The value created: the sum of positive values."""
+    penalties: float
+    """The sum of penalties, as a negative number."""
     net: float
     roi: float | None
     successes: int
@@ -455,6 +460,8 @@ def totals_out(t: Totals) -> TotalsOut:
         labour=t.labour,
         cost=t.cost,
         value=t.value,
+        gains=t.gains,
+        penalties=t.penalties,
         net=t.net,
         roi=t.roi,
         successes=t.successes,

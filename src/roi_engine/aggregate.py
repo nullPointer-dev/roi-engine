@@ -48,12 +48,19 @@ class Totals:
     labour: float = 0.0
     value: float = 0.0
     """Signed: values positive, penalties negative."""
+    penalties: float = 0.0
+    """The negative part of `value`: what failed transactions cost the business (<= 0)."""
     waste: float = 0.0
     successes: int = 0
 
     @property
     def cost(self) -> float:
         return self.infra + self.labour
+
+    @property
+    def gains(self) -> float:
+        """The positive part of `value`: the value created."""
+        return self.value - self.penalties
 
     @property
     def net(self) -> float:
@@ -77,6 +84,7 @@ class Totals:
         self.infra += r.infra
         self.labour += r.labour
         self.value += r.outcome_value
+        self.penalties += min(r.outcome_value, 0.0)
         self.waste += r.waste
         self.successes += r.outcome is Outcome.SUCCESS
 
@@ -134,6 +142,7 @@ class TeamTotals:
     infra: float = 0.0
     labour: float = 0.0
     value: float = 0.0
+    penalties: float = 0.0
 
     @property
     def cost(self) -> float:
@@ -163,11 +172,14 @@ def team_totals(
                 t.labour += line.amount
             cost_by_team[line.owner_team] += line.amount
         cost = sum(cost_by_team.values())
+        penalty = min(r.outcome_value, 0.0)
         if split == "primary" or cost <= 0:
             out[r.primary_team].value += r.outcome_value
+            out[r.primary_team].penalties += penalty
         else:
             for team, c in cost_by_team.items():
                 out[team].value += r.outcome_value * (c / cost)
+                out[team].penalties += penalty * (c / cost)
     return dict(out)
 
 

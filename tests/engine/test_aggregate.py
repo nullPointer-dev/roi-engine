@@ -92,6 +92,20 @@ def test_ratio_of_sums():
     assert Totals().roi is None
 
 
+def test_value_splits_into_gains_and_penalties():
+    # The statement: value created, less infra, labour and penalties, down to net return.
+    rs = [
+        result([("a", 1, "infra")], 30),
+        result([("a", 2, "labour")], -10, outcome=Outcome.LOOPED),
+        result([("a", 1, "infra")], -5, outcome=Outcome.WRONG),
+    ]
+    t = total(rs)
+    assert t.gains == 30 and t.penalties == -15 and t.value == 15
+    assert t.gains - t.infra - t.labour + t.penalties == pytest.approx(t.net)
+    teams = team_totals([result([("a", 1, "infra"), ("b", 3, "labour")], -8)])
+    assert teams["a"].penalties == pytest.approx(-2) and teams["b"].penalties == pytest.approx(-6)
+
+
 def test_group_by_two_dimensions_and_periods():
     rs = [
         result([("a", 1, "infra")], 3, journey="j1", channel="web"),
