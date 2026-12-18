@@ -133,7 +133,10 @@ def main() -> None:
     failed = 0
     for n, b in enumerate(work):
         models = [args.only_model] if args.only_model else b.models
+        tried = len(asker.attempts)
         answers = asker.ask(models, b.policy, b.items, seed=n)
+        for line in asker.attempts[tried:]:
+            print(f"    request: {line}")
         if asker.stopped and not answers:
             break
         if not answers:

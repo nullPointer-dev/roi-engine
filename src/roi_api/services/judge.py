@@ -209,16 +209,32 @@ class BatchAsker:
     sent: int = 0
     stopped: str | None = None
     last: Allowance | None = None
+    attempts: list[str] = field(default_factory=list)
+    """One line per request sent: what came back."""
+    _start: Allowance | None = field(default=None, repr=False)
     _last_start: float | None = field(default=None, repr=False)
 
     def can_ask(self) -> bool:
+        """Whether one more request fits today. The count is the more cautious of
+        OpenRouter's (which may lag, or may not count every failure) and this run's own
+        count of requests sent on top of where the day started."""
         if self.stopped:
             return False
         a = self.last = allowance(self.client)
-        if a.remaining is not None and a.remaining <= self.reserve:
-            self.stopped = f"only {a.remaining} free requests left today (reserve {self.reserve})"
-        elif a.used is not None and a.used >= self.daily_requests:
-            self.stopped = f"{a.used} free requests used today (cap {self.daily_requests})"
+        if self._start is None:
+            self._start = a
+        used, remaining = a.used, a.remaining
+        if self._start.used is not None:
+            used = max(used or 0, self._start.used + self.sent)
+        if self._start.remaining is not None:
+            remaining = min(
+                remaining if remaining is not None else self._start.remaining,
+                self._start.remaining - self.sent,
+            )
+        if remaining is not None and remaining <= self.reserve:
+            self.stopped = f"only {remaining} free requests left today (reserve {self.reserve})"
+        elif used is not None and used >= self.daily_requests:
+            self.stopped = f"{used} free requests used today (cap {self.daily_requests})"
         return self.stopped is None
 
     def _send(self, body: dict[str, Any]) -> Response | None:
@@ -233,8 +249,9 @@ class BatchAsker:
             self._last_start = self.clock()
             self.sent += 1
             try:
-                return self.client.post("/chat/completions", body)
+                resp = self.client.post("/chat/completions", body)
             except LLMError as err:
+                self.attempts.append(f"HTTP {err.status}: {err.message[:120]}")
                 if err.status == 402:
                     self.stopped = "402: the balance is negative, which blocks free models"
                     return None
@@ -247,6 +264,10 @@ class BatchAsker:
                     return None
                 retry = err.headers.get("Retry-After") or err.headers.get("retry-after")
                 self.sleep(min(float(retry), 120.0) if retry else 60.0)
+                continue
+            _, finish = content_json(resp.body)
+            self.attempts.append(f"200 from {resp.body.get('model')}, finish {finish}")
+            return resp
         return None
 
     def ask(

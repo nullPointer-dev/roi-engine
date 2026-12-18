@@ -342,3 +342,16 @@ def test_failures_are_logged_without_the_key(caplog: pytest.LogCaptureFixture):
         assert a.ask(FREE, "p", items(2)) == {}
     assert "upstream error" in caplog.text and SECRET not in caplog.text
     assert SECRET not in repr(a)
+
+
+def test_the_budget_counts_this_runs_requests_when_the_providers_count_lags():
+    class Lagging(FakeClient):
+        def get(self, path: str) -> Response:  # the count never moves
+            data = {"used": 40, "limit": 50, "remaining": 10}
+            return Response(200, {"data": {"free_model_daily_requests": data}})
+
+    a, _ = asker(Lagging([]), daily_requests=45)
+    while a.ask(FREE, "p", items(2)):
+        pass
+    assert a.sent == 5 and "cap 45" in (a.stopped or "")  # 40 at the start, plus 5 sent
+    assert a.attempts[0].startswith("200 from vendor/first:free")
