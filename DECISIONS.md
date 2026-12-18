@@ -615,3 +615,117 @@ Trade-off: the corrections make every figure honest at the traffic's share, and 
 - **Every industry's automatic precision is inside the test split's exact interval** now, and recall rose in all four, most where the guard had blocked most (hospital_admin, 0.20 to 0.84).
 - **The EM estimate is still biased for chatbot and voice_agent,** whose intervals exclude the true share; Review will warn falsely for chatbot. Removing the saturation was not enough, so the cause is elsewhere: EM assumes the replies' features given their label look the same in traffic as in the calibration corpus, and the demo's chatbot and voice replies differ from the corpus's (more turns, other behaviour). That is a finding to fix before the warning is trusted, not a reason to hide it.
 - `make train` took 2979 s this time against 773 s for Step 4's, for the same CPU work (6,660 against 6,889 CPU-seconds): the laptop gave it about 2 cores instead of 9.
+
+## Part B, step 4c: why EM overestimated, and how the model is now chosen
+
+Every figure here comes from a report file. They are in `docs/measurements/step4c/` (its README lists the scripts and runs), `models/classifier_metrics.json` and `models/metrics.json`. Every before-and-after compares the Step 4b model (`cbea4c5`) scored on the current test split (`runs/before-4b-current-split.json`), and its traffic evaluation (`before-metrics.json`), with the final model.
+
+**1. The EM diagnosis.** EM put November's wrong share at 7.95% for chatbot (true 4.56%) and 3.99% for voice_agent (true 2.27%).
+- Refitting the calibrator without the corpus's "another type's reply" examples barely moved it: 7.44% and 3.78% (`calib_check.log`).
+- The excess came from correct replies worded far from their question. Most of it was a few templates the model scored as wrong; chatbot's order answer #13 carried the most of anyone (`em_diag2.py`).
+- The calibrator, fitted on 20% of the templates, rarely saw such a reply, so it underrated how many correct replies score high.
+- Along the way, `evaluate.py`'s held-out split was found to differ from the corpus's (an answer now takes its question's split).
+
+**2. Cross-fitted calibration.**
+- **The pool:** calibration and thresholds are fitted per industry on out-of-fold scores of the training templates plus the calibration split, so 80% of the templates instead of 20%.
+- **The diagnosis run:** EM came out at 5.48% for chatbot, 2.36% for voice_agent, 6.53% for ecommerce and 1.03% for hospital_admin (`em_diag4.py`).
+- **The text-only twin:** it gets its own calibrator on the same pool, so a reply the guard blocks leans by the twin's own p′.
+- **Trade-off:** training fits five more copies of the model and the twin.
+
+**3. The first selection picked `lr[C](C=0.01)`, which failed hospital_admin.**
+- **In cross-validation:** the one-SE rule chose it at PR-AUC 0.4989, against 0.4625 for lr[A](C=1.0) (`runs/C-chosen-*`).
+- **On the held-out test split:**
+
+| Industry | lr[C](C=0.01) PR-AUC | Step 4b model PR-AUC | lr[C] precision on automatic wrong calls |
+|---|---|---|---|
+| hospital_admin | 0.665 | 0.978 | 0.20 |
+| voice_agent | 0.714 | 0.807 | |
+
+  It was not adopted.
+
+**4. The rule's faults, not the candidate's.**
+- **One pooled score.** PR-AUC was computed over all industries' examples together, which rewards ranking one industry's replies against another's. Deployment never does that: each industry has its own calibrator and thresholds.
+- **A standard error over correlated scores.** The SE was taken over 15 draw-and-fold scores, but the 3 draws share each fold's held-out templates.
+- **Noisy labels.** At an industry's wrong share π, ρ = 4% symmetric noise caps PR-AUC against the noisy labels near π(1 − ρ) / (π(1 − ρ) + (1 − π)ρ):
+
+  | Industry | Cap | Step 4b model, noisy labels | Step 4b model, true labels |
+  |---|---|---|---|
+  | chatbot | 0.531 | 0.543 | 0.951 |
+  | ecommerce | 0.654 | 0.723 | 0.964 |
+  | hospital_admin | 0.226 | 0.244 | 0.978 |
+  | voice_agent | 0.361 | 0.323 | 0.807 |
+
+  Under the cap the metric barely sees the false calls at the top of the ranking, which are all precision at π depends on.
+- **A noise-corrected estimate is no way out.** Its own error is about √(ρ × TP) false calls (±2.4 at 150 right calls), and at a 1.2% share precision turns on single false calls.
+
+**5. The gate that let a do-nothing model win.** The first fix scored each industry separately and took the SE over the 5 fold means. It also made a nested precision check a gate:
+- **The check:** per fold, the calibrator and thresholds are fitted on the other folds' out-of-fold scores and applied to the fold.
+- **The pass rule:** an industry with no automatic wrong calls counted as a pass.
+- **The result:** only 1 of 26 candidates passed. The rule chose `lr[C](C=1.0)` (PR-AUC 0.315 against the noisy labels), which passed by never calling anything wrong. On traffic, EM then missed the true share in all 4 industries (`runs/fixed-rule-*`).
+- It was not adopted. Making a check a gate rewards the candidate that does nothing.
+
+**6. True-label selection, and the check as a per-industry switch.**
+- **True labels:** candidates are still fitted on the noisy labels, as real labels are noisy. Cross-validation scores them against the true labels, the audited labels the thresholds and the test split already use. The noisy-label scores stay in the report for the record.
+- **Per industry:** PR-AUC is computed for each industry at its share and averaged, with the SE over the 5 fold means.
+- **The rule:** the one-SE rule runs over every candidate.
+- **The switch:** the nested check no longer chooses. For the chosen model, an industry whose nested precision falls below `min_precision` makes no automatic wrong calls, and its lo is re-chosen without them. Review says "automatic wrong calls: off" with the nested precision, and `evaluate.py` reports the traffic precision check there as not applicable.
+- **Trade-off:** chatbot and voice_agent send everything that leans wrong to the judge or a person. The second misattribution figure on the test report counts the band's leanings, the money booked before anyone decides. On it, chatbot goes from 1,330 to 1,384 per 1,000 and voice_agent from 1,807 to 2,216, so switching calls off does not hide those mistakes.
+- **A caveat:** on traffic, the Step 4b model's automatic calls in chatbot were right 686 of 704 times. Traffic reuses the training templates for 60% of its replies, and the nested check asks about wording the model never saw. The switch is the conservative reading.
+
+**7. A+X chosen, then set aside by the memory ceiling.**
+- **What it adds:** with the cross-encoder candidates in, the rule chose `lr[AX](C=0.01)`. Its best beat the best candidate without one, lr[A](C=0.1), by +0.0082 ± 0.0028 in cross-validation, most of it in chatbot (+0.018) (`runs/final-*`).
+- **The measurement:** on the deploy image under `docker run -m 512m --cpus 0.1`, scoring new text with it peaked at 478.6 MiB of 512 MiB. That is over the 450 MB ceiling set before the run for adopting it. The first batch of 50 new transactions took 85 s against 20 s without it (`runs/final-deploy-memory.txt`).
+- **Why that matters:** the free instance sleeps, so a reviewer meets the cold path.
+- **The decision:** `make train` now leaves the cross-encoder out, and `--cross` puts it back. `runs/final-*` stays as the record of what A+X adds.
+
+**8. The final model: `lr[A](C=0.1)`** (`lrA-0224b403`).
+- **Selection:**
+
+  | Candidate | True-label PR-AUC | Ratio to one SE |
+  |---|---|---|
+  | lr[A](C=0.1), chosen | 0.8960 ± 0.0412 | |
+  | lr[A](C=1.0) | | 0.41, within |
+  | lr[C](C=0.01) | | 0.58, within |
+  | lr[A](C=0.01) | | 1.16, outside |
+
+  Against the noisy labels every candidate sits near 0.47.
+- **Automatic wrong calls, by the model's own nested check:**
+
+| Industry | Nested precision at the share (right / calls) | Nested recall | Automatic wrong calls | lo | hi |
+|---|---|---|---|---|---|
+| chatbot | 0.27 (321 / 362) | 0.12 | off | 0.072 | none |
+| ecommerce | 0.97 (2,006 / 2,011) | 0.74 | on | 0.016 | 0.73 |
+| hospital_admin | 0.92 (2,024 / 2,026) | 0.75 | on | 0.083 | 0.50 |
+| voice_agent | 0.63 (1,089 / 1,104) | 0.40 | off | 0.017 | none |
+
+**Test split, before and after** (`runs/before-4b-current-split.json` against `models/classifier_metrics.json`, both on the current split):
+
+| Industry | | True-label PR-AUC | Automatic precision [exact 95%] | Recall | Band share | Misattributed per 1,000, automatic | With the band's leanings |
+|---|---|---|---|---|---|---|---|
+| chatbot (INR) | before | 0.951 | 0.92 [0.65, 1.00] | 0.78 | 2.7% | 561.0 | 1,329.6 |
+| chatbot (INR) | after | 0.951 | off | 0.00 | 5.5% | 243.2 | 1,384.1 |
+| ecommerce (USD) | before | 0.964 | 1.00 [0.82, 1.00] | 0.77 | 8.3% | 9.4 | 268.2 |
+| ecommerce (USD) | after | 0.963 | 1.00 [0.83, 1.00] | 0.80 | 11.6% | 6.7 | 88.9 |
+| hospital_admin (INR) | before | 0.978 | 1.00 [0.48, 1.00] | 0.95 | 7.3% | 0.0 | 5,819.7 |
+| hospital_admin (INR) | after | 0.975 | 1.00 [0.43, 1.00] | 0.81 | 6.5% | 0.0 | 102.6 |
+| voice_agent (INR) | before | 0.807 | 1.00 [0.27, 1.00] | 0.24 | 16.9% | 345.8 | 1,807.4 |
+| voice_agent (INR) | after | 0.798 | off | 0.00 | 18.1% | 330.1 | 2,216.0 |
+
+hospital_admin's band figure falls most, from 5,820 to 103. The Step 4b artefact has no calibrated twin, so its band leanings fall back to the raw twin at 0.5, the leaning that misfires at a 1.2% share.
+
+**Simulated traffic, before and after** (scale 1, November; `before-metrics.json` against `models/metrics.json`):
+
+| Industry | | Automatic wrong calls right / calls | Band leanings to wrong right / calls | EM, November (95%) | True share | EM on held-out templates (their true share) |
+|---|---|---|---|---|---|---|
+| chatbot | before | 686 / 704 | 9 / 16 | 7.9% (7.6% to 8.3%) | 4.6% | 4.5% (4.8%) |
+| chatbot | after | off | 576 / 584 | 6.0% (5.7% to 6.3%) | 4.6% | 3.8% (5.2%) |
+| ecommerce | before | 22 / 22 | 0 / 1 | 5.7% (3.9% to 7.4%) | 7.1% | 0.0% (2.2%) |
+| ecommerce | after | 22 / 22 | 1 / 5 | 6.8% (4.9% to 8.7%) | 7.1% | 0.0% (2.2%) |
+| hospital_admin | before | 21 / 21 | 0 / 0 | 1.0% (0.6% to 1.4%) | 1.1% | 1.2% (1.3%) |
+| hospital_admin | after | 19 / 19 | 0 / 0 | 0.8% (0.5% to 1.2%) | 1.1% | 1.0% (1.5%) |
+| voice_agent | before | 10 / 10 | 16 / 21 | 4.0% (2.9% to 5.1%) | 2.3% | 1.5% (1.6%) |
+| voice_agent | after | off | 14 / 15 | 2.1% (1.2% to 2.9%) | 2.3% | 0.8% (2.1%) |
+
+- **Automatic calls hold where they are on.** In ecommerce and hospital_admin, the traffic precision is inside the test split's exact interval.
+- **EM is within its 2-point check in every month and industry.** The worst gap is chatbot's, 1.2 points beyond its interval on all traffic. Review shows each estimate, and warns only where the check says EM is reliable.
+- **The stop lines held:** calls are off in 2 of 4 industries.
