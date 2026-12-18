@@ -1,0 +1,833 @@
+{
+  "chatbot": {
+    "accuracy": 0.9868,
+    "checks": {
+      "automatic": {
+        "calls": 0,
+        "interval": null,
+        "precision": null,
+        "recall": 0.0,
+        "right": 0,
+        "source": "held-out simulated traffic"
+      },
+      "automatic_wrong_on": false,
+      "band": {
+        "calls": 523,
+        "precision": 0.9904397705544933,
+        "replies": 2098,
+        "right": 518,
+        "share": 0.12434803224276908
+      },
+      "classified": 16872,
+      "em": {
+        "misses": false,
+        "worst_gap": 0.018730327463300275
+      },
+      "inside": null,
+      "prior_by_month": [
+        {
+          "assumed": 0.045,
+          "estimated": 0.039852951847742325,
+          "interval": [
+            0.035452257747499015,
+            0.044253645947985636
+          ],
+          "month": "2026-09",
+          "replies": 13398,
+          "true_share": 0.043663233318405735
+        },
+        {
+          "assumed": 0.045,
+          "estimated": 0.04286418343332286,
+          "interval": [
+            0.03985025682605217,
+            0.04587811004059354
+          ],
+          "month": "2026-10",
+          "replies": 29988,
+          "true_share": 0.046285180738962255
+        },
+        {
+          "assumed": 0.045,
+          "estimated": 0.04090222051088026,
+          "interval": [
+            0.03784610674302337,
+            0.043958334278737146
+          ],
+          "month": "2026-11",
+          "replies": 28590,
+          "true_share": 0.04561035327037426
+        },
+        {
+          "assumed": 0.045,
+          "estimated": 0.0366611640060164,
+          "interval": [
+            0.03252366871244606,
+            0.04079865929958674
+          ],
+          "month": "2026-12",
+          "replies": 14527,
+          "true_share": 0.042679149170510085
+        }
+      ],
+      "prior_by_month_held_out": [
+        {
+          "assumed": 0.045,
+          "estimated": 0.020735466794740136,
+          "interval": [
+            0.013504222328406968,
+            0.027966711261073304
+          ],
+          "month": "2026-09",
+          "replies": 2634,
+          "true_share": 0.04669703872437358
+        },
+        {
+          "assumed": 0.045,
+          "estimated": 0.0232344569652159,
+          "interval": [
+            0.018298815982762902,
+            0.0281700979476689
+          ],
+          "month": "2026-10",
+          "replies": 5896,
+          "true_share": 0.04528493894165536
+        },
+        {
+          "assumed": 0.045,
+          "estimated": 0.029602225693360282,
+          "interval": [
+            0.024049465280196962,
+            0.0351549861065236
+          ],
+          "month": "2026-11",
+          "replies": 5569,
+          "true_share": 0.05225354641766924
+        },
+        {
+          "assumed": 0.045,
+          "estimated": 0.017698602543569135,
+          "interval": [
+            0.010944509378427314,
+            0.024452695708710954
+          ],
+          "month": "2026-12",
+          "replies": 2773,
+          "true_share": 0.04183195095564371
+        }
+      ],
+      "rule": {
+        "calls": 437,
+        "right": 437
+      },
+      "test_interval_at_prior": [
+        0.0,
+        1.0
+      ],
+      "true_wrong": 1236
+    },
+    "confusion": {
+      "errored": {
+        "errored": 939,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 4884,
+        "no_answer": 0,
+        "success": 42,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 1,
+        "no_answer": 1427,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 64,
+        "no_answer": 0,
+        "success": 21245,
+        "wrong": 5
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 2,
+        "no_answer": 0,
+        "success": 279,
+        "wrong": 955
+      }
+    },
+    "decided_by": {
+      "ml": 0.5654,
+      "rule": 0.4346
+    },
+    "held_out_templates": 26,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.9699,
+    "model": "lrAX-af8d307b",
+    "per_class": {
+      "errored": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 939
+      },
+      "looped": {
+        "f1": 0.989,
+        "precision": 0.9865,
+        "recall": 0.9915,
+        "support": 4926
+      },
+      "no_answer": {
+        "f1": 0.9996,
+        "precision": 1.0,
+        "recall": 0.9993,
+        "support": 1428
+      },
+      "success": {
+        "f1": 0.9909,
+        "precision": 0.9851,
+        "recall": 0.9968,
+        "support": 21314
+      },
+      "wrong": {
+        "f1": 0.8698,
+        "precision": 0.9948,
+        "recall": 0.7727,
+        "support": 1236
+      }
+    },
+    "scale": 1.0,
+    "transactions": 29843
+  },
+  "ecommerce": {
+    "accuracy": 0.9905,
+    "checks": {
+      "automatic": {
+        "calls": 22,
+        "interval": [
+          0.8513404742740388,
+          1.0000000000000002
+        ],
+        "precision": 1.0,
+        "recall": 0.8148148148148148,
+        "right": 22,
+        "source": "held-out simulated traffic"
+      },
+      "automatic_wrong_on": true,
+      "band": {
+        "calls": 3,
+        "precision": 0.6666666666666666,
+        "replies": 17,
+        "right": 2,
+        "share": 0.040380047505938245
+      },
+      "classified": 421,
+      "em": {
+        "misses": false,
+        "worst_gap": 0.0
+      },
+      "inside": true,
+      "prior_by_month": [
+        {
+          "assumed": 0.073,
+          "estimated": 0.07338785036753108,
+          "interval": [
+            0.0443701687622762,
+            0.10240553197278596
+          ],
+          "month": "2026-09",
+          "replies": 358,
+          "true_share": 0.08100558659217877
+        },
+        {
+          "assumed": 0.073,
+          "estimated": 0.07123778867852107,
+          "interval": [
+            0.052947281547565436,
+            0.0895282958094767
+          ],
+          "month": "2026-10",
+          "replies": 906,
+          "true_share": 0.07505518763796909
+        },
+        {
+          "assumed": 0.073,
+          "estimated": 0.06285367047074387,
+          "interval": [
+            0.04466916661699136,
+            0.08103817432449639
+          ],
+          "month": "2026-11",
+          "replies": 817,
+          "true_share": 0.07099143206854346
+        },
+        {
+          "assumed": 0.073,
+          "estimated": 0.058272706639709265,
+          "interval": [
+            0.03221014585779175,
+            0.08433526742162678
+          ],
+          "month": "2026-12",
+          "replies": 367,
+          "true_share": 0.0653950953678474
+        }
+      ],
+      "prior_by_month_held_out": [
+        {
+          "assumed": 0.073,
+          "estimated": 0.1038369696810759,
+          "interval": [
+            0.01964473897852964,
+            0.18802920038362217
+          ],
+          "month": "2026-09",
+          "replies": 56,
+          "true_share": 0.10714285714285714
+        },
+        {
+          "assumed": 0.073,
+          "estimated": 0.08376382680331072,
+          "interval": [
+            0.0406718862774884,
+            0.12685576732913306
+          ],
+          "month": "2026-10",
+          "replies": 165,
+          "true_share": 0.09090909090909091
+        },
+        {
+          "assumed": 0.073,
+          "estimated": 3.458575417284252e-08,
+          "interval": [
+            0.0,
+            0.05765033010137908
+          ],
+          "month": "2026-11",
+          "replies": 134,
+          "true_share": 0.022388059701492536
+        },
+        {
+          "assumed": 0.073,
+          "estimated": 0.02946549188784743,
+          "interval": [
+            0.0,
+            0.07101746492520707
+          ],
+          "month": "2026-12",
+          "replies": 66,
+          "true_share": 0.045454545454545456
+        }
+      ],
+      "rule": {
+        "calls": 0,
+        "right": 0
+      },
+      "test_interval_at_prior": [
+        0.8186428490096976,
+        1.0
+      ],
+      "true_wrong": 27
+    },
+    "confusion": {
+      "errored": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 393,
+        "wrong": 1
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 3,
+        "wrong": 24
+      }
+    },
+    "decided_by": {
+      "ml": 1.0
+    },
+    "held_out_templates": 21,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.959,
+    "model": "lrAX-af8d307b",
+    "per_class": {
+      "errored": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "looped": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "no_answer": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "success": {
+        "f1": 0.9949,
+        "precision": 0.9924,
+        "recall": 0.9975,
+        "support": 394
+      },
+      "wrong": {
+        "f1": 0.9231,
+        "precision": 0.96,
+        "recall": 0.8889,
+        "support": 27
+      }
+    },
+    "scale": 1.0,
+    "transactions": 421
+  },
+  "hospital_admin": {
+    "accuracy": 0.9965,
+    "checks": {
+      "automatic": {
+        "calls": 19,
+        "interval": [
+          0.8318156346315495,
+          1.0000000000000002
+        ],
+        "precision": 1.0,
+        "recall": 0.76,
+        "right": 19,
+        "source": "held-out simulated traffic"
+      },
+      "automatic_wrong_on": true,
+      "band": {
+        "calls": 0,
+        "precision": null,
+        "replies": 88,
+        "right": 0,
+        "share": 0.05131195335276968
+      },
+      "classified": 1715,
+      "em": {
+        "misses": false,
+        "worst_gap": 0.0003428088251452993
+      },
+      "inside": true,
+      "prior_by_month": [
+        {
+          "assumed": 0.012,
+          "estimated": 0.007527633635051976,
+          "interval": [
+            0.0023385899136333975,
+            0.012716677356470554
+          ],
+          "month": "2026-09",
+          "replies": 1472,
+          "true_share": 0.009510869565217392
+        },
+        {
+          "assumed": 0.012,
+          "estimated": 0.010576244839910924,
+          "interval": [
+            0.006549499842725596,
+            0.014602989837096252
+          ],
+          "month": "2026-10",
+          "replies": 3256,
+          "true_share": 0.014127764127764128
+        },
+        {
+          "assumed": 0.012,
+          "estimated": 0.007098077442329169,
+          "interval": [
+            0.0034688530086966277,
+            0.010727301875961711
+          ],
+          "month": "2026-11",
+          "replies": 2981,
+          "true_share": 0.01107011070110701
+        },
+        {
+          "assumed": 0.012,
+          "estimated": 0.009587894088957645,
+          "interval": [
+            0.004169635864455461,
+            0.01500615231345983
+          ],
+          "month": "2026-12",
+          "replies": 1574,
+          "true_share": 0.01207115628970775
+        }
+      ],
+      "prior_by_month_held_out": [
+        {
+          "assumed": 0.012,
+          "estimated": 0.0006884927063952196,
+          "interval": [
+            0.0,
+            0.008916660303569005
+          ],
+          "month": "2026-09",
+          "replies": 244,
+          "true_share": 0.004098360655737705
+        },
+        {
+          "assumed": 0.012,
+          "estimated": 0.011107261280757525,
+          "interval": [
+            0.002224181726229702,
+            0.01999034083528535
+          ],
+          "month": "2026-10",
+          "replies": 644,
+          "true_share": 0.015527950310559006
+        },
+        {
+          "assumed": 0.012,
+          "estimated": 0.009239132202932517,
+          "interval": [
+            0.0,
+            0.019088955292867638
+          ],
+          "month": "2026-11",
+          "replies": 530,
+          "true_share": 0.01509433962264151
+        },
+        {
+          "assumed": 0.012,
+          "estimated": 0.02012908487096953,
+          "interval": [
+            0.00342013562666469,
+            0.03683803411527437
+          ],
+          "month": "2026-12",
+          "replies": 297,
+          "true_share": 0.020202020202020204
+        }
+      ],
+      "rule": {
+        "calls": 0,
+        "right": 0
+      },
+      "test_interval_at_prior": [
+        0.4442998370291142,
+        1.0
+      ],
+      "true_wrong": 25
+    },
+    "confusion": {
+      "errored": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 1690,
+        "wrong": 0
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 6,
+        "wrong": 19
+      }
+    },
+    "decided_by": {
+      "ml": 1.0
+    },
+    "held_out_templates": 21,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.9309,
+    "model": "lrAX-af8d307b",
+    "per_class": {
+      "errored": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "looped": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "no_answer": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "success": {
+        "f1": 0.9982,
+        "precision": 0.9965,
+        "recall": 1.0,
+        "support": 1690
+      },
+      "wrong": {
+        "f1": 0.8636,
+        "precision": 1.0,
+        "recall": 0.76,
+        "support": 25
+      }
+    },
+    "scale": 1.0,
+    "transactions": 1715
+  },
+  "voice_agent": {
+    "accuracy": 0.9888,
+    "checks": {
+      "automatic": {
+        "calls": 0,
+        "interval": null,
+        "precision": null,
+        "recall": 0.0,
+        "right": 0,
+        "source": "held-out simulated traffic"
+      },
+      "automatic_wrong_on": false,
+      "band": {
+        "calls": 19,
+        "precision": 0.8947368421052632,
+        "replies": 222,
+        "right": 17,
+        "share": 0.16579536967886482
+      },
+      "classified": 1339,
+      "em": {
+        "misses": false,
+        "worst_gap": 0.007338123648462931
+      },
+      "inside": null,
+      "prior_by_month": [
+        {
+          "assumed": 0.023,
+          "estimated": 0.004077865044751191,
+          "interval": [
+            0.0,
+            0.011278897628132813
+          ],
+          "month": "2026-09",
+          "replies": 1128,
+          "true_share": 0.018617021276595744
+        },
+        {
+          "assumed": 0.023,
+          "estimated": 0.020791028354554326,
+          "interval": [
+            0.012954906615933747,
+            0.028627150093174906
+          ],
+          "month": "2026-10",
+          "replies": 2443,
+          "true_share": 0.025378632828489563
+        },
+        {
+          "assumed": 0.023,
+          "estimated": 0.021693098275349855,
+          "interval": [
+            0.01316361787316389,
+            0.03022257867753582
+          ],
+          "month": "2026-11",
+          "replies": 2339,
+          "true_share": 0.022659256092347157
+        },
+        {
+          "assumed": 0.023,
+          "estimated": 0.01646474961413813,
+          "interval": [
+            0.005914884128888173,
+            0.027014615099388087
+          ],
+          "month": "2026-12",
+          "replies": 1178,
+          "true_share": 0.023769100169779286
+        }
+      ],
+      "prior_by_month_held_out": [
+        {
+          "assumed": 0.023,
+          "estimated": 1.1809957613703733e-07,
+          "interval": [
+            0.0,
+            0.05906809680784412
+          ],
+          "month": "2026-09",
+          "replies": 206,
+          "true_share": 0.024271844660194174
+        },
+        {
+          "assumed": 0.023,
+          "estimated": 0.0275463209173931,
+          "interval": [
+            0.008104458460040959,
+            0.046988183374745245
+          ],
+          "month": "2026-10",
+          "replies": 477,
+          "true_share": 0.031446540880503145
+        },
+        {
+          "assumed": 0.023,
+          "estimated": 0.008477906085571987,
+          "interval": [
+            0.0,
+            0.024397378463938232
+          ],
+          "month": "2026-11",
+          "replies": 437,
+          "true_share": 0.020594965675057208
+        },
+        {
+          "assumed": 0.023,
+          "estimated": 0.009474204987871899,
+          "interval": [
+            0.0,
+            0.027104294293681382
+          ],
+          "month": "2026-12",
+          "replies": 219,
+          "true_share": 0.0045662100456621
+        }
+      ],
+      "rule": {
+        "calls": 0,
+        "right": 0
+      },
+      "test_interval_at_prior": [
+        0.0,
+        1.0
+      ],
+      "true_wrong": 30
+    },
+    "confusion": {
+      "errored": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "looped": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "no_answer": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 0,
+        "wrong": 0
+      },
+      "success": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 1307,
+        "wrong": 2
+      },
+      "wrong": {
+        "errored": 0,
+        "looped": 0,
+        "no_answer": 0,
+        "success": 13,
+        "wrong": 17
+      }
+    },
+    "decided_by": {
+      "ml": 1.0
+    },
+    "held_out_templates": 22,
+    "loop_similarity": "embedding",
+    "macro_f1": 0.8441,
+    "model": "lrAX-af8d307b",
+    "per_class": {
+      "errored": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "looped": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "no_answer": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 0
+      },
+      "success": {
+        "f1": 0.9943,
+        "precision": 0.9902,
+        "recall": 0.9985,
+        "support": 1309
+      },
+      "wrong": {
+        "f1": 0.6939,
+        "precision": 0.8947,
+        "recall": 0.5667,
+        "support": 30
+      }
+    },
+    "scale": 1.0,
+    "transactions": 1339
+  }
+}

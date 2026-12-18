@@ -1,0 +1,9 @@
+# The deploy image with the final run's model (lr[AX](C=0.01), cross-encoder baked in),
+# docker run -m 512m --cpus 0.1, scripts/measure_deploy.py --ingest, 2026-12-18
+image size: 1.43GB
+start to /health: 29.6 s
+memory idle: 74.34MiB
+ingest chatbot 50 new transactions with text (first): 84.64s
+ingest chatbot 50 new transactions with text (warm): 9.81s
+peak while scoring (docker stats each second, 48 samples): 478.6MiB; OOMKilled=false
+target: under 450 MB with the cross-encoder loaded (Step 4c condition for adopting A+X)

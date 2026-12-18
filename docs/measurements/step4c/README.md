@@ -42,3 +42,11 @@ wrong calls at all (an industry without calls passes). It fails the traffic chec
 wrong calls anywhere, and EM outside its interval in every industry. Not adopted; `models/` keeps
 the Step 4b model. Compare with `AFTER=docs/measurements/step4c/runs PREFIX=fixed-rule- uv run
 python docs/measurements/step4c/compare.py`.
+
+## The final rule (`runs/final-*`)
+
+Selection against the true labels, per industry, SE over the 5 fold means; the nested check out
+of selection and used as the per-industry switch for automatic wrong calls. The rule chose
+`lr[AX](C=0.01)`; automatic wrong calls off in chatbot and voice_agent. The deploy image with it
+peaked above the 450 MB condition for adopting A+X (`runs/final-deploy-memory.txt`), so it is not
+yet in `models/`.
