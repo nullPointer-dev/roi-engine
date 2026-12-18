@@ -1,0 +1,3090 @@
+{
+  "chatbot": [
+    {
+      "template": "order_answers#13",
+      "split": "train",
+      "replies": 2249,
+      "p_clean": 0.9706330627969659,
+      "em_excess": 1468.5797033358972,
+      "band": 1.0,
+      "band_leaning_wrong": 0.9377501111605158,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#2",
+      "split": "train",
+      "replies": 2275,
+      "p_clean": 0.5467521152927771,
+      "em_excess": 226.76072273331445,
+      "band": 0.9903296703296703,
+      "band_leaning_wrong": 0.05010989010989011,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#1",
+      "split": "train",
+      "replies": 656,
+      "p_clean": 0.6864998550870196,
+      "em_excess": 102.31455826032872,
+      "band": 0.9725609756097561,
+      "band_leaning_wrong": 0.0899390243902439,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#4",
+      "split": "test",
+      "replies": 843,
+      "p_clean": 0.2786984329281236,
+      "em_excess": 26.276055713697726,
+      "band": 0.19454329774614473,
+      "band_leaning_wrong": 0.002372479240806643,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#14",
+      "split": "calibration",
+      "replies": 856,
+      "p_clean": 0.2921564581915075,
+      "em_excess": 25.572554929405825,
+      "band": 0.2219626168224299,
+      "band_leaning_wrong": 0.0035046728971962616,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#2",
+      "split": "calibration",
+      "replies": 687,
+      "p_clean": 0.29363509354776113,
+      "em_excess": 20.680117378993696,
+      "band": 0.31004366812227074,
+      "band_leaning_wrong": 0.001455604075691412,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#5",
+      "split": "train",
+      "replies": 415,
+      "p_clean": 0.3269467522605244,
+      "em_excess": 19.153935749791863,
+      "band": 0.40240963855421685,
+      "band_leaning_wrong": 0.016867469879518072,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#7",
+      "split": "train",
+      "replies": 455,
+      "p_clean": 0.24585258535839208,
+      "em_excess": 17.751958636975285,
+      "band": 0.12527472527472527,
+      "band_leaning_wrong": 0.02197802197802198,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#1",
+      "split": "test",
+      "replies": 866,
+      "p_clean": 0.18751553498053025,
+      "em_excess": 14.406120977870573,
+      "band": 0.07505773672055427,
+      "band_leaning_wrong": 0.0023094688221709007,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#8",
+      "split": "train",
+      "replies": 2262,
+      "p_clean": 0.07174883859308576,
+      "em_excess": 12.908502018798114,
+      "band": 0.033156498673740056,
+      "band_leaning_wrong": 0.001326259946949602,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#7",
+      "split": "calibration",
+      "replies": 2155,
+      "p_clean": 0.07613843207203075,
+      "em_excess": 11.193349774169581,
+      "band": 0.011136890951276101,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#10",
+      "split": "test",
+      "replies": 671,
+      "p_clean": 0.14885189729412246,
+      "em_excess": 8.456852748858383,
+      "band": 0.05514157973174367,
+      "band_leaning_wrong": 0.0014903129657228018,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#6",
+      "split": "train",
+      "replies": 673,
+      "p_clean": 0.12943045944452103,
+      "em_excess": 8.121865694399215,
+      "band": 0.06537890044576523,
+      "band_leaning_wrong": 0.0014858841010401188,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#11",
+      "split": "train",
+      "replies": 706,
+      "p_clean": 0.0908523018017191,
+      "em_excess": 6.840020264406114,
+      "band": 0.03824362606232295,
+      "band_leaning_wrong": 0.0028328611898017,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#18",
+      "split": "calibration",
+      "replies": 680,
+      "p_clean": 0.09843603866696318,
+      "em_excess": 5.935589215621074,
+      "band": 0.029411764705882353,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#5",
+      "split": "train",
+      "replies": 826,
+      "p_clean": 0.07719076230305728,
+      "em_excess": 5.8045980365646175,
+      "band": 0.0387409200968523,
+      "band_leaning_wrong": 0.0012106537530266344,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#7",
+      "split": "train",
+      "replies": 687,
+      "p_clean": 0.11619108408526838,
+      "em_excess": 5.790350861034584,
+      "band": 0.05240174672489083,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#9",
+      "split": "train",
+      "replies": 473,
+      "p_clean": 0.1266938258668539,
+      "em_excess": 4.781343488777874,
+      "band": 0.04439746300211417,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#3",
+      "split": "train",
+      "replies": 806,
+      "p_clean": 0.046181950154622044,
+      "em_excess": 4.717540300695921,
+      "band": 0.03722084367245657,
+      "band_leaning_wrong": 0.0024813895781637717,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#3",
+      "split": "train",
+      "replies": 692,
+      "p_clean": 0.0852183786385567,
+      "em_excess": 4.430459549890257,
+      "band": 0.031791907514450865,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#12",
+      "split": "train",
+      "replies": 867,
+      "p_clean": 0.05755199733486089,
+      "em_excess": 4.030047781787167,
+      "band": 0.02191464821222607,
+      "band_leaning_wrong": 0.0011534025374855825,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#11",
+      "split": "calibration",
+      "replies": 2329,
+      "p_clean": 0.020301064240928434,
+      "em_excess": 3.644808651114762,
+      "band": 0.0025762129669386004,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#6",
+      "split": "train",
+      "replies": 2258,
+      "p_clean": 0.019334312354071567,
+      "em_excess": 3.295020558975353,
+      "band": 0.005757307351638618,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#10",
+      "split": "train",
+      "replies": 851,
+      "p_clean": 0.04617258349039662,
+      "em_excess": 3.2322038645231905,
+      "band": 0.02937720329024677,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#15",
+      "split": "calibration",
+      "replies": 2201,
+      "p_clean": 0.023331245884383366,
+      "em_excess": 3.0157622165968854,
+      "band": 0.001817355747387551,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#8",
+      "split": "train",
+      "replies": 429,
+      "p_clean": 0.04453787663890621,
+      "em_excess": 2.97818809090964,
+      "band": 0.039627039627039624,
+      "band_leaning_wrong": 0.004662004662004662,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#10",
+      "split": "calibration",
+      "replies": 914,
+      "p_clean": 0.02914878893067539,
+      "em_excess": 2.842778302139206,
+      "band": 0.024070021881838075,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#1",
+      "split": "test",
+      "replies": 2231,
+      "p_clean": 0.016597737265504398,
+      "em_excess": 2.827046911352105,
+      "band": 0.0044822949350067235,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#4",
+      "split": "train",
+      "replies": 862,
+      "p_clean": 0.04045206060379426,
+      "em_excess": 2.7390590705818476,
+      "band": 0.012761020881670533,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#8",
+      "split": "calibration",
+      "replies": 840,
+      "p_clean": 0.03718390921598195,
+      "em_excess": 2.5189830190621656,
+      "band": 0.02738095238095238,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#6",
+      "split": "train",
+      "replies": 425,
+      "p_clean": 0.0873075896045083,
+      "em_excess": 2.4456913428880083,
+      "band": 0.023529411764705882,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#1",
+      "split": "test",
+      "replies": 459,
+      "p_clean": 0.06821384088478996,
+      "em_excess": 2.0633468724077813,
+      "band": 0.015250544662309368,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#0",
+      "split": "train",
+      "replies": 881,
+      "p_clean": 0.017242458089084933,
+      "em_excess": 2.0410850514945693,
+      "band": 0.019296254256526674,
+      "band_leaning_wrong": 0.0011350737797956867,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#10",
+      "split": "train",
+      "replies": 2351,
+      "p_clean": 0.015261933887577073,
+      "em_excess": 1.9686845726212776,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#7",
+      "split": "test",
+      "replies": 890,
+      "p_clean": 0.024080508028835542,
+      "em_excess": 1.9666898711181644,
+      "band": 0.0056179775280898875,
+      "band_leaning_wrong": 0.0011235955056179776,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#9",
+      "split": "test",
+      "replies": 905,
+      "p_clean": 0.015709935378245266,
+      "em_excess": 1.8334345073097196,
+      "band": 0.017679558011049725,
+      "band_leaning_wrong": 0.0011049723756906078,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#0",
+      "split": "test",
+      "replies": 2321,
+      "p_clean": 0.010287783395352502,
+      "em_excess": 1.812271923787541,
+      "band": 0.002154243860404998,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#4",
+      "split": "train",
+      "replies": 2304,
+      "p_clean": 0.012107690479357051,
+      "em_excess": 1.7636935539328147,
+      "band": 0.00043402777777777775,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#3",
+      "split": "test",
+      "replies": 451,
+      "p_clean": 0.02605158884407998,
+      "em_excess": 1.6782526923564316,
+      "band": 0.019955654101995565,
+      "band_leaning_wrong": 0.0022172949002217295,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#5",
+      "split": "test",
+      "replies": 2179,
+      "p_clean": 0.012368252739765872,
+      "em_excess": 1.4225553996971823,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#12",
+      "split": "train",
+      "replies": 717,
+      "p_clean": 0.028614989242341463,
+      "em_excess": 1.41519086271068,
+      "band": 0.015341701534170154,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#2",
+      "split": "train",
+      "replies": 826,
+      "p_clean": 0.01985977215988059,
+      "em_excess": 1.396041106873313,
+      "band": 0.0012106537530266344,
+      "band_leaning_wrong": 0.0012106537530266344,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#7",
+      "split": "train",
+      "replies": 888,
+      "p_clean": 0.026071926091568397,
+      "em_excess": 1.2199211663234704,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#2",
+      "split": "calibration",
+      "replies": 937,
+      "p_clean": 0.01248025104489034,
+      "em_excess": 1.2104565171872037,
+      "band": 0.008537886872998933,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#13",
+      "split": "calibration",
+      "replies": 446,
+      "p_clean": 0.04628141583507367,
+      "em_excess": 1.1665486024480014,
+      "band": 0.002242152466367713,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#12",
+      "split": "train",
+      "replies": 822,
+      "p_clean": 0.023816539727704766,
+      "em_excess": 1.1568280208105897,
+      "band": 0.0036496350364963502,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#15",
+      "split": "train",
+      "replies": 666,
+      "p_clean": 0.02507537979360251,
+      "em_excess": 1.0084549239766223,
+      "band": 0.0015015015015015015,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#0",
+      "split": "test",
+      "replies": 693,
+      "p_clean": 0.020204688488279398,
+      "em_excess": 0.9930980287373472,
+      "band": 0.004329004329004329,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#14",
+      "split": "train",
+      "replies": 688,
+      "p_clean": 0.023505271029542064,
+      "em_excess": 0.9480933018783135,
+      "band": 0.00436046511627907,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#6",
+      "split": "train",
+      "replies": 845,
+      "p_clean": 0.018225541807593518,
+      "em_excess": 0.9380773071344273,
+      "band": 0.004733727810650888,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#8",
+      "split": "train",
+      "replies": 924,
+      "p_clean": 0.0087239488161418,
+      "em_excess": 0.6617211665291558,
+      "band": 0.003246753246753247,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#5",
+      "split": "train",
+      "replies": 871,
+      "p_clean": 0.006730107212058425,
+      "em_excess": 0.6420357680583193,
+      "band": 0.009184845005740528,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#14",
+      "split": "calibration",
+      "replies": 860,
+      "p_clean": 0.012388432489402789,
+      "em_excess": 0.5940892853202842,
+      "band": 0.005813953488372093,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#2",
+      "split": "train",
+      "replies": 479,
+      "p_clean": 0.01780057986936623,
+      "em_excess": 0.5765408911491208,
+      "band": 0.0041753653444676405,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#11",
+      "split": "train",
+      "replies": 887,
+      "p_clean": 0.008266850484062237,
+      "em_excess": 0.5572079776463911,
+      "band": 0.004509582863585118,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#4",
+      "split": "train",
+      "replies": 426,
+      "p_clean": 0.019210350450979935,
+      "em_excess": 0.5445066865799465,
+      "band": 0.002347417840375587,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#16",
+      "split": "calibration",
+      "replies": 656,
+      "p_clean": 0.014575745217140421,
+      "em_excess": 0.5420261840575841,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#13",
+      "split": "calibration",
+      "replies": 686,
+      "p_clean": 0.013543626505526138,
+      "em_excess": 0.522605506495301,
+      "band": 0.0029154518950437317,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#12",
+      "split": "train",
+      "replies": 2250,
+      "p_clean": 0.00422879147778796,
+      "em_excess": 0.5027853174784508,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#9",
+      "split": "test",
+      "replies": 690,
+      "p_clean": 0.012364834035695431,
+      "em_excess": 0.49266708199335074,
+      "band": 0.0014492753623188406,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#11",
+      "split": "calibration",
+      "replies": 869,
+      "p_clean": 0.008641085820101188,
+      "em_excess": 0.47333816186175054,
+      "band": 0.0011507479861910242,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#6",
+      "split": "train",
+      "replies": 898,
+      "p_clean": 0.007835592405152596,
+      "em_excess": 0.45782284180449695,
+      "band": 0.0011135857461024498,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#4",
+      "split": "train",
+      "replies": 686,
+      "p_clean": 0.011059637198293734,
+      "em_excess": 0.4331016201073625,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#8",
+      "split": "train",
+      "replies": 664,
+      "p_clean": 0.009284162850367766,
+      "em_excess": 0.3591143066944346,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#13",
+      "split": "test",
+      "replies": 859,
+      "p_clean": 0.007129939485618223,
+      "em_excess": 0.352504928268624,
+      "band": 0.0011641443538998836,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#9",
+      "split": "train",
+      "replies": 879,
+      "p_clean": 0.007561289347954045,
+      "em_excess": 0.3522103415362673,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#14",
+      "split": "train",
+      "replies": 2274,
+      "p_clean": 0.0024846535954110836,
+      "em_excess": 0.298747601897343,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#1",
+      "split": "train",
+      "replies": 906,
+      "p_clean": 0.00379141898596448,
+      "em_excess": 0.28621658538267364,
+      "band": 0.002207505518763797,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "account_answers#0",
+      "split": "train",
+      "replies": 867,
+      "p_clean": 0.005843585866379636,
+      "em_excess": 0.26390763421624974,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#9",
+      "split": "train",
+      "replies": 2144,
+      "p_clean": 0.0023738514256792234,
+      "em_excess": 0.250593222951906,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#3",
+      "split": "train",
+      "replies": 935,
+      "p_clean": 0.0040484453555905565,
+      "em_excess": 0.23346768250463337,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#19",
+      "split": "train",
+      "replies": 685,
+      "p_clean": 0.005797531496322345,
+      "em_excess": 0.1965298882139295,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "product_answers#13",
+      "split": "test",
+      "replies": 882,
+      "p_clean": 0.00349454009863505,
+      "em_excess": 0.15267859540069764,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#10",
+      "split": "train",
+      "replies": 467,
+      "p_clean": 0.0051172619702029454,
+      "em_excess": 0.14136334299544168,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "order_answers#3",
+      "split": "train",
+      "replies": 2253,
+      "p_clean": 0.0011730642189619472,
+      "em_excess": 0.1270488667654001,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#12",
+      "split": "calibration",
+      "replies": 453,
+      "p_clean": 0.005069789320255236,
+      "em_excess": 0.11843816203688749,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#0",
+      "split": "calibration",
+      "replies": 414,
+      "p_clean": 0.005086289162387305,
+      "em_excess": 0.10752553023520728,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#17",
+      "split": "test",
+      "replies": 657,
+      "p_clean": 0.0027421058913790603,
+      "em_excess": 0.08760258219856187,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#11",
+      "split": "test",
+      "replies": 436,
+      "p_clean": 0.0012939026470401497,
+      "em_excess": 0.027932678485058458,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "refund_answers#5",
+      "split": "train",
+      "replies": 666,
+      "p_clean": 0.0006551376801936719,
+      "em_excess": 0.02192562558598259,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "payment_answers#14",
+      "split": "train",
+      "replies": 426,
+      "p_clean": 0.0006429970439417067,
+      "em_excess": 0.01301525975655022,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    }
+  ],
+  "ecommerce": [
+    {
+      "template": "status_answers#37",
+      "split": "train",
+      "replies": 48,
+      "p_clean": 0.4609324243505361,
+      "em_excess": 5.935283615827262,
+      "band": 1.0,
+      "band_leaning_wrong": 0.14583333333333334,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#45",
+      "split": "calibration",
+      "replies": 47,
+      "p_clean": 0.3272332514397289,
+      "em_excess": 4.648641382666586,
+      "band": 0.8297872340425532,
+      "band_leaning_wrong": 0.1276595744680851,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#43",
+      "split": "train",
+      "replies": 37,
+      "p_clean": 0.22713712082442367,
+      "em_excess": 1.3516913614912272,
+      "band": 0.5945945945945946,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#18",
+      "split": "test",
+      "replies": 30,
+      "p_clean": 0.1661288979639458,
+      "em_excess": 1.2312021489270906,
+      "band": 0.3,
+      "band_leaning_wrong": 0.06666666666666667,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#21",
+      "split": "test",
+      "replies": 33,
+      "p_clean": 0.18092072467326467,
+      "em_excess": 1.1843738829070933,
+      "band": 0.5151515151515151,
+      "band_leaning_wrong": 0.030303030303030304,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#16",
+      "split": "calibration",
+      "replies": 34,
+      "p_clean": 0.06353796297230634,
+      "em_excess": 0.9263883350133891,
+      "band": 0.17647058823529413,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.029411764705882353
+    },
+    {
+      "template": "status_answers#29",
+      "split": "test",
+      "replies": 40,
+      "p_clean": 0.04284701663641093,
+      "em_excess": 0.7227172729557007,
+      "band": 0.05,
+      "band_leaning_wrong": 0.025,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#20",
+      "split": "calibration",
+      "replies": 47,
+      "p_clean": 0.0441827165100562,
+      "em_excess": 0.6559275355436549,
+      "band": 0.06382978723404255,
+      "band_leaning_wrong": 0.02127659574468085,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#27",
+      "split": "calibration",
+      "replies": 32,
+      "p_clean": 0.07771112445781396,
+      "em_excess": 0.5339758026904303,
+      "band": 0.09375,
+      "band_leaning_wrong": 0.03125,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#25",
+      "split": "train",
+      "replies": 36,
+      "p_clean": 0.10159827157225827,
+      "em_excess": 0.44714871955739244,
+      "band": 0.25,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#7",
+      "split": "train",
+      "replies": 38,
+      "p_clean": 0.06382672332804812,
+      "em_excess": 0.4243132152560752,
+      "band": 0.15789473684210525,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#52",
+      "split": "calibration",
+      "replies": 33,
+      "p_clean": 0.09217353102972117,
+      "em_excess": 0.3437871751248924,
+      "band": 0.24242424242424243,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#4",
+      "split": "train",
+      "replies": 40,
+      "p_clean": 0.05905074729937069,
+      "em_excess": 0.25123313869790176,
+      "band": 0.15,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#13",
+      "split": "calibration",
+      "replies": 31,
+      "p_clean": 0.025702928771914622,
+      "em_excess": 0.22020745483448764,
+      "band": 0.03225806451612903,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#47",
+      "split": "test",
+      "replies": 35,
+      "p_clean": 0.03356370932419782,
+      "em_excess": 0.13272582428581273,
+      "band": 0.05714285714285714,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#34",
+      "split": "calibration",
+      "replies": 34,
+      "p_clean": 0.03997270988091556,
+      "em_excess": 0.1295261157009231,
+      "band": 0.08823529411764706,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#0",
+      "split": "train",
+      "replies": 35,
+      "p_clean": 0.019735996038138862,
+      "em_excess": 0.12399583636150759,
+      "band": 0.02857142857142857,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#48",
+      "split": "train",
+      "replies": 23,
+      "p_clean": 0.027106408167703887,
+      "em_excess": 0.09685777255799935,
+      "band": 0.043478260869565216,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#12",
+      "split": "train",
+      "replies": 30,
+      "p_clean": 0.020714091374824044,
+      "em_excess": 0.08964778539985067,
+      "band": 0.03333333333333333,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#30",
+      "split": "train",
+      "replies": 39,
+      "p_clean": 0.019403211328386176,
+      "em_excess": 0.07402922250921541,
+      "band": 0.05128205128205128,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#31",
+      "split": "calibration",
+      "replies": 35,
+      "p_clean": 0.015174711565323639,
+      "em_excess": 0.0666124275198015,
+      "band": 0.02857142857142857,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#2",
+      "split": "train",
+      "replies": 44,
+      "p_clean": 0.015449884390649465,
+      "em_excess": 0.062309522204731495,
+      "band": 0.045454545454545456,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#11",
+      "split": "train",
+      "replies": 34,
+      "p_clean": 0.014325243501120438,
+      "em_excess": 0.04227472620734464,
+      "band": 0.029411764705882353,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#50",
+      "split": "train",
+      "replies": 34,
+      "p_clean": 0.014106290419124035,
+      "em_excess": 0.04137318129598024,
+      "band": 0.029411764705882353,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#38",
+      "split": "train",
+      "replies": 41,
+      "p_clean": 0.009316486813409335,
+      "em_excess": 0.036163400617099634,
+      "band": 0.04878048780487805,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#17",
+      "split": "train",
+      "replies": 56,
+      "p_clean": 0.006243882739670773,
+      "em_excess": 0.031655706214822034,
+      "band": 0.017857142857142856,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#36",
+      "split": "train",
+      "replies": 39,
+      "p_clean": 0.007353351991968038,
+      "em_excess": 0.023742169018975696,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#49",
+      "split": "train",
+      "replies": 46,
+      "p_clean": 0.004653877011611863,
+      "em_excess": 0.02103673838353876,
+      "band": 0.021739130434782608,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#5",
+      "split": "train",
+      "replies": 39,
+      "p_clean": 0.005902797901083987,
+      "em_excess": 0.02003541932256651,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#33",
+      "split": "test",
+      "replies": 31,
+      "p_clean": 0.005626079039951817,
+      "em_excess": 0.015427228870102533,
+      "band": 0.03225806451612903,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#46",
+      "split": "train",
+      "replies": 35,
+      "p_clean": 0.00510354556548193,
+      "em_excess": 0.01442568056920782,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#9",
+      "split": "calibration",
+      "replies": 28,
+      "p_clean": 0.005870961987132499,
+      "em_excess": 0.013423873764888026,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#35",
+      "split": "train",
+      "replies": 38,
+      "p_clean": 0.003530418380178443,
+      "em_excess": 0.011820873970661188,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#41",
+      "split": "train",
+      "replies": 34,
+      "p_clean": 0.004210087960136012,
+      "em_excess": 0.011620677572393831,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#6",
+      "split": "test",
+      "replies": 40,
+      "p_clean": 0.001837159541948561,
+      "em_excess": 0.005910525832628495,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#54",
+      "split": "train",
+      "replies": 44,
+      "p_clean": 0.0015153809564283213,
+      "em_excess": 0.005309463669493601,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#8",
+      "split": "calibration",
+      "replies": 41,
+      "p_clean": 0.0012763172414181983,
+      "em_excess": 0.00430765557619749,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#40",
+      "split": "test",
+      "replies": 39,
+      "p_clean": 0.0012265534966048287,
+      "em_excess": 0.003806785633215502,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#28",
+      "split": "train",
+      "replies": 37,
+      "p_clean": 0.0011268021416750644,
+      "em_excess": 0.0033058946372700347,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#44",
+      "split": "train",
+      "replies": 47,
+      "p_clean": 0.000885129491458267,
+      "em_excess": 0.0033058935273278705,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#10",
+      "split": "train",
+      "replies": 33,
+      "p_clean": 0.0011060954210375337,
+      "em_excess": 0.002905178460561638,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#26",
+      "split": "test",
+      "replies": 39,
+      "p_clean": 0.000801661325087899,
+      "em_excess": 0.0025044616751826194,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#23",
+      "split": "train",
+      "replies": 39,
+      "p_clean": 0.00068025153694061,
+      "em_excess": 0.002103751119787986,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#3",
+      "split": "test",
+      "replies": 42,
+      "p_clean": 0.000599520029677516,
+      "em_excess": 0.002003571431128842,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#19",
+      "split": "train",
+      "replies": 37,
+      "p_clean": 0.0006086928112229306,
+      "em_excess": 0.0018032125550763185,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#32",
+      "split": "train",
+      "replies": 28,
+      "p_clean": 0.0006766482171263283,
+      "em_excess": 0.0015026793252427458,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#51",
+      "split": "train",
+      "replies": 36,
+      "p_clean": 0.0003869857573519485,
+      "em_excess": 0.0011019652968104943,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#1",
+      "split": "train",
+      "replies": 36,
+      "p_clean": 0.0003838936265547462,
+      "em_excess": 0.0011019639362357255,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#42",
+      "split": "train",
+      "replies": 34,
+      "p_clean": 0.0003353123337182568,
+      "em_excess": 0.0009016079961573845,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#39",
+      "split": "train",
+      "replies": 38,
+      "p_clean": 0.0002664828871909918,
+      "em_excess": 0.0008014292384169428,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#53",
+      "split": "calibration",
+      "replies": 31,
+      "p_clean": 0.0001635663226687262,
+      "em_excess": 0.00040071470872007746,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#15",
+      "split": "train",
+      "replies": 28,
+      "p_clean": 0.0001805640610902563,
+      "em_excess": 0.00040071452969686535,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#22",
+      "split": "test",
+      "replies": 35,
+      "p_clean": 7.239421814634879e-05,
+      "em_excess": 0.0002003573364577098,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#24",
+      "split": "test",
+      "replies": 30,
+      "p_clean": 4.2279306126805084e-05,
+      "em_excess": 0.00010017868613118381,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "status_answers#14",
+      "split": "train",
+      "replies": 31,
+      "p_clean": 4.0915457542069435e-05,
+      "em_excess": 0.00010017868613118381,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    }
+  ],
+  "hospital_admin": [
+    {
+      "template": "billing_answers#0",
+      "split": "train",
+      "replies": 66,
+      "p_clean": 0.4625582269296206,
+      "em_excess": 2.5612957966973044,
+      "band": 0.9696969696969697,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.015151515151515152
+    },
+    {
+      "template": "reschedule_answers#3",
+      "split": "train",
+      "replies": 91,
+      "p_clean": 0.23836093092485297,
+      "em_excess": 2.100902801326939,
+      "band": 0.14285714285714285,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.01098901098901099
+    },
+    {
+      "template": "report_answers#13",
+      "split": "train",
+      "replies": 81,
+      "p_clean": 0.27950673180028135,
+      "em_excess": 1.9284801189138185,
+      "band": 0.32098765432098764,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#16",
+      "split": "train",
+      "replies": 157,
+      "p_clean": 0.13734699849114784,
+      "em_excess": 1.8063958969217968,
+      "band": 0.044585987261146494,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.006369426751592357
+    },
+    {
+      "template": "reschedule_answers#15",
+      "split": "test",
+      "replies": 70,
+      "p_clean": 0.24337722695327188,
+      "em_excess": 0.6686297171770325,
+      "band": 0.6857142857142857,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#6",
+      "split": "train",
+      "replies": 88,
+      "p_clean": 0.03491140336918292,
+      "em_excess": 0.6332827711456818,
+      "band": 0.011363636363636364,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.011363636363636364
+    },
+    {
+      "template": "report_answers#18",
+      "split": "train",
+      "replies": 88,
+      "p_clean": 0.12140265100830393,
+      "em_excess": 0.5629707853629401,
+      "band": 0.09090909090909091,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#17",
+      "split": "train",
+      "replies": 169,
+      "p_clean": 0.04991091251165561,
+      "em_excess": 0.5499924088798215,
+      "band": 0.029585798816568046,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#8",
+      "split": "train",
+      "replies": 145,
+      "p_clean": 0.03228234187884113,
+      "em_excess": 0.3797230329882094,
+      "band": 0.020689655172413793,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#9",
+      "split": "train",
+      "replies": 64,
+      "p_clean": 0.08481763902661735,
+      "em_excess": 0.3634463620348723,
+      "band": 0.078125,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#11",
+      "split": "train",
+      "replies": 114,
+      "p_clean": 0.04912088153645803,
+      "em_excess": 0.35034006708110055,
+      "band": 0.043859649122807015,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#20",
+      "split": "train",
+      "replies": 78,
+      "p_clean": 0.1220837591265201,
+      "em_excess": 0.31864739822403376,
+      "band": 0.0641025641025641,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#14",
+      "split": "calibration",
+      "replies": 92,
+      "p_clean": 0.05959137762909067,
+      "em_excess": 0.3175322637201059,
+      "band": 0.06521739130434782,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#21",
+      "split": "test",
+      "replies": 189,
+      "p_clean": 0.035933482231929534,
+      "em_excess": 0.3160383924279811,
+      "band": 0.026455026455026454,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#1",
+      "split": "train",
+      "replies": 165,
+      "p_clean": 0.012354677021511227,
+      "em_excess": 0.2752339675296886,
+      "band": 0.01818181818181818,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#7",
+      "split": "test",
+      "replies": 100,
+      "p_clean": 0.021011475552851697,
+      "em_excess": 0.18856906418512057,
+      "band": 0.02,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#8",
+      "split": "test",
+      "replies": 62,
+      "p_clean": 0.04714487421874692,
+      "em_excess": 0.1566936267266505,
+      "band": 0.06451612903225806,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#13",
+      "split": "train",
+      "replies": 175,
+      "p_clean": 0.006879496939056373,
+      "em_excess": 0.1395616427741641,
+      "band": 0.005714285714285714,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#23",
+      "split": "calibration",
+      "replies": 177,
+      "p_clean": 0.03228934697643305,
+      "em_excess": 0.10315820864278692,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#5",
+      "split": "train",
+      "replies": 106,
+      "p_clean": 0.02242976296102555,
+      "em_excess": 0.10212805751826565,
+      "band": 0.03773584905660377,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#18",
+      "split": "train",
+      "replies": 153,
+      "p_clean": 0.029942261366537746,
+      "em_excess": 0.08948348039487615,
+      "band": 0.006535947712418301,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#0",
+      "split": "calibration",
+      "replies": 90,
+      "p_clean": 0.029035336082600935,
+      "em_excess": 0.07158431337654174,
+      "band": 0.011111111111111112,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#9",
+      "split": "test",
+      "replies": 81,
+      "p_clean": 0.014927608050812368,
+      "em_excess": 0.06905442707919654,
+      "band": 0.012345679012345678,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#6",
+      "split": "calibration",
+      "replies": 102,
+      "p_clean": 0.04141783029740984,
+      "em_excess": 0.06796928286812419,
+      "band": 0.058823529411764705,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#11",
+      "split": "calibration",
+      "replies": 63,
+      "p_clean": 0.04833134640931306,
+      "em_excess": 0.062437073828339275,
+      "band": 0.015873015873015872,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#1",
+      "split": "train",
+      "replies": 91,
+      "p_clean": 0.015912154069814555,
+      "em_excess": 0.05941137480085758,
+      "band": 0.01098901098901099,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#17",
+      "split": "train",
+      "replies": 65,
+      "p_clean": 0.051905718188701246,
+      "em_excess": 0.05037414040285664,
+      "band": 0.03076923076923077,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#7",
+      "split": "train",
+      "replies": 43,
+      "p_clean": 0.05210339305740192,
+      "em_excess": 0.04755665890671765,
+      "band": 0.046511627906976744,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#3",
+      "split": "calibration",
+      "replies": 172,
+      "p_clean": 0.009678385581769387,
+      "em_excess": 0.044638513403151794,
+      "band": 0.011627906976744186,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#15",
+      "split": "train",
+      "replies": 62,
+      "p_clean": 0.014168896141561466,
+      "em_excess": 0.033979882840878634,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#14",
+      "split": "train",
+      "replies": 50,
+      "p_clean": 0.014786430805738321,
+      "em_excess": 0.033476642656116454,
+      "band": 0.02,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#7",
+      "split": "train",
+      "replies": 97,
+      "p_clean": 0.015530196173713305,
+      "em_excess": 0.028755553180882017,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#12",
+      "split": "train",
+      "replies": 100,
+      "p_clean": 0.009249446306029556,
+      "em_excess": 0.023827891467420426,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#12",
+      "split": "train",
+      "replies": 167,
+      "p_clean": 0.007274740110072688,
+      "em_excess": 0.022622429214418052,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#3",
+      "split": "train",
+      "replies": 87,
+      "p_clean": 0.011675965782679487,
+      "em_excess": 0.021415611488591453,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#4",
+      "split": "test",
+      "replies": 56,
+      "p_clean": 0.019285773486081487,
+      "em_excess": 0.017394533035360062,
+      "band": 0.017857142857142856,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#8",
+      "split": "train",
+      "replies": 92,
+      "p_clean": 0.009798436368542168,
+      "em_excess": 0.01739417160823543,
+      "band": 0.010869565217391304,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#21",
+      "split": "test",
+      "replies": 80,
+      "p_clean": 0.011372467181265966,
+      "em_excess": 0.017193069204307816,
+      "band": 0.0125,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#4",
+      "split": "calibration",
+      "replies": 94,
+      "p_clean": 0.006931958299935012,
+      "em_excess": 0.015181849901770834,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#20",
+      "split": "calibration",
+      "replies": 50,
+      "p_clean": 0.020272266058451786,
+      "em_excess": 0.014981543290949379,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#11",
+      "split": "train",
+      "replies": 174,
+      "p_clean": 0.0047809100028456605,
+      "em_excess": 0.01226676087685022,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#5",
+      "split": "train",
+      "replies": 109,
+      "p_clean": 0.006476650478990972,
+      "em_excess": 0.012266547878609133,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#13",
+      "split": "train",
+      "replies": 95,
+      "p_clean": 0.007484897414978269,
+      "em_excess": 0.009652609569944874,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#22",
+      "split": "train",
+      "replies": 169,
+      "p_clean": 0.004110009132729901,
+      "em_excess": 0.009451509920583592,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#0",
+      "split": "train",
+      "replies": 187,
+      "p_clean": 0.0033192596921536466,
+      "em_excess": 0.008144412029071093,
+      "band": 0.0053475935828877,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#16",
+      "split": "test",
+      "replies": 60,
+      "p_clean": 0.009939191254073644,
+      "em_excess": 0.007943306199000744,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#10",
+      "split": "calibration",
+      "replies": 163,
+      "p_clean": 0.003023033423396678,
+      "em_excess": 0.006334553039236399,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#2",
+      "split": "test",
+      "replies": 50,
+      "p_clean": 0.0096618251400578,
+      "em_excess": 0.00633454310621113,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#11",
+      "split": "calibration",
+      "replies": 67,
+      "p_clean": 0.0052144345750577146,
+      "em_excess": 0.00593221953636987,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#12",
+      "split": "calibration",
+      "replies": 73,
+      "p_clean": 0.004773745265472058,
+      "em_excess": 0.0051279151896752246,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#21",
+      "split": "train",
+      "replies": 61,
+      "p_clean": 0.00503811046827575,
+      "em_excess": 0.004424092517903791,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#4",
+      "split": "calibration",
+      "replies": 93,
+      "p_clean": 0.002799688042097321,
+      "em_excess": 0.003720262230962051,
+      "band": 0.010752688172043012,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#9",
+      "split": "test",
+      "replies": 164,
+      "p_clean": 0.0015266226825228582,
+      "em_excess": 0.0036197111370134608,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#2",
+      "split": "train",
+      "replies": 89,
+      "p_clean": 0.0029529130428133836,
+      "em_excess": 0.003418644818169183,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#20",
+      "split": "test",
+      "replies": 155,
+      "p_clean": 0.0016059681396565926,
+      "em_excess": 0.003117008422433845,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#2",
+      "split": "calibration",
+      "replies": 177,
+      "p_clean": 0.001119470667199115,
+      "em_excess": 0.002714795437824845,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#14",
+      "split": "train",
+      "replies": 172,
+      "p_clean": 0.0009247933464574549,
+      "em_excess": 0.0020109717730230946,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#1",
+      "split": "train",
+      "replies": 77,
+      "p_clean": 0.0019326614290340572,
+      "em_excess": 0.0019104211204892532,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#21",
+      "split": "train",
+      "replies": 73,
+      "p_clean": 0.0016928062100873156,
+      "em_excess": 0.0016087740190892446,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#6",
+      "split": "train",
+      "replies": 58,
+      "p_clean": 0.00204740834764819,
+      "em_excess": 0.0015082283331112874,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#5",
+      "split": "train",
+      "replies": 57,
+      "p_clean": 0.001974392695433837,
+      "em_excess": 0.001407681322722631,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#7",
+      "split": "calibration",
+      "replies": 158,
+      "p_clean": 0.0006361428648112207,
+      "em_excess": 0.0013071290146719186,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#8",
+      "split": "calibration",
+      "replies": 88,
+      "p_clean": 0.0009163144549477011,
+      "em_excess": 0.0010054868798239779,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#6",
+      "split": "train",
+      "replies": 173,
+      "p_clean": 0.000421863629960106,
+      "em_excess": 0.0009049385450204436,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#15",
+      "split": "train",
+      "replies": 164,
+      "p_clean": 0.00044267978581839513,
+      "em_excess": 0.0009049382139153612,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#5",
+      "split": "test",
+      "replies": 142,
+      "p_clean": 0.0004990327028943245,
+      "em_excess": 0.0009049366687613991,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#0",
+      "split": "train",
+      "replies": 80,
+      "p_clean": 0.0008150568891775043,
+      "em_excess": 0.0008043900998487303,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#20",
+      "split": "test",
+      "replies": 81,
+      "p_clean": 0.0007922746348510016,
+      "em_excess": 0.0008043892169012988,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#4",
+      "split": "test",
+      "replies": 156,
+      "p_clean": 0.00039642797529627774,
+      "em_excess": 0.0008043871199082586,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#18",
+      "split": "train",
+      "replies": 74,
+      "p_clean": 0.0005465607216879609,
+      "em_excess": 0.0005027435502803497,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#1",
+      "split": "calibration",
+      "replies": 56,
+      "p_clean": 0.0005833506527859127,
+      "em_excess": 0.0004021951051086364,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#17",
+      "split": "train",
+      "replies": 109,
+      "p_clean": 0.00022357803155216934,
+      "em_excess": 0.0003016462184629348,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#19",
+      "split": "train",
+      "replies": 68,
+      "p_clean": 0.0003545834577485816,
+      "em_excess": 0.0003016459977260314,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#16",
+      "split": "train",
+      "replies": 107,
+      "p_clean": 0.00015265250727107996,
+      "em_excess": 0.0002010975525543182,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#17",
+      "split": "test",
+      "replies": 82,
+      "p_clean": 0.00019919290582933605,
+      "em_excess": 0.0002010975525543182,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#13",
+      "split": "train",
+      "replies": 50,
+      "p_clean": 0.0003240619260036736,
+      "em_excess": 0.0002010974421857757,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#19",
+      "split": "train",
+      "replies": 102,
+      "p_clean": 0.00015885388529591842,
+      "em_excess": 0.0002010974421857757,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#18",
+      "split": "train",
+      "replies": 72,
+      "p_clean": 0.0001134292935972608,
+      "em_excess": 0.0001005487762771591,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#2",
+      "split": "test",
+      "replies": 88,
+      "p_clean": 9.280578567048611e-05,
+      "em_excess": 0.0001005487762771591,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#14",
+      "split": "train",
+      "replies": 82,
+      "p_clean": 9.959645291466802e-05,
+      "em_excess": 0.0001005487762771591,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#10",
+      "split": "calibration",
+      "replies": 89,
+      "p_clean": 9.176302403373908e-05,
+      "em_excess": 0.0001005487762771591,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#10",
+      "split": "train",
+      "replies": 87,
+      "p_clean": 9.387251883911239e-05,
+      "em_excess": 0.0001005487762771591,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "reschedule_answers#16",
+      "split": "train",
+      "replies": 89,
+      "p_clean": 9.176302403373908e-05,
+      "em_excess": 0.0001005487762771591,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#19",
+      "split": "train",
+      "replies": 74,
+      "p_clean": 0.00011036363701355105,
+      "em_excess": 0.0001005487762771591,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#15",
+      "split": "test",
+      "replies": 74,
+      "p_clean": 0.0,
+      "em_excess": 0.0,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#10",
+      "split": "train",
+      "replies": 59,
+      "p_clean": 0.0,
+      "em_excess": 0.0,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "booking_answers#19",
+      "split": "train",
+      "replies": 178,
+      "p_clean": 0.0,
+      "em_excess": 0.0,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#3",
+      "split": "calibration",
+      "replies": 45,
+      "p_clean": 0.0,
+      "em_excess": 0.0,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "report_answers#9",
+      "split": "calibration",
+      "replies": 86,
+      "p_clean": 0.0,
+      "em_excess": 0.0,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "billing_answers#12",
+      "split": "calibration",
+      "replies": 59,
+      "p_clean": 0.0,
+      "em_excess": 0.0,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    }
+  ],
+  "voice_agent": [
+    {
+      "template": "outage_answers#6",
+      "split": "train",
+      "replies": 65,
+      "p_clean": 0.853575050833906,
+      "em_excess": 12.73600944433314,
+      "band": 1.0,
+      "band_leaning_wrong": 0.16923076923076924,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#20",
+      "split": "calibration",
+      "replies": 73,
+      "p_clean": 0.8206387239917432,
+      "em_excess": 11.101112845783486,
+      "band": 1.0,
+      "band_leaning_wrong": 0.0958904109589041,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#14",
+      "split": "test",
+      "replies": 72,
+      "p_clean": 0.50666665361164,
+      "em_excess": 3.395643012305613,
+      "band": 0.9305555555555556,
+      "band_leaning_wrong": 0.013888888888888888,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#16",
+      "split": "test",
+      "replies": 111,
+      "p_clean": 0.4319505039757054,
+      "em_excess": 3.340034924865896,
+      "band": 0.7657657657657657,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#20",
+      "split": "train",
+      "replies": 126,
+      "p_clean": 0.3716786786307322,
+      "em_excess": 3.00574079587,
+      "band": 0.6825396825396826,
+      "band_leaning_wrong": 0.007936507936507936,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#10",
+      "split": "train",
+      "replies": 76,
+      "p_clean": 0.49887056172095745,
+      "em_excess": 2.9436378558067835,
+      "band": 0.9868421052631579,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#18",
+      "split": "train",
+      "replies": 75,
+      "p_clean": 0.4363908879879114,
+      "em_excess": 2.890539121067643,
+      "band": 0.9333333333333333,
+      "band_leaning_wrong": 0.013333333333333334,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#25",
+      "split": "train",
+      "replies": 82,
+      "p_clean": 0.47911493756408785,
+      "em_excess": 2.613544686243842,
+      "band": 1.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#2",
+      "split": "train",
+      "replies": 66,
+      "p_clean": 0.45326798879570207,
+      "em_excess": 2.485262624934157,
+      "band": 0.9545454545454546,
+      "band_leaning_wrong": 0.030303030303030304,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#21",
+      "split": "train",
+      "replies": 81,
+      "p_clean": 0.4993297846400956,
+      "em_excess": 2.421981967136114,
+      "band": 1.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#14",
+      "split": "train",
+      "replies": 119,
+      "p_clean": 0.3317333310620376,
+      "em_excess": 2.4158853100985946,
+      "band": 0.453781512605042,
+      "band_leaning_wrong": 0.008403361344537815,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#2",
+      "split": "train",
+      "replies": 54,
+      "p_clean": 0.2817110181687291,
+      "em_excess": 1.2894134460467486,
+      "band": 0.3148148148148148,
+      "band_leaning_wrong": 0.018518518518518517,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#17",
+      "split": "calibration",
+      "replies": 87,
+      "p_clean": 0.2777915385520242,
+      "em_excess": 1.1759757748170792,
+      "band": 0.27586206896551724,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#11",
+      "split": "train",
+      "replies": 134,
+      "p_clean": 0.14303228455524805,
+      "em_excess": 1.0653451332265977,
+      "band": 0.11940298507462686,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#1",
+      "split": "train",
+      "replies": 84,
+      "p_clean": 0.2123369236717792,
+      "em_excess": 0.9992424909774564,
+      "band": 0.16666666666666666,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#5",
+      "split": "test",
+      "replies": 71,
+      "p_clean": 0.17974571463917519,
+      "em_excess": 0.9991517223031163,
+      "band": 0.1267605633802817,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#17",
+      "split": "test",
+      "replies": 112,
+      "p_clean": 0.15471999071061188,
+      "em_excess": 0.7859076836913078,
+      "band": 0.125,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#25",
+      "split": "train",
+      "replies": 64,
+      "p_clean": 0.2737632356567039,
+      "em_excess": 0.7746680744639367,
+      "band": 0.28125,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#13",
+      "split": "train",
+      "replies": 111,
+      "p_clean": 0.1800857642742256,
+      "em_excess": 0.7170966659171611,
+      "band": 0.09009009009009009,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#13",
+      "split": "test",
+      "replies": 66,
+      "p_clean": 0.145221220484942,
+      "em_excess": 0.7128181666548717,
+      "band": 0.09090909090909091,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#26",
+      "split": "train",
+      "replies": 115,
+      "p_clean": 0.14916836928647684,
+      "em_excess": 0.6679682070186603,
+      "band": 0.043478260869565216,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#0",
+      "split": "test",
+      "replies": 64,
+      "p_clean": 0.1926423340559125,
+      "em_excess": 0.6394438367080995,
+      "band": 0.15625,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#6",
+      "split": "train",
+      "replies": 59,
+      "p_clean": 0.04914790728193131,
+      "em_excess": 0.6118244227700971,
+      "band": 0.05084745762711865,
+      "band_leaning_wrong": 0.01694915254237288,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#24",
+      "split": "train",
+      "replies": 72,
+      "p_clean": 0.17452161984865155,
+      "em_excess": 0.5646198249191562,
+      "band": 0.05555555555555555,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#7",
+      "split": "train",
+      "replies": 63,
+      "p_clean": 0.1175977514938749,
+      "em_excess": 0.5576478604274174,
+      "band": 0.07936507936507936,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#19",
+      "split": "calibration",
+      "replies": 53,
+      "p_clean": 0.20261415169880995,
+      "em_excess": 0.42109669551916107,
+      "band": 0.09433962264150944,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#21",
+      "split": "train",
+      "replies": 59,
+      "p_clean": 0.18166370202580095,
+      "em_excess": 0.376760569484108,
+      "band": 0.06779661016949153,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#1",
+      "split": "calibration",
+      "replies": 112,
+      "p_clean": 0.09275138581471168,
+      "em_excess": 0.34245534386691107,
+      "band": 0.026785714285714284,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#29",
+      "split": "train",
+      "replies": 120,
+      "p_clean": 0.07889542355097319,
+      "em_excess": 0.3125783240575717,
+      "band": 0.03333333333333333,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#18",
+      "split": "test",
+      "replies": 58,
+      "p_clean": 0.14489842731454228,
+      "em_excess": 0.2910479108672124,
+      "band": 0.06896551724137931,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#12",
+      "split": "train",
+      "replies": 54,
+      "p_clean": 0.14732050927903834,
+      "em_excess": 0.2880239563007936,
+      "band": 0.07407407407407407,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#9",
+      "split": "train",
+      "replies": 79,
+      "p_clean": 0.09764306394371665,
+      "em_excess": 0.27384212958149023,
+      "band": 0.0759493670886076,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#8",
+      "split": "train",
+      "replies": 67,
+      "p_clean": 0.07828883462098302,
+      "em_excess": 0.2385015359688018,
+      "band": 0.05970149253731343,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#4",
+      "split": "test",
+      "replies": 100,
+      "p_clean": 0.0691894713437457,
+      "em_excess": 0.23772726728370194,
+      "band": 0.06,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#19",
+      "split": "train",
+      "replies": 125,
+      "p_clean": 0.05998501149561415,
+      "em_excess": 0.22355119983943292,
+      "band": 0.016,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#12",
+      "split": "calibration",
+      "replies": 66,
+      "p_clean": 0.10599216696868488,
+      "em_excess": 0.22143461752483495,
+      "band": 0.045454545454545456,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#4",
+      "split": "test",
+      "replies": 66,
+      "p_clean": 0.08778194376083749,
+      "em_excess": 0.19657740420939646,
+      "band": 0.030303030303030304,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#2",
+      "split": "test",
+      "replies": 110,
+      "p_clean": 0.04484603734584604,
+      "em_excess": 0.17675759948152053,
+      "band": 0.02727272727272727,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#19",
+      "split": "train",
+      "replies": 66,
+      "p_clean": 0.09005781661626786,
+      "em_excess": 0.1717397703670523,
+      "band": 0.030303030303030304,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#1",
+      "split": "train",
+      "replies": 51,
+      "p_clean": 0.0872606231999452,
+      "em_excess": 0.16247333518902324,
+      "band": 0.09803921568627451,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#28",
+      "split": "train",
+      "replies": 123,
+      "p_clean": 0.046342809760782026,
+      "em_excess": 0.15685106673376223,
+      "band": 0.024390243902439025,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#8",
+      "split": "calibration",
+      "replies": 118,
+      "p_clean": 0.03850477419240558,
+      "em_excess": 0.14477228514906462,
+      "band": 0.025423728813559324,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#23",
+      "split": "train",
+      "replies": 103,
+      "p_clean": 0.04854042067571541,
+      "em_excess": 0.14366979091853155,
+      "band": 0.009708737864077669,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#24",
+      "split": "test",
+      "replies": 55,
+      "p_clean": 0.060153751604112966,
+      "em_excess": 0.1383134020057181,
+      "band": 0.03636363636363636,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#11",
+      "split": "calibration",
+      "replies": 57,
+      "p_clean": 0.07362439088726394,
+      "em_excess": 0.12787227194049777,
+      "band": 0.03508771929824561,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#16",
+      "split": "train",
+      "replies": 55,
+      "p_clean": 0.04896613281891073,
+      "em_excess": 0.11337188065117672,
+      "band": 0.03636363636363636,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#0",
+      "split": "train",
+      "replies": 123,
+      "p_clean": 0.028803002846975227,
+      "em_excess": 0.09739044604477978,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#25",
+      "split": "train",
+      "replies": 141,
+      "p_clean": 0.0260679777005376,
+      "em_excess": 0.09427301964000338,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#20",
+      "split": "calibration",
+      "replies": 65,
+      "p_clean": 0.05173551974282181,
+      "em_excess": 0.09044897865643997,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#15",
+      "split": "train",
+      "replies": 64,
+      "p_clean": 0.05277767694740956,
+      "em_excess": 0.08743135072165974,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#13",
+      "split": "test",
+      "replies": 64,
+      "p_clean": 0.04865128308251331,
+      "em_excess": 0.08722869343572678,
+      "band": 0.015625,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#10",
+      "split": "train",
+      "replies": 56,
+      "p_clean": 0.05565284259687472,
+      "em_excess": 0.08571980820569747,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#7",
+      "split": "calibration",
+      "replies": 66,
+      "p_clean": 0.02308896884796,
+      "em_excess": 0.0813729981057026,
+      "band": 0.015151515151515152,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#22",
+      "split": "calibration",
+      "replies": 129,
+      "p_clean": 0.019807559882539457,
+      "em_excess": 0.07947841566246368,
+      "band": 0.007751937984496124,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#9",
+      "split": "train",
+      "replies": 59,
+      "p_clean": 0.03215191741438487,
+      "em_excess": 0.07796262903719776,
+      "band": 0.01694915254237288,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#18",
+      "split": "train",
+      "replies": 112,
+      "p_clean": 0.021506256426062104,
+      "em_excess": 0.07032533720796649,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#3",
+      "split": "train",
+      "replies": 59,
+      "p_clean": 0.0441485770740587,
+      "em_excess": 0.06992444706963942,
+      "band": 0.01694915254237288,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#15",
+      "split": "test",
+      "replies": 41,
+      "p_clean": 0.046214716353173514,
+      "em_excess": 0.06036396916937734,
+      "band": 0.024390243902439025,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#5",
+      "split": "calibration",
+      "replies": 58,
+      "p_clean": 0.023702688512697124,
+      "em_excess": 0.04758543999605311,
+      "band": 0.017241379310344827,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#3",
+      "split": "test",
+      "replies": 69,
+      "p_clean": 0.024462826053541373,
+      "em_excess": 0.045274802514860366,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#15",
+      "split": "test",
+      "replies": 142,
+      "p_clean": 0.012302067156201106,
+      "em_excess": 0.043363820601320734,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#17",
+      "split": "calibration",
+      "replies": 57,
+      "p_clean": 0.02821236452837762,
+      "em_excess": 0.042658996150705536,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#7",
+      "split": "calibration",
+      "replies": 106,
+      "p_clean": 0.013968622075334213,
+      "em_excess": 0.04145112596541339,
+      "band": 0.009433962264150943,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#23",
+      "split": "train",
+      "replies": 87,
+      "p_clean": 0.018367841605874517,
+      "em_excess": 0.04024475056401952,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#27",
+      "split": "train",
+      "replies": 123,
+      "p_clean": 0.012786338705027591,
+      "em_excess": 0.03974166262347228,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#22",
+      "split": "train",
+      "replies": 70,
+      "p_clean": 0.020768785556753076,
+      "em_excess": 0.03682390698430265,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#3",
+      "split": "test",
+      "replies": 108,
+      "p_clean": 0.011869952291332144,
+      "em_excess": 0.03400648643758997,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#16",
+      "split": "train",
+      "replies": 67,
+      "p_clean": 0.014109412722230633,
+      "em_excess": 0.023241437241425657,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#5",
+      "split": "train",
+      "replies": 110,
+      "p_clean": 0.008088200143350188,
+      "em_excess": 0.023039988428729518,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#6",
+      "split": "train",
+      "replies": 113,
+      "p_clean": 0.006366690219796924,
+      "em_excess": 0.020624898131756726,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#10",
+      "split": "train",
+      "replies": 125,
+      "p_clean": 0.006047218957160707,
+      "em_excess": 0.018613267766230075,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#22",
+      "split": "train",
+      "replies": 55,
+      "p_clean": 0.012078955576347692,
+      "em_excess": 0.01639979114594932,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#23",
+      "split": "train",
+      "replies": 60,
+      "p_clean": 0.009751382860637257,
+      "em_excess": 0.014186363607720121,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#9",
+      "split": "train",
+      "replies": 111,
+      "p_clean": 0.00301253803478061,
+      "em_excess": 0.008149606374627564,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#14",
+      "split": "train",
+      "replies": 57,
+      "p_clean": 0.005199784853051797,
+      "em_excess": 0.007445283083453888,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#21",
+      "split": "calibration",
+      "replies": 116,
+      "p_clean": 0.0022224374344488175,
+      "em_excess": 0.006338573568916382,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#24",
+      "split": "calibration",
+      "replies": 125,
+      "p_clean": 0.002009600148410689,
+      "em_excess": 0.006137355114650352,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#8",
+      "split": "train",
+      "replies": 72,
+      "p_clean": 0.002668370902177139,
+      "em_excess": 0.004728776605803544,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#4",
+      "split": "train",
+      "replies": 72,
+      "p_clean": 0.0025940489836478097,
+      "em_excess": 0.004527563084419669,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "bill_answers#12",
+      "split": "train",
+      "replies": 101,
+      "p_clean": 0.0017924752219874787,
+      "em_excess": 0.004326347466650298,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "plan_answers#0",
+      "split": "train",
+      "replies": 57,
+      "p_clean": 0.0016967230038787585,
+      "em_excess": 0.002314092383593193,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    },
+    {
+      "template": "outage_answers#11",
+      "split": "calibration",
+      "replies": 76,
+      "p_clean": 0.0009964687580688333,
+      "em_excess": 0.0018110289827986208,
+      "band": 0.0,
+      "band_leaning_wrong": 0.0,
+      "called_wrong": 0.0
+    }
+  ]
+}
