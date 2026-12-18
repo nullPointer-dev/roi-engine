@@ -536,3 +536,18 @@ Fix: chatbot v10, ecommerce v7, hospital_admin v5 and voice_agent v4 audit every
 **The judge's models are the two named free models, and their answers alone count.** The free router picked a 1.7B model for 39% of the answers, which is hard to defend as a judge. No third named free model supports structured outputs today (`make llm-status`), so the list is Nemotron, then GLM. A cached answer counts only if its model is in the item's config list, in the API, in `judge-day` and in the evaluation, so dropping a model re-asks its answers automatically. Requests are now 20 s apart, so Nemotron's provider is less often busy and fallbacks rarer. Trade-off: with two models, a batch that both fail costs a request and waits for the next day.
 
 **Tests read the live version from the registry.** Tests that pinned an industry's latest version number now call `latest_version(industry)`, which reads `configs/`, so a new version needs no test edits.
+
+## Part B, step 3: deploy on Render's free plan
+
+**A deploy image that is already scored.** The Dockerfile's last stage, which Render builds, runs `roi db upgrade && roi seed && roi precompute` into SQLite at build time: scale 0.25, DEMO_END_DATE 2026-12-15, the committed model and judge cache, no network. The free instance (0.1 CPU, 512 MB, ephemeral disk) then only serves. One uvicorn worker, `OMP_NUM_THREADS=1`, `MALLOC_ARENA_MAX=2`, and `WARM_MODELS=0`, so the embedding model and classifier load only when new text must be scored. docker compose builds the `runtime` stage and seeds Postgres at start, as before. Trade-off: anything changed in the demo is lost when the server restarts or sleeps; the app says so.
+
+**What was slow on 0.1 CPU, and the fixes.** The first measurement under `docker run -m 512m --cpus 0.1` had warm calls of 4 to 14 s. Profiling found three causes:
+- **Every request re-parsed every stored config** with PyYAML's pure-Python parser. YAML is now parsed with libyaml and cached by its text (a published version never changes): 1.36 s to 0.015 s for all published configs, at full CPU.
+- **The like-for-like comparison re-scored the previous month** for each filter on first use. The whole previous window is now re-priced once, stored in a `repriced` table at build (`roi precompute`), and any filter picks its transactions from it by SQL.
+- **Insights read a month of full result rows.** They now select only the columns they use and keep the scenario results per filter and data stamp.
+
+**The budget, measured** (`docs/measurements/deploy-free-plan.txt`, chatbot and ecommerce, every call the pages make): start to `/health` 13.0 s; peak memory 142 MiB in that run (207 MiB in an earlier one), against a 450 MB target; every warm call under 3 s, the slowest 2.2 s; the slowest first call 4.0 s, the first chatbot summary, which loads the stored re-pricing once. This is the budget Step 4 must stay within.
+
+**The static site and the waking server.** The web app is a free static site, which never sleeps, with `/api/*` rewritten to the API, so the app calls it on its own origin. Render documents rewrites to an external URL but not whether they keep the query string; render.yaml says how to switch to a direct `VITE_API_BASE` if they do not, with CORS already limited to the site's origin. The app waits for `/api/health` before it shows anything: after 3 s it says "The demo server sleeps when nobody is using it. Waking it takes about a minute.", and it retries with backoff, never showing an error page while the server wakes. Trade-off: a reviewer's first visit after a quiet spell waits about a minute.
+
+**History checked before the repo goes public.** `.env` was never committed, and the only `sk-or-` strings in 106 commits are the two fake keys in the tests.
