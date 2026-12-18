@@ -28,27 +28,57 @@ from roi_engine.models import State
 from roi_engine.pipeline import score_batch
 
 
-def checks(
-    ind: Any, closed: dict[str, Any], models: Path, metrics: dict[str, Any]
-) -> dict[str, Any]:
-    """Two checks of the classifier's correction on simulated traffic:
-    - precision on the replies decided wrong, against the corpus test split's 95%
-      interval at the expected wrong share: inside it, the shift to the prior holds;
+def kind_of(r: Any) -> str:
+    """How a wrong call was made: by a rule, in the band (a leaning that waits for the
+    judge or a person), or automatically by the classifier."""
+    if r.method.value == "rule":
+        return "rule"
+    if r.status.value == "needs_review" or r.method.value in ("judge", "human"):
+        return "band"
+    return "automatic"
+
+
+def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path) -> dict[str, Any]:
+    """Two checks of the classifier on simulated traffic, which is already at the real
+    share of wrong replies:
+    - wrong calls on the held-out transactions, split by how they were made; the
+      precision of the automatic ones, with a Wilson interval, is checked against the
+      corpus test split's exact interval at the expected share (Clopper-Pearson);
     - each month's wrong share estimated by EM from the replies the classifier read,
-      against the share the simulator actually wrote."""
+      with its interval, against the share the simulator wrote."""
     from collections import defaultdict
 
-    from roi_engine.ml.model import estimate_prior, unshift
+    from roi_engine.ml.evaluation import wilson
+    from roi_engine.ml.model import estimate_prior, prior_interval, unshift
     from roi_engine.models import Outcome
 
     cfg = ind.latest.config
     prior = cfg.classification.ml.expected_wrong_share
+    kinds: dict[str, list[int]] = defaultdict(lambda: [0, 0])  # calls, right
+    true_wrong = 0
+    auto_right = 0
+    for txn, row in test.items():
+        r = closed.get(txn)
+        if r is None:
+            continue
+        is_wrong = cfg.outcome_of(row["outcome"]) is Outcome.WRONG
+        true_wrong += is_wrong
+        if r.outcome is not Outcome.WRONG:
+            continue
+        kind = kind_of(r)
+        kinds[kind][0] += 1
+        kinds[kind][1] += is_wrong
+        auto_right += kind == "automatic" and is_wrong
+    calls, right = kinds["automatic"]
+    interval = wilson(right, calls)
     clf_report = json.loads((models / "classifier_metrics.json").read_text())
-    interval = (
-        clf_report.get("test", {}).get(ind.name, {}).get("intervals", {}).get("precision_wrong")
+    exact = (
+        clf_report.get("test", {})
+        .get(ind.name, {})
+        .get("precision_wrong_exact", {})
+        .get("interval")
     )
-    precision = metrics["per_class"]["wrong"]["precision"]
-    support = metrics["per_class"]["wrong"]["support"]
+    precision = right / calls if calls else None
     months: dict[str, list[tuple[float, bool]]] = defaultdict(list)
     for txn, r in closed.items():
         if r.p_wrong is None:
@@ -56,21 +86,35 @@ def checks(
         truth = ind.generated.truth.get(txn)
         wrong = truth is not None and cfg.outcome_of(truth["outcome"]) is Outcome.WRONG
         months[r.ts.strftime("%Y-%m")].append((float(unshift(r.p_wrong, prior)), wrong))
-    by_month = [
-        {
-            "month": m,
-            "replies": len(v),
-            "true_share": sum(w for _, w in v) / len(v),
-            "estimated": estimate_prior([p for p, _ in v], start=prior or 0.5),
-            "assumed": prior,
-        }
-        for m, v in sorted(months.items())
-    ]
+    by_month = []
+    for m, v in sorted(months.items()):
+        pc = [p for p, _ in v]
+        est = estimate_prior(pc, start=prior or 0.5)
+        iv = prior_interval(pc, est) if est is not None else None
+        by_month.append(
+            {
+                "month": m,
+                "replies": len(v),
+                "true_share": sum(w for _, w in v) / len(v),
+                "estimated": est,
+                "interval": list(iv) if iv else None,
+                "assumed": prior,
+            }
+        )
     return {
-        "precision_wrong": precision,
-        "wrong_support": support,
-        "test_interval_at_prior": interval,
-        "inside": bool(interval) and interval[0] <= precision <= interval[1],
+        "automatic": {
+            "calls": calls,
+            "right": right,
+            "precision": precision,
+            "interval": list(interval) if interval else None,
+            "recall": auto_right / true_wrong if true_wrong else None,
+            "source": "held-out simulated traffic",
+        },
+        "band": {"calls": kinds["band"][0], "right": kinds["band"][1]},
+        "rule": {"calls": kinds["rule"][0], "right": kinds["rule"][1]},
+        "true_wrong": true_wrong,
+        "test_interval_at_prior": exact,
+        "inside": bool(exact) and precision is not None and exact[0] <= precision <= exact[1],
         "prior_by_month": by_month,
     }
 
@@ -119,7 +163,7 @@ def main() -> None:
         metrics["loop_similarity"] = similarity_name(similarity)
         metrics["held_out_templates"] = len({r["template"] for r in test.values() if r["template"]})
         metrics["scale"] = args.scale
-        metrics["checks"] = checks(ind, closed, args.models, metrics)
+        metrics["checks"] = checks(ind, test, closed, args.models)
         report[ind.name] = metrics
         print(
             f"{ind.name}: {metrics['transactions']:,} held out, "

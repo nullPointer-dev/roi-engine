@@ -27,6 +27,51 @@ def pr_auc(y: Any, p: Any, w: Any = None) -> float | None:
     return float(average_precision_score(y, p, sample_weight=w))
 
 
+def clopper_pearson(k: int, n: int, alpha: float = 0.05) -> tuple[float, float] | None:
+    """Exact binomial interval for k of n, valid at 0 and at n, where a percentile
+    bootstrap cannot move."""
+    from scipy.stats import beta
+
+    if n <= 0:
+        return None
+    lo = 0.0 if k == 0 else float(beta.ppf(alpha / 2, k, n - k + 1))
+    hi = 1.0 if k == n else float(beta.ppf(1 - alpha / 2, k + 1, n - k))
+    return lo, hi
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float] | None:
+    """Wilson score interval for a proportion observed directly (traffic)."""
+    import math
+
+    if n <= 0:
+        return None
+    p = k / n
+    d = 1 + z * z / n
+    c = p + z * z / (2 * n)
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return (c - h) / d, (c + h) / d
+
+
+def precision_at_share(
+    tp: int, n_wrong: int, fp: int, n_ok: int, prior: float | None
+) -> tuple[float, float] | None:
+    """An exact interval for the precision of wrong calls at the expected share, from
+    Clopper-Pearson intervals of the true-positive rate (tp of n_wrong) and the
+    false-positive rate (fp of n_ok): precision = prior TPR / (prior TPR + (1 - prior)
+    FPR), lowest with the lowest TPR and the highest FPR, and the reverse."""
+    if prior is None:
+        prior = n_wrong / (n_wrong + n_ok) if n_wrong + n_ok else 0.5
+    tpr, fpr = clopper_pearson(tp, n_wrong), clopper_pearson(fp, n_ok)
+    if tpr is None or fpr is None:
+        return None
+
+    def prec(t: float, f: float) -> float:
+        den = prior * t + (1 - prior) * f
+        return prior * t / den if den > 0 else 0.0
+
+    return prec(tpr[0], fpr[1]), prec(tpr[1], fpr[0])
+
+
 def roc_auc(y: Any, p: Any) -> float | None:
     """Does not depend on the prior, so it needs no weights."""
     import numpy as np
@@ -69,9 +114,12 @@ def per_class(y: Any, pred: Any) -> dict[str, Any]:
 
 
 def decisions(p: Any, twin: Any | None, t: Thresholds) -> Any:
-    """1 automatic wrong, 0 automatic success, -1 the band (judge or a person). `p` and
-    `twin` are both shifted to the prior; the text-only twin must lean the same way (by
-    the thresholds' expected-cost leaning) for an automatic call."""
+    """1 automatic wrong, 0 automatic success, -1 the band (judge or a person). `p` is
+    p' at the expected share. The guard asks only which way the text points, which does
+    not depend on the share: `twin` is the text-only twin's probability at the balanced
+    prior, and an automatic wrong call needs it at 0.5 or more, an automatic success
+    below 0.5. (Symmetric label noise keeps 0.5 where it is, so the twin's raw score
+    needs no correction for this.)"""
     import numpy as np
 
     p = np.asarray(p, dtype=float)
@@ -80,7 +128,7 @@ def decisions(p: Any, twin: Any | None, t: Thresholds) -> Any:
         out[p >= t.hi] = 1
         out[p < t.lo] = 0
         return out
-    text_wrong = np.asarray(twin, dtype=float) >= t.lean
+    text_wrong = np.asarray(twin, dtype=float) >= 0.5
     out[(p >= t.hi) & text_wrong] = 1
     out[(p < t.lo) & ~text_wrong] = 0
     return out

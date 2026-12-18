@@ -44,6 +44,19 @@ def classifier() -> Classifier:
     return model if model is not None and model.usable() else AbstainingClassifier()
 
 
+def _exact(test: dict[str, Any]) -> dict[str, Any] | None:
+    """The test split's exact interval for automatic wrong-call precision at the share."""
+    e = test.get("precision_wrong_exact")
+    if not e or not e.get("interval"):
+        return None
+    tp, fp = e["true_positives"], e["false_positives"]
+    return {
+        "value": tp / (tp + fp) if tp + fp else None,
+        "low": e["interval"][0],
+        "high": e["interval"][1],
+    }
+
+
 def metrics() -> dict[str, Any]:
     path = get_settings().models_dir / "metrics.json"
     if not path.exists():
@@ -95,6 +108,7 @@ def classifier_eval(industry: str) -> dict[str, Any] | None:
         "expected_wrong_share": test.get("expected_wrong_share"),
         "roc_auc": figure("roc_auc", test["roc_auc"]) if "roc_auc" in test else None,
         "automatic_wrong": cal.get("automatic_wrong", True),
+        "precision_exact": _exact(test),
     }
     judged = _read("judge_metrics.json").get("industries", {}).get(industry)
     if judged and "cascade" in judged:  # the judge and the classifier both evaluated
@@ -112,7 +126,7 @@ def classifier_eval(industry: str) -> dict[str, Any] | None:
 
 
 DRIFT = 0.02
-"""Two points: an estimate further than this from the assumption is flagged."""
+"""Two points: an assumption further than this outside the estimate's interval is flagged."""
 
 
 def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
@@ -125,7 +139,7 @@ def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
 
     from roi_api.db.tables import ResultRow
     from roi_api.services.configs import DbSource
-    from roi_engine.ml.model import estimate_prior, unshift
+    from roi_engine.ml.model import estimate_prior, prior_interval, unshift
 
     rows = session.execute(
         select(ResultRow.month, ResultRow.config_version, ResultRow.p_wrong).where(
@@ -149,13 +163,22 @@ def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
     for month in sorted(clean):
         assumed = priors[latest[month]]
         est = estimate_prior(clean[month], start=assumed or 0.5)
+        iv = prior_interval(clean[month], est) if est is not None else None
+        # flagged only when the estimate's whole interval is more than 2 points away
+        differs = (
+            assumed is not None
+            and iv is not None
+            and (assumed < iv[0] - DRIFT or assumed > iv[1] + DRIFT)
+        )
         out.append(
             {
                 "month": month,
                 "replies": len(clean[month]),
                 "assumed": assumed,
                 "estimated": est,
-                "differs": assumed is not None and est is not None and abs(est - assumed) > DRIFT,
+                "low": iv[0] if iv else None,
+                "high": iv[1] if iv else None,
+                "differs": differs,
             }
         )
     return out

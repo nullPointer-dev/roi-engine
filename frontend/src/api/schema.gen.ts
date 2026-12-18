@@ -668,6 +668,28 @@ export interface components {
             /** Z */
             z: number;
         };
+        /**
+         * AutomaticCalls
+         * @description The classifier's automatic wrong calls on held-out simulated traffic, which is
+         *     already at the real share of wrong replies (scripts/evaluate.py).
+         */
+        AutomaticCalls: {
+            /** Calls */
+            calls: number;
+            /** Interval */
+            interval?: number[] | null;
+            /** Precision */
+            precision: number | null;
+            /** Recall */
+            recall?: number | null;
+            /** Right */
+            right: number;
+            /**
+             * Source
+             * @default held-out simulated traffic
+             */
+            source: string;
+        };
         /** Body_upload_transactions_upload_post */
         Body_upload_transactions_upload_post: {
             /**
@@ -716,6 +738,7 @@ export interface components {
             lo: number;
             misattributed_per_1000: components["schemas"]["Figure"];
             pr_auc: components["schemas"]["Figure"];
+            precision_exact?: components["schemas"]["Figure"] | null;
             precision_wrong: components["schemas"]["Figure"];
             recall_wrong: components["schemas"]["Figure"];
             roc_auc?: components["schemas"]["Figure"] | null;
@@ -897,6 +920,7 @@ export interface components {
         Evaluation: {
             /** Accuracy */
             accuracy: number;
+            checks?: components["schemas"]["TrafficChecks"] | null;
             /** Confusion */
             confusion: {
                 [key: string]: {
@@ -1323,6 +1347,10 @@ export interface components {
             differs: boolean;
             /** Estimated */
             estimated: number | null;
+            /** High */
+            high?: number | null;
+            /** Low */
+            low?: number | null;
             /** Month */
             month: string;
             /** Replies */
@@ -1701,6 +1729,17 @@ export interface components {
             value: number;
             /** Waste */
             waste: number;
+        };
+        /** TrafficChecks */
+        TrafficChecks: {
+            automatic: components["schemas"]["AutomaticCalls"];
+            /**
+             * Inside
+             * @default false
+             */
+            inside: boolean;
+            /** Test Interval At Prior */
+            test_interval_at_prior?: number[] | null;
         };
         /** TransactionPage */
         TransactionPage: {

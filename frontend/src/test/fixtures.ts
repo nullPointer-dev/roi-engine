@@ -385,6 +385,18 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
       model: "TF-IDF and logistic regression",
       loop_similarity: "embedding",
       held_out_templates: 40,
+      checks: {
+        automatic: {
+          calls: 410,
+          right: 361,
+          precision: 0.88,
+          interval: [0.845, 0.907],
+          recall: 0.7,
+          source: "held-out simulated traffic",
+        },
+        test_interval_at_prior: [0.42, 1],
+        inside: true,
+      },
     },
     classifier: {
       version: "gbm-abc123",
@@ -404,6 +416,7 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
       expected_wrong_share: 0.045,
       roc_auc: { value: 0.96, low: 0.93, high: 0.98 },
       automatic_wrong: true,
+      precision_exact: { value: 1, low: 0.42, high: 1 },
       judge: {
         model: "judge/model-a",
         f1_wrong: 0.93,
@@ -421,7 +434,15 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
     judge_cost: 1870,
     prior: [
       { month: "2026-10", replies: 900, assumed: 0.045, estimated: 0.047, differs: false },
-      { month: "2026-11", replies: 1200, assumed: 0.045, estimated: 0.071, differs: true },
+      {
+        month: "2026-11",
+        replies: 1200,
+        assumed: 0.045,
+        estimated: 0.071,
+        low: 0.066,
+        high: 0.076,
+        differs: true,
+      },
     ],
     ...over,
   };

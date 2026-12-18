@@ -4,17 +4,18 @@ The order is the method's guarantee:
 1. Generate each text industry's corpus (`corpus.generate`), split by template. The
    training split is drawn three times (three seeds); calibration and test once.
 2. On the **training split only**, every candidate is scored by repeated
-   cross-validation: the 3 draws times the corpus's 5 template folds, 15 PR-AUCs, the
-   folds the same for every candidate, so differences are paired. The **one-standard-
+   cross-validation: the 3 draws times the corpus's 5 template folds, 15 PR-AUCs, each
+   at the industries' expected wrong shares (the test's weights), the folds the same
+   for every candidate, so differences are paired. The **one-standard-
    error rule** (Hastie, Tibshirani and Friedman, *The Elements of Statistical
    Learning*, section 7.10) then takes the simplest candidate whose paired difference
    from the best is within one standard error of that difference. A cross-encoder
    (feature set D) must beat the best candidate without one by more than one standard
    error to be considered at all, because it costs memory and time at scoring.
 3. Fit the chosen model, and its text-only twin, on the first draw's training split.
-4. On the **calibration split**, per industry: choose Platt unless isotonic is better
-   by more than one standard error (out-of-fold Brier, folds grouped by template).
-   Undo the corpus's label noise, shift to the expected wrong share, and choose the
+4. On the **calibration split**, per industry: Platt scaling with the label noise
+   inside the likelihood, so it gives the clean probability without clipping; shift
+   to the expected wrong share, and choose the
    thresholds on those out-of-fold scores against the true labels (the audited
    sample's part), weighted to the expected share.
 5. Score the **test split once**, at the end, against its true labels and at each
@@ -39,6 +40,7 @@ from roi_engine.ml.evaluation import (
     decisions,
     per_class,
     pr_auc,
+    precision_at_share,
     reliability,
     roc_auc,
 )
@@ -49,11 +51,11 @@ from roi_engine.ml.model import (
     Rows,
     WrongModel,
     candidates,
-    choose_calibration,
     choose_thresholds,
     costs_of,
     fit_calibrator,
     make_rows,
+    out_of_fold,
     prior_weights,
     shift,
 )
@@ -89,6 +91,31 @@ def _set(examples: Sequence[Example], *, truth: bool = False) -> _Set:
     )
 
 
+def band_cost_of(ml: Any) -> float:
+    """What sending one reply to the band costs: `band_cost` (the judge in front of a
+    person), else `review_cost` (a person's check)."""
+    band = getattr(ml, "band_cost", None)
+    return float(band if band is not None else ml.review_cost)
+
+
+def share_weights(examples: Sequence[Example], y: Any, priors: dict[str, float | None]) -> Any:
+    """Per example, the weight that turns each industry's mix in `examples` into its
+    expected wrong share: wrong ones by share / observed, successes by the rest."""
+    import numpy as np
+
+    w = np.ones(len(y))
+    names = np.array([e.industry for e in examples])
+    for name, prior in priors.items():
+        mask = names == name
+        if prior is None or not mask.any():
+            continue
+        observed = float(y[mask].mean())
+        if 0 < observed < 1:
+            w[mask & (y == 1)] = prior / observed
+            w[mask & (y == 0)] = (1 - prior) / (1 - observed)
+    return w
+
+
 def _fold_of(e: Example, group: str) -> int:
     """The corpus fold; an example without one (a person's label) by a stable hash of
     its group, so it stays in one fold."""
@@ -98,10 +125,15 @@ def _fold_of(e: Example, group: str) -> int:
 
 
 def _cv(
-    cand: Candidate, data: _Set, encode: Encoder | None, fraction: float = 1.0
+    cand: Candidate,
+    data: _Set,
+    encode: Encoder | None,
+    fraction: float = 1.0,
+    priors: dict[str, float | None] | None = None,
 ) -> dict[str, Any]:
     """K-fold on the corpus's template folds: per-fold validation PR-AUC, the mean
-    training PR-AUC (the gap shows memorising), and the time it took."""
+    training PR-AUC (the gap shows memorising), and the time it took. With `priors`,
+    both PR-AUCs are at each industry's expected wrong share, as the test is."""
     import numpy as np
 
     rng = np.random.default_rng(0)
@@ -126,8 +158,12 @@ def _cv(
             cand.kind, dict(cand.params), cand.behaviour, list(cand.industries), cand.features
         )
         c.fit(data.rows.take(train_idx), y_train, encode)
-        val.append(pr_auc(data.y[val_idx], c.score(data.rows.take(val_idx), encode)))
-        f = pr_auc(y_train, c.score(data.rows.take(train_idx), encode))
+        ex_val = [data.examples[i] for i in val_idx]
+        ex_fit = [data.examples[i] for i in train_idx]
+        w_val = share_weights(ex_val, data.y[val_idx], priors) if priors else None
+        w_fit = share_weights(ex_fit, y_train, priors) if priors else None
+        val.append(pr_auc(data.y[val_idx], c.score(data.rows.take(val_idx), encode), w_val))
+        f = pr_auc(y_train, c.score(data.rows.take(train_idx), encode), w_fit)
         if f is not None:
             fit.append(f)
     return {
@@ -222,8 +258,9 @@ def train(
     ]
     compared: dict[str, dict[str, Any]] = {}
     scores: dict[str, list[float]] = {}
+    priors = {n: configs[n].classification.ml.expected_wrong_share for n in industries}
     for cand in pool:
-        runs = [_cv(cand, d, encode) for d in draws]
+        runs = [_cv(cand, d, encode, priors=priors) for d in draws]
         folds = [f for r in runs for f in r["folds"]]
         if any(f is None for f in folds):
             log(f"  cv {cand.name}: a fold lacked a class; left out")
@@ -248,7 +285,7 @@ def train(
     log(f"  best by mean: {top}; chosen by the one-SE rule: {best.name}")
     if cross_note:
         log(f"  {cross_note}")
-    learning = [{"fraction": f, **_cv(best, draws[0], encode, f)} for f in curve]
+    learning = [{"fraction": f, **_cv(best, draws[0], encode, f, priors)} for f in curve]
     for row in learning:
         vals = [v for v in row["folds"] if v is not None]
         row["pr_auc"] = float(np.mean(vals)) if vals else None
@@ -272,19 +309,26 @@ def train(
         noisy = _set(ex)
         truth = _set(ex, truth=True).y
         raw = model.score(noisy.rows, encode)
-        method, cal, oof = choose_calibration(raw, noisy.y, noisy.groups)
         ml = configs[name].classification.ml
         noise, prior = ml.corpus.label_noise, ml.expected_wrong_share
-        cost = costs_of([e.value_success for e in ex], [e.value_wrong for e in ex], ml.review_cost)
-        p_traffic = shift(oof, noise, prior)
-        t = choose_thresholds(p_traffic, truth, cost, ml.min_precision, prior)
-        per_industry[name] = IndustryModel(
-            fit_calibrator(raw, noisy.y, method), t, ml.features, noise, prior
+        # p_clean, out of fold, from a calibrator with the label noise inside it
+        oof = out_of_fold(raw, noisy.y, "noisy_platt", noisy.groups, noise=noise)
+        calibrator = fit_calibrator(raw, noisy.y, "noisy_platt", noise)
+        q = noise + (1 - 2 * noise) * oof  # the noisy label's probability, for its Brier
+        cost = costs_of(
+            [e.value_success for e in ex], [e.value_wrong for e in ex], band_cost_of(ml)
         )
+        p_traffic = shift(oof, 0.0, prior)
+        t = choose_thresholds(p_traffic, truth, cost, ml.min_precision, prior)
+        per_industry[name] = IndustryModel(calibrator, t, ml.features, noise, prior)
         cal_report[name] = {
             "examples": len(ex),
-            "calibration": method,
-            **cal,
+            "calibration": calibrator.method,
+            "a": calibrator.fitted[0],
+            "b": calibrator.fitted[1],
+            "brier_oof_noisy": float(np.mean((q - noisy.y) ** 2)),
+            "p_clean_range": [float(np.min(oof)), float(np.max(oof))],
+            "band_cost": band_cost_of(ml),
             "label_noise": noise,
             "expected_wrong_share": prior,
             "lo": t.lo,
@@ -362,11 +406,14 @@ def evaluate_test(
         im = model.industries[name]
         raw, twin = model.raw(data.rows, encode)
         p = np.asarray(im.adjust(im.calibrator(raw)), dtype=float)
-        twin_p = None if twin is None else np.asarray(im.adjust(twin), dtype=float)
+        # the guard asks which way the text points, at the balanced prior: no shift
+        twin_p = None if twin is None else np.asarray(twin, dtype=float)
         t = im.thresholds
         d = decisions(p, twin_p, t)
         ml = configs[name].classification.ml
-        cost = costs_of([e.value_success for e in ex], [e.value_wrong for e in ex], ml.review_cost)
+        cost = costs_of(
+            [e.value_success for e in ex], [e.value_wrong for e in ex], band_cost_of(ml)
+        )
         y = data.y
         w = prior_weights(y, im.prior)
         pred = (p >= t.lean).astype(int)
@@ -375,6 +422,8 @@ def evaluate_test(
             plain = decisions(p, None, t)
             guard_blocked = int(((plain >= 0) & (d == -1)).sum())
         cas = cascade(y, d, cost, w)
+        tp, fp = int(((d == 1) & (y == 1)).sum()), int(((d == 1) & (y == 0)).sum())
+        exact = precision_at_share(tp, int((y == 1).sum()), fp, int((y == 0).sum()), im.prior)
         classes = per_class(y, pred)
         out[name] = {
             "examples": len(ex),
@@ -389,6 +438,13 @@ def evaluate_test(
             "guard_blocked": guard_blocked,
             "reliability": reliability(y, p, w=w),
             "intervals": _intervals(y, p, w, d, cost, data.groups, bootstrap_n),
+            "precision_wrong_exact": {
+                "interval": list(exact) if exact else None,
+                "true_positives": tp,
+                "false_positives": fp,
+                "wrong": int((y == 1).sum()),
+                "success": int((y == 0).sum()),
+            },
             "currency": configs[name].currency,
             "labels": "true",
             "at": "expected wrong share",

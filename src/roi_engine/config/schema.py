@@ -211,6 +211,15 @@ class MLConfig(Strict):
     min_precision: float = Field(
         default=0.8, gt=0, le=1, description="Lowest precision allowed on automatic wrong calls."
     )
+    band_cost: float | None = Field(
+        default=None,
+        ge=0,
+        description=(
+            "What sending one reply to the band costs with the judge in front of a person: "
+            "the judge's price per item plus the share it passes on times `review_cost`. "
+            "Without it the band costs a person's check, `review_cost`."
+        ),
+    )
     corpus: CorpusSpec = Field(default_factory=CorpusSpec)
     expected_wrong_share: float | None = Field(
         default=None,

@@ -2158,6 +2158,7 @@ ml = [
     { name = "fastembed" },
     { name = "joblib" },
     { name = "scikit-learn" },
+    { name = "scipy" },
 ]
 
 [package.dev-dependencies]
@@ -2188,6 +2189,7 @@ requires-dist = [
     { name = "python-multipart", marker = "extra == 'api'", specifier = ">=0.0.18" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.10" },
+    { name = "scipy", marker = "extra == 'ml'", specifier = ">=1.11" },
     { name = "sqlalchemy", marker = "extra == 'api'", specifier = ">=2.0.36" },
     { name = "typer", marker = "extra == 'cli'", specifier = ">=0.13" },
     { name = "tzdata", specifier = ">=2024.1" },

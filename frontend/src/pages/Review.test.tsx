@@ -46,21 +46,24 @@ describe("review", () => {
     expect(within(who).getByText("4.9%")).toBeInTheDocument(); // 49 of 1,000
     expect(within(who).getByText("The judge’s own cost")).toBeInTheDocument();
     expect(within(who).getByText("₹1,870.00")).toBeInTheDocument();
-    // the headline is precision at the expected wrong share, with its interval
+    // the headline is the automatic calls' precision on simulated traffic, with its interval
     const clf = screen.getByRole("region", {
-      name: "With about 4.5% of replies wrong, as in normal traffic, the classifier’s own wrong calls are right 91% of the time (85% to 96%)",
+      name: "With about 4.5% of replies wrong, as in normal traffic, the classifier’s automatic wrong calls are right 88% of the time (85% to 91%)",
     });
     const row = (name: string) =>
       within(clf).getByRole("rowheader", { name }).closest("tr")!.textContent!.replace(/\s+/g, " ");
     expect(row("PR-AUC at 4.5% wrong")).toContain("0.890.82 to 0.95");
     expect(row("ROC-AUC, any share of wrong replies")).toContain("0.96");
+    // the source is named: simulated traffic first, the test split's exact interval second
     expect(
-      within(clf).getByText(/On the corpus test split, weighted to 4.5% wrong/),
+      within(clf).getByText(
+        /On held-out simulated traffic, at its own share of wrong replies: 361 of 410.*exact interval is 42% to 100%/,
+      ),
     ).toBeInTheDocument();
     // this month's replies against the assumption, flagged when over 2 points apart
     expect(
       within(clf).getByText(
-        /In November, the 1,200 replies it read suggest about 7.1% are wrong; the config assumes 4.5%. That is more than 2 points apart/,
+        /In November, the 1,200 replies it read suggest about 7.1% are wrong \(6.6% to 7.6%\); the config assumes 4.5%. The assumption is more than 2 points outside that range/,
       ),
     ).toBeInTheDocument();
     expect(row("Money its mistakes misattribute, per 1,000")).toContain("₹6,081.00");

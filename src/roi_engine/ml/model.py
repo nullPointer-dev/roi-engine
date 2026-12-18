@@ -283,13 +283,23 @@ def candidates(
 
 @dataclass(slots=True)
 class Calibrator:
-    method: str  # isotonic | platt
+    method: str  # noisy_platt (current) | isotonic | platt (older models)
     fitted: Any
+    noise: float = 0.0
+    """The label noise the calibrator was fitted with (noisy_platt fits it inside)."""
+
+    @property
+    def clean(self) -> bool:
+        """Whether it already gives p_clean, the probability with the noise taken out."""
+        return self.method == "noisy_platt"
 
     def __call__(self, raw: Any) -> Any:
         import numpy as np
 
         raw = np.asarray(raw, dtype=float)
+        if self.method == "noisy_platt":
+            a, b = self.fitted
+            return _sigmoid(a * _logit(raw) + b)
         if self.method == "isotonic":
             return np.clip(self.fitted.predict(raw), 0.0, 1.0)
         return self.fitted.predict_proba(_logit(raw).reshape(-1, 1))[:, 1]
@@ -302,7 +312,19 @@ def _logit(p: Any) -> Any:
     return np.log(p / (1 - p))
 
 
-def fit_calibrator(raw: Any, y: Any, method: str) -> Calibrator:
+def _sigmoid(z: Any) -> Any:
+    import numpy as np
+
+    return 1.0 / (1.0 + np.exp(-np.asarray(z, dtype=float)))
+
+
+def fit_calibrator(raw: Any, y: Any, method: str = "noisy_platt", noise: float = 0.0) -> Calibrator:
+    """`noisy_platt` (the one used): Platt scaling with the label noise inside the
+    likelihood, so it is never clipped away afterwards. The labels are noisy, so it
+    models P(noisy label wrong | s) = noise + (1 - 2 noise) sigmoid(a s + b), with s the
+    score's logit, fits a and b by maximum likelihood, and gives sigmoid(a s + b): the
+    clean probability, which approaches 0 and 1 but never reaches them (forward loss
+    correction: Natarajan et al. 2013; Patrini et al. 2017)."""
     import numpy as np
     from sklearn.isotonic import IsotonicRegression
     from sklearn.linear_model import LogisticRegression
@@ -310,12 +332,36 @@ def fit_calibrator(raw: Any, y: Any, method: str) -> Calibrator:
     raw, y = np.asarray(raw, dtype=float), np.asarray(y)
     if method == "isotonic":
         return Calibrator(method, IsotonicRegression(out_of_bounds="clip").fit(raw, y))
-    return Calibrator(
-        method, LogisticRegression(alpha=1e-6, max_iter=1000).fit(_logit(raw).reshape(-1, 1), y)
-    )
+    if method == "platt":
+        return Calibrator(
+            method, LogisticRegression(alpha=1e-6, max_iter=1000).fit(_logit(raw).reshape(-1, 1), y)
+        )
+    from scipy.optimize import minimize
+
+    s = _logit(raw)
+    rho = float(noise)
+
+    ridge = 1.0  # a light L2 penalty on the slope: on near-separable scores the
+    # likelihood alone lets it grow until sigmoid(a s + b) rounds to exactly 0 or 1
+
+    def nll(theta: Any) -> tuple[float, Any]:
+        a, b = theta
+        sig = _sigmoid(a * s + b)
+        q = np.clip(rho + (1 - 2 * rho) * sig, 1e-12, 1 - 1e-12)
+        loss = -float(np.sum(y * np.log(q) + (1 - y) * np.log(1 - q))) + ridge * a * a
+        dq = (1 - 2 * rho) * sig * (1 - sig)  # dq / dz
+        dz = -(y / q - (1 - y) / (1 - q)) * dq
+        return loss, np.array([float(np.sum(dz * s)) + 2 * ridge * a, float(np.sum(dz))])
+
+    start = LogisticRegression(alpha=1e-6, max_iter=1000).fit(s.reshape(-1, 1), y)
+    theta0 = np.array([float(start.coef_[0][0]), float(start.intercept_[0])])
+    fit = minimize(nll, theta0, jac=True, method="L-BFGS-B")
+    return Calibrator("noisy_platt", (float(fit.x[0]), float(fit.x[1])), rho)
 
 
-def out_of_fold(raw: Any, y: Any, method: str, groups: Sequence[str], folds: int = 5) -> Any:
+def out_of_fold(
+    raw: Any, y: Any, method: str, groups: Sequence[str], folds: int = 5, noise: float = 0.0
+) -> Any:
     """Calibrated scores where each is predicted by a calibrator fitted without any
     example of its template (folds grouped by reply template)."""
     import numpy as np
@@ -325,35 +371,8 @@ def out_of_fold(raw: Any, y: Any, method: str, groups: Sequence[str], folds: int
     out = np.zeros(len(raw))
     k = max(2, min(folds, len(set(groups))))
     for train, held in GroupKFold(k).split(raw, y, list(groups)):
-        out[held] = fit_calibrator(raw[train], y[train], method)(raw[held])
+        out[held] = fit_calibrator(raw[train], y[train], method, noise)(raw[held])
     return out
-
-
-def choose_calibration(raw: Any, y: Any, groups: Sequence[str]) -> tuple[str, dict[str, Any], Any]:
-    """Platt unless isotonic's out-of-fold Brier score is lower by more than one
-    standard error of the paired difference: Platt has two parameters and isotonic a
-    step for every distinct score, so isotonic must earn its place.
-    Returns (method, report, the chosen method's out-of-fold scores)."""
-    import numpy as np
-
-    y = np.asarray(y)
-    scores = {m: out_of_fold(raw, y, m, groups) for m in ("isotonic", "platt")}
-    sq = {m: (scores[m] - y) ** 2 for m in scores}
-    # per template, so the standard error respects the clusters the folds were cut by
-    keys = sorted(set(groups))
-    g = np.array([keys.index(k) for k in groups])
-    per = np.array(
-        [(sq["isotonic"][g == i] - sq["platt"][g == i]).mean() for i in range(len(keys))]
-    )
-    diff = float(np.mean(sq["isotonic"] - sq["platt"]))
-    se = float(per.std(ddof=1) / np.sqrt(len(per))) if len(per) > 1 else 0.0
-    method = "isotonic" if diff < -se else "platt"
-    report = {
-        "brier_oof": {m: float(np.mean(v)) for m, v in sq.items()},
-        "isotonic_minus_platt": diff,
-        "se": se,
-    }
-    return method, report, scores[method]
 
 
 # ---------------------------------------------------------------- the prior
@@ -411,6 +430,23 @@ def estimate_prior(p_clean: Any, start: float = 0.5, iterations: int = 200) -> f
             return new
         prior = new
     return prior
+
+
+def prior_interval(p_clean: Any, estimate: float, z: float = 1.96) -> tuple[float, float] | None:
+    """A 95% interval for the EM estimate, from the Fisher information of the mixture
+    likelihood: each reply contributes (2 p_clean - 1)^2 / (prior p_clean + (1 - prior)
+    (1 - p_clean))^2."""
+    import numpy as np
+
+    pc = np.clip(np.asarray(p_clean, dtype=float), 1e-6, 1 - 1e-6)
+    if not len(pc):
+        return None
+    m = estimate * pc + (1 - estimate) * (1 - pc)
+    info = float(np.sum((2 * pc - 1) ** 2 / m**2))
+    if info <= 0:
+        return None
+    se = 1 / np.sqrt(info)
+    return max(0.0, estimate - z * se), min(1.0, estimate + z * se)
 
 
 # ---------------------------------------------------------------- thresholds
@@ -549,8 +585,11 @@ class IndustryModel:
     """The expected wrong share in traffic (`classification.ml.expected_wrong_share`)."""
 
     def adjust(self, p: Any) -> Any:
-        """Calibrated (balanced, noisy) probability to p' in traffic."""
-        return shift(p, self.noise, self.prior)
+        """Calibrated probability to p' in traffic. A noise-aware calibrator already
+        gives p_clean, so only the prior moves; older calibrators had the noise undone
+        here, by clipping."""
+        noise = 0.0 if self.calibrator.clean else self.noise
+        return shift(p, noise, self.prior)
 
 
 @dataclass(slots=True)
@@ -635,11 +674,11 @@ class ModelClassifier:
             idx = np.array([i for i, k in enumerate(keys) if k[0] == industry])
             im = self.model.industries[industry]
             adjusted[idx] = im.adjust(im.calibrator(np.asarray(full)[idx]))
-            if twin is not None:
-                twin_adjusted[idx] = im.adjust(np.asarray(twin)[idx])
+            if twin is not None:  # the guard reads the twin at the balanced prior
+                twin_adjusted[idx] = np.asarray(twin)[idx]
         for i, key in enumerate(keys):
             t = self.model.industries[key[0]].thresholds
-            text_leans_wrong = None if twin is None else bool(twin_adjusted[i] >= t.lean)
+            text_leans_wrong = None if twin is None else bool(twin_adjusted[i] >= 0.5)
             self._cache[key] = self._prediction(float(adjusted[i]), text_leans_wrong, t)
 
     def predict(self, text: str, ctx: Mapping[str, Any]) -> Prediction | None:

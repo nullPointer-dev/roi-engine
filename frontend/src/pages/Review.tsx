@@ -129,7 +129,11 @@ function prior(c: S["ClassifierEval"], loc: string): string {
     : "an even share of";
 }
 
-function classifierTitle(c: S["ClassifierEval"], loc: string): string {
+function classifierTitle(
+  c: S["ClassifierEval"],
+  checks: S["TrafficChecks"] | null | undefined,
+  loc: string,
+): string {
   const at =
     c.expected_wrong_share != null
       ? `With about ${prior(c, loc)} of replies wrong, as in normal traffic, `
@@ -137,13 +141,31 @@ function classifierTitle(c: S["ClassifierEval"], loc: string): string {
   if (c.automatic_wrong === false) {
     return `${at}no threshold is precise enough, so the classifier calls nothing wrong on its own`;
   }
-  const p = c.precision_wrong;
-  if (p.value == null) return "The wrong classifier on held-out templates";
-  const range =
-    p.low != null && p.high != null
-      ? ` (${percent(p.low, loc, { digits: 0 })} to ${percent(p.high, loc, { digits: 0 })})`
+  const a = checks?.automatic;
+  if (a?.precision != null) {
+    const range = a.interval
+      ? ` (${percent(a.interval[0]!, loc, { digits: 0 })} to ${percent(a.interval[1]!, loc, { digits: 0 })})`
       : "";
-  return `${at}the classifier’s own wrong calls are right ${percent(p.value, loc, { digits: 0 })} of the time${range}`;
+    return `${at}the classifier’s automatic wrong calls are right ${percent(a.precision, loc, { digits: 0 })} of the time${range}`;
+  }
+  return "The wrong classifier on held-out templates";
+}
+
+function classifierNote(
+  c: S["ClassifierEval"],
+  checks: S["TrafficChecks"] | null | undefined,
+  loc: string,
+): string {
+  const a = checks?.automatic;
+  const traffic = a
+    ? `On held-out simulated traffic, at its own share of wrong replies: ${count(a.right, loc)} of ${count(a.calls, loc)} automatic wrong calls were right (95% Wilson interval). `
+    : "";
+  const e = c.precision_exact;
+  const exact =
+    e?.low != null && e.high != null
+      ? `On the corpus test split, weighted to ${prior(c, loc)} wrong, the exact interval is ${percent(e.low, loc, { digits: 0 })} to ${percent(e.high, loc, { digits: 0 })}. `
+      : "";
+  return `${traffic}${exact}The table is the corpus test split: ${count(c.examples, loc)} held-out examples from ${count(c.templates, loc)} reply templates it never saw; its intervals resample the templates.`;
 }
 
 /** The month's wrong share as the scored replies suggest it, next to the assumption. */
@@ -154,11 +176,15 @@ function PriorCheck({ months }: { months: S["PriorMonth"][] }) {
   if (!m || m.estimated == null || m.assumed == null) return null;
   const est = percent(m.estimated, loc, { digits: 1 });
   const assumed = percent(m.assumed, loc, { digits: 1 });
+  const range =
+    m.low != null && m.high != null
+      ? ` (${percent(m.low, loc, { digits: 1 })} to ${percent(m.high, loc, { digits: 1 })})`
+      : "";
   return (
     <p className="note">
-      {`In ${monthName(m.month, loc)}, the ${count(m.replies, loc)} replies it read suggest about ${est} are wrong; the config assumes ${assumed}.`}
+      {`In ${monthName(m.month, loc)}, the ${count(m.replies, loc)} replies it read suggest about ${est} are wrong${range}; the config assumes ${assumed}.`}
       {m.differs
-        ? " That is more than 2 points apart, so the expected wrong share may need a new config version."
+        ? " The assumption is more than 2 points outside that range, so the expected wrong share may need a new config version."
         : ""}
     </p>
   );
@@ -175,12 +201,12 @@ function Classifier({ query }: { query: MetricsQuery }) {
   return (
     <Panel
       id="clf"
-      title={c ? classifierTitle(c, loc) : "The wrong classifier on held-out templates"}
-      note={
+      title={
         c
-          ? `On the corpus test split, weighted to ${prior(c, loc)} wrong: ${count(c.examples, loc)} held-out examples from ${count(c.templates, loc)} reply templates it never saw; 95% intervals resample the templates`
-          : undefined
+          ? classifierTitle(c, query.data?.evaluation?.checks, loc)
+          : "The wrong classifier on held-out templates"
       }
+      note={c ? classifierNote(c, query.data?.evaluation?.checks, loc) : undefined}
     >
       <Region query={query} what="Classifier" skeleton={<SkeletonRows columns={3} rows={6} />}>
         {(m) => {

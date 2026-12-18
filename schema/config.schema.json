@@ -805,6 +805,20 @@
           "title": "Min Precision",
           "type": "number"
         },
+        "band_cost": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What sending one reply to the band costs with the judge in front of a person: the judge's price per item plus the share it passes on times `review_cost`. Without it the band costs a person's check, `review_cost`.",
+          "title": "Band Cost"
+        },
         "corpus": {
           "$ref": "#/$defs/CorpusSpec"
         },

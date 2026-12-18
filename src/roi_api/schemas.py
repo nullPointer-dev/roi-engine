@@ -525,6 +525,25 @@ class ClassMetric(BaseModel):
     support: int
 
 
+class AutomaticCalls(BaseModel):
+    """The classifier's automatic wrong calls on held-out simulated traffic, which is
+    already at the real share of wrong replies (scripts/evaluate.py)."""
+
+    calls: int
+    right: int
+    precision: float | None
+    interval: list[float] | None = None
+    """95% Wilson interval."""
+    recall: float | None = None
+    source: str = "held-out simulated traffic"
+
+
+class TrafficChecks(BaseModel):
+    automatic: AutomaticCalls
+    test_interval_at_prior: list[float] | None = None
+    inside: bool = False
+
+
 class Evaluation(BaseModel):
     """The whole classification chain on the held-out set (scripts/evaluate.py)."""
 
@@ -538,6 +557,7 @@ class Evaluation(BaseModel):
     model: str
     loop_similarity: str
     held_out_templates: int
+    checks: TrafficChecks | None = None
 
 
 class Figure(BaseModel):
@@ -589,6 +609,10 @@ class ClassifierEval(BaseModel):
     automatic_wrong: bool = True
     """False when no threshold reached the minimum precision: nothing is called wrong
     automatically, and every reply that leans wrong goes to the judge or a person."""
+    precision_exact: Figure | None = None
+    """On the corpus test split: the automatic wrong calls' precision at the expected
+    share, with an exact (Clopper-Pearson) interval that holds when no success was
+    called wrong."""
 
 
 class PriorMonth(BaseModel):
@@ -600,8 +624,12 @@ class PriorMonth(BaseModel):
     """Replies the classifier read."""
     assumed: float | None
     estimated: float | None
+    low: float | None = None
+    high: float | None = None
+    """The estimate's 95% interval (Fisher information)."""
     differs: bool
-    """The two are more than 2 points apart: the assumption may need a new version."""
+    """The assumption lies more than 2 points outside the interval: it may need a new
+    config version."""
 
 
 class MlMetricsOut(BaseModel):

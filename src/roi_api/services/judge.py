@@ -298,7 +298,8 @@ class BatchAsker:
                 },
             ],
             SCHEMA,
-            max_tokens=self.max_tokens,
+            # room for every item's reasoning and verdict: a cut-off batch costs a request
+            max_tokens=max(self.max_tokens, 600 * len(order)),
             reasoning_effort=self.reasoning_effort,
         )
         for _ in range(2):  # the first try, and one retry of a malformed batch

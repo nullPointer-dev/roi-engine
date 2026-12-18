@@ -20,7 +20,6 @@ from roi_engine.ml.model import (
     ModelClassifier,
     Thresholds,
     WrongModel,
-    choose_calibration,
     choose_thresholds,
     costs_of,
     make_rows,
@@ -201,22 +200,24 @@ def test_a_reply_written_for_another_type_names_other_values():
 # ---------------------------------------------------------------- calibration and thresholds
 
 
-def test_calibration_prefers_platt_unless_isotonic_is_clearly_better():
+def test_the_noise_aware_calibrator_recovers_the_clean_probability_and_never_saturates():
+    from roi_engine.ml.model import fit_calibrator
+
     rng = np.random.default_rng(0)
-    groups = [f"t{i % 40}" for i in range(800)]
-    # a smooth logistic relation: Platt fits it, isotonic cannot do better by much
-    z = rng.normal(0, 1.5, 800)
-    y = (rng.uniform(size=800) < 1 / (1 + np.exp(-z))).astype(int)
-    raw = 1 / (1 + np.exp(-z))
-    method, report, oof = choose_calibration(raw, y, groups)
-    assert method == "platt" and len(oof) == 800
-    assert set(report["brier_oof"]) == {"isotonic", "platt"} and report["se"] >= 0
-    # a step that no logistic curve follows: isotonic wins by far more than one SE
-    step = rng.uniform(size=800)
-    y2 = ((step > 0.45) & (step < 0.55)).astype(int) | (step > 0.9).astype(int)
-    method2, report2, _ = choose_calibration(step, y2, groups)
-    assert method2 == "isotonic"
-    assert report2["isotonic_minus_platt"] < -report2["se"]
+    n, rho = 6000, 0.04
+    s = rng.normal(0, 2.5, n)
+    clean = 1 / (1 + np.exp(-s))
+    true = (rng.uniform(size=n) < clean).astype(int)
+    noisy = np.where(rng.uniform(size=n) < rho, 1 - true, true)  # 4% flipped
+    raw = 1 / (1 + np.exp(-s))  # the model's score, whose logit is s
+    cal = fit_calibrator(raw, noisy, "noisy_platt", rho)
+    assert cal.clean and cal.fitted[0] == pytest.approx(1.0, abs=0.15)
+    grid = np.array([0.001, 0.2, 0.5, 0.8, 0.999])
+    got = cal(grid)
+    assert got == pytest.approx(grid, abs=0.06)  # the clean probability, not the noisy one
+    # a plain fit to the noisy labels would cap near 1 - rho; this one goes past it,
+    # but never reaches 0 or 1, so the prior shift can still move every reply
+    assert got[-1] > 1 - rho and got.min() > 0 and got.max() < 1
 
 
 def test_shift_undoes_label_noise_then_moves_to_the_prior():
@@ -320,7 +321,9 @@ class Fixed:
 def classifier(full: dict[str, float], text: dict[str, float]) -> ModelClassifier:
     from roi_engine.config.schema import MLFeatures
 
-    class Same:  # an identity calibrator
+    class Same:  # an identity calibrator, giving clean probabilities
+        clean = True
+
         def __call__(self, raw):
             return np.asarray(raw)
 
@@ -397,9 +400,9 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     seen_in_cv: set[str] = set()
     real_cv = training._cv
 
-    def spy_cv(cand, data, enc, fraction=1.0):
+    def spy_cv(cand, data, enc, fraction=1.0, priors=None):
         seen_in_cv.update(e.split for e in data.examples)
-        return real_cv(cand, data, enc, fraction)
+        return real_cv(cand, data, enc, fraction, priors)
 
     tested: list[int] = []
     real_test = training.evaluate_test
@@ -441,7 +444,9 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     assert chosen["diff_from_best"] <= chosen["diff_se"]  # within one SE of the best
     assert [p["fraction"] for p in r["learning_curve"]] == [0.5, 1.0]
     cal = r["calibration"]["parcels"]
-    assert cal["calibration"] in ("isotonic", "platt") and cal["lo"] <= cal["hi"]
+    assert cal["calibration"] == "noisy_platt" and cal["lo"] <= cal["hi"]
+    lo_p, hi_p = cal["p_clean_range"]
+    assert lo_p > 0 and hi_p < 1  # the noise is fitted, not clipped: never saturated
     assert cal["label_noise"] == 0.04 and 0 < cal["lean"] < 1
     test = r["test"]["parcels"]
     assert test["roc_auc"] > 0.8  # the reply answers the question or it does not
@@ -492,3 +497,41 @@ def test_em_recovers_the_wrong_share_from_scored_replies():
     est = estimate_prior(posterior)
     assert est == pytest.approx(0.03, abs=0.006)
     assert estimate_prior(np.array([])) is None
+
+
+def test_exact_intervals_hold_at_zero_and_carry_through_to_precision():
+    from roi_engine.ml.evaluation import clopper_pearson, precision_at_share, wilson
+
+    lo, hi = clopper_pearson(0, 300)
+    assert lo == 0.0 and hi == pytest.approx(0.0122, abs=0.0005)  # about 3.7 / 300
+    assert clopper_pearson(300, 300)[1] == 1.0
+    # 180 of 300 wrong replies called wrong, no success called wrong, at a 1.2% share:
+    # the false-positive rate could still be 1.2%, so precision is far from certain
+    p_lo, p_hi = precision_at_share(180, 300, 0, 300, 0.012)
+    assert p_hi == 1.0 and 0.2 < p_lo < 0.5
+    w = wilson(88, 100)
+    assert w is not None and w[0] < 0.88 < w[1]
+
+
+def test_the_em_interval_covers_the_true_share():
+    from roi_engine.ml.model import estimate_prior, prior_interval
+
+    rng = np.random.default_rng(5)
+    n = 5000
+    wrong = rng.uniform(size=n) < 0.05
+    s = np.where(wrong, rng.beta(5, 2, n), rng.beta(2, 5, n))
+    posterior = s**3 / (s**3 + (1 - s) ** 3)
+    est = estimate_prior(posterior)
+    lo, hi = prior_interval(posterior, est)
+    assert lo <= 0.05 <= hi and hi - lo < 0.03
+
+
+def test_the_guard_reads_the_text_at_the_balanced_prior():
+    from roi_engine.ml.evaluation import decisions
+    from roi_engine.ml.model import Thresholds
+
+    t = Thresholds(lo=0.01, hi=0.3, expected_cost=0, precision_wrong=1, band_share=0, lean=0.4)
+    p = np.array([0.6, 0.6, 0.005, 0.005])  # p' at the share: two above hi, two below lo
+    twin = np.array([0.55, 0.45, 0.45, 0.55])  # the text alone, at the balanced prior
+    # wrong needs the text at 0.5 or more; success needs it below; otherwise the band
+    assert decisions(p, twin, t).tolist() == [1, -1, 0, -1]

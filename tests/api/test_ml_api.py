@@ -168,4 +168,7 @@ def test_the_monthly_wrong_share_is_estimated_and_compared_with_the_assumption(c
     (month,) = client.get("/ml/metrics", params={"industry": "chatbot"}).json()["prior"]
     assert month["month"] == "2026-11" and month["replies"] == 12
     assert month["assumed"] == pytest.approx(0.045)  # chatbot's expected_wrong_share
-    assert month["estimated"] < month["assumed"] - 0.02 and month["differs"] is True
+    assert month["estimated"] < month["assumed"]
+    assert month["low"] <= month["estimated"] <= month["high"]
+    # flagged only when the assumption is more than 2 points outside the interval
+    assert month["differs"] is (month["assumed"] > month["high"] + 0.02)

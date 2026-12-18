@@ -124,6 +124,67 @@
         "title": "AnomalyOut",
         "type": "object"
       },
+      "AutomaticCalls": {
+        "description": "The classifier's automatic wrong calls on held-out simulated traffic, which is\nalready at the real share of wrong replies (scripts/evaluate.py).",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "source": {
+            "default": "held-out simulated traffic",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "calls",
+          "right",
+          "precision"
+        ],
+        "title": "AutomaticCalls",
+        "type": "object"
+      },
       "Body_upload_transactions_upload_post": {
         "properties": {
           "file": {
@@ -231,6 +292,16 @@
           },
           "pr_auc": {
             "$ref": "#/components/schemas/Figure"
+          },
+          "precision_exact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Figure"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "precision_wrong": {
             "$ref": "#/components/schemas/Figure"
@@ -864,6 +935,16 @@
           "accuracy": {
             "title": "Accuracy",
             "type": "number"
+          },
+          "checks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrafficChecks"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "confusion": {
             "additionalProperties": {
@@ -2142,6 +2223,28 @@
               }
             ],
             "title": "Estimated"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
           },
           "month": {
             "title": "Month",
@@ -3432,6 +3535,37 @@
           "waste"
         ],
         "title": "TotalsOut",
+        "type": "object"
+      },
+      "TrafficChecks": {
+        "properties": {
+          "automatic": {
+            "$ref": "#/components/schemas/AutomaticCalls"
+          },
+          "inside": {
+            "default": false,
+            "title": "Inside",
+            "type": "boolean"
+          },
+          "test_interval_at_prior": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Interval At Prior"
+          }
+        },
+        "required": [
+          "automatic"
+        ],
+        "title": "TrafficChecks",
         "type": "object"
       },
       "TransactionPage": {
