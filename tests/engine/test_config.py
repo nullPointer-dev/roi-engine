@@ -325,3 +325,33 @@ def test_schema_export_is_current():
 
 def test_dedent_helper_round_trip():
     assert config_from_yaml(textwrap.dedent(BASIC)).config.currency == "USD"
+
+
+def test_judge_models_read_an_older_single_model_as_a_list():
+    from pydantic import ValidationError
+
+    from roi_engine.config.schema import JudgeConfig
+
+    old = JudgeConfig.model_validate({"model": "vendor/a", "price_in": 0.1, "price_out": 0.5})
+    assert old.models == ["vendor/a"] and old.batch_size == 10
+    new = JudgeConfig.model_validate(
+        {"models": ["vendor/a:free", "openrouter/free"], "price_in": 0, "price_out": 0}
+    )
+    assert new.models == ["vendor/a:free", "openrouter/free"]
+    with pytest.raises(ValidationError, match="either model or models"):
+        JudgeConfig.model_validate({"model": "a", "models": ["b"], "price_in": 0, "price_out": 0})
+    with pytest.raises(ValidationError):
+        JudgeConfig.model_validate({"models": [], "price_in": 0, "price_out": 0})
+
+
+def test_the_text_industries_state_their_expected_wrong_share():
+    from roi_engine import load_dir, resolve
+
+    source = load_dir(ROOT / "configs")
+    for name in ("chatbot", "ecommerce", "hospital_admin", "voice_agent"):
+        ml = resolve(name, max(source.versions(name)), source).config.classification.ml
+        assert ml.expected_wrong_share is not None and 0 < ml.expected_wrong_share < 0.2
+        assert ml.judge is not None and all(
+            m.endswith(":free") or m == "openrouter/free" for m in ml.judge.models
+        )
+        assert (ml.judge.price_in, ml.judge.price_out) == (0, 0)

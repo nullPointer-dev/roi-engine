@@ -12,7 +12,7 @@ import pytest
 
 from roi_engine.compiled import compile_config
 from roi_engine.ml import training
-from roi_engine.ml.corpus import generate, splits_of
+from roi_engine.ml.corpus import FOLDS, fingerprint, folds_of, generate, splits_of
 from roi_engine.ml.evaluation import bootstrap, cascade, decisions, per_class, reliability
 from roi_engine.ml.model import (
     Candidate,
@@ -139,6 +139,41 @@ def test_the_corpus_is_balanced_noisy_and_split_by_template(made_up):
     assert upset["wrong"] > upset["success"] + 0.2
     # the money at stake comes from the config's value rules
     assert {(e.value_success, e.value_wrong) for e in ex} == {(10.0, -5.0)}
+
+
+def test_each_split_has_a_fixed_count_and_training_has_template_folds(made_up):
+    _, ex = made_up
+    assert Counter(e.split for e in ex) == {"train": 360, "calibration": 120, "test": 120}
+    train = [e for e in ex if e.split == "train"]
+    assert Counter(e.fold for e in train) == dict.fromkeys(range(FOLDS), 72)
+    assert all(e.fold is None for e in ex if e.split != "train")
+    # a template belongs to one fold, and an example's request and reply share it
+    fold_of: dict[str, set[int | None]] = {}
+    for e in train:
+        fold_of.setdefault(e.request_template, set()).add(e.fold)
+        fold_of.setdefault(e.reply_template, set()).add(e.fold)
+    assert all(len(f) == 1 for f in fold_of.values())
+
+
+def test_folds_deal_every_training_template_and_nothing_else():
+    for n in (8, 12, 30):
+        where, folds = splits_of("x", "pool", n), folds_of("x", "pool", n)
+        assert all((f is None) == (w != "train") for w, f in zip(where, folds, strict=True))
+        dealt = Counter(f for f in folds if f is not None)
+        assert max(dealt.values()) - min(dealt.values()) <= 1
+
+
+def test_changing_the_training_templates_leaves_the_test_split_alone(made_up):
+    _, ex = made_up
+    test = [e for e in ex if e.split == "test"]
+    # rewrite every training template of the off-topic pool: training changes, test does not
+    where = splits_of("parcels", "offtopic", len(OFF))
+    edited = [t if where[i] != "train" else f"{t} and more" for i, t in enumerate(OFF)]
+    rc = config_from_yaml(YAML.replace(pool(OFF), pool(edited)), "parcels")
+    again = generate("parcels", rc.config, compile_config(rc))
+    assert fingerprint([e for e in again if e.split == "test"]) == fingerprint(test)
+    train = [e.reply for e in ex if e.split == "train"]
+    assert [e.reply for e in again if e.split == "train"] != train
 
 
 # ---------------------------------------------------------------- calibration and thresholds

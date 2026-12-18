@@ -25,13 +25,25 @@ pool of five or more templates reaches every split. An example uses only templat
 its own split for both its request and its reply. So no template the classifier is
 evaluated on was seen in training or calibration, and the score measures
 generalisation to new wording, not memory.
+
+**Folds within training.** Each training template also gets one of `FOLDS` folds, by
+the same kind of stable hash (an answer takes its question's fold), and a training
+example draws its request and its reply from one fold. Cross-validation uses these
+folds, so no request or reply template is on both sides of a fold.
+
+**Frozen splits.** Each split, and each training fold, has a fixed number of examples
+and its own random stream, so a change to how training examples are drawn never
+changes the calibration or test split. `fingerprint(test examples)` hashes the test
+split; the committed `models/test_split.json` records it, and a test fails if it moves,
+because the judge's cached answers and every reported figure are tied to that split.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import random
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,7 +57,9 @@ from roi_engine.value import price
 
 SPLITS = ("train", "calibration", "test")
 SHARES = (60, 20, 20)
-"""Percent of templates in each split."""
+"""Percent of templates, and of examples, in each split."""
+FOLDS = 5
+"""Cross-validation folds within the training split, by template."""
 
 
 def splits_of(industry: str, pool: str, size: int) -> list[str]:
@@ -60,6 +74,21 @@ def splits_of(industry: str, pool: str, size: int) -> list[str]:
     out = [""] * size
     for rank, i in enumerate(order):
         out[i] = SPLITS[0] if rank < train_end else SPLITS[1] if rank < cal_end else SPLITS[2]
+    return out
+
+
+def folds_of(industry: str, pool: str, size: int) -> list[int | None]:
+    """The fold of each training template in a pool (None outside training): the
+    training templates ranked by a second stable hash, dealt round-robin into folds,
+    so a pool with five or more training templates reaches every fold."""
+    where = splits_of(industry, pool, size)
+    train = sorted(
+        (i for i in range(size) if where[i] == "train"),
+        key=lambda i: hashlib.sha256(f"fold:{industry}:{pool}#{i}".encode()).hexdigest(),
+    )
+    out: list[int | None] = [None] * size
+    for rank, i in enumerate(train):
+        out[i] = rank % FOLDS
     return out
 
 
@@ -81,6 +110,8 @@ class Example:
     """What the transaction is worth as a success, and as wrong (signed), from the
     config's value rules: the money a mistake misattributes."""
     value_wrong: float
+    fold: int | None = None
+    """The cross-validation fold of a training example's templates; None elsewhere."""
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -133,30 +164,61 @@ def pairs(cfg: IndustryConfig) -> list[_Pair]:
 def generate(
     industry: str, cfg: IndustryConfig, cc: CompiledConfig, *, seed: int = 11
 ) -> list[Example]:
-    """The class-balanced corpus for one industry (empty if it has no labelled recipes)."""
+    """The class-balanced corpus for one industry (empty if it has no labelled recipes):
+    a fixed number of examples per split, and per fold within training, each drawn
+    from its own random stream."""
     sim = cfg.simulation
     spec = cfg.classification.ml.corpus
     options = pairs(cfg)
     if sim is None or not any(p.label == "success" for p in options):
         return []
-    rng = random.Random(f"{seed}:{industry}")  # noqa: S311  (a reproducible corpus)
     aligned = aligned_answers(sim, cfg.signals.ml_text)
-    by_split = {s: _templates_in(industry, sim.texts, s, aligned) for s in SPLITS}
-    shares = {t: s.share for t, s in sim.types.items()}
-    features = cfg.classification.ml.features
+    out: list[Example] = []
+    for split, share in zip(SPLITS, SHARES, strict=True):
+        count = round(spec.size * share / 100)
+        if split == "train":
+            for fold in range(FOLDS):
+                n = count // FOLDS + (1 if fold < count % FOLDS else 0)
+                where = _templates_in(industry, sim.texts, split, aligned, fold)
+                stream = f"{seed}:{industry}:{split}:{fold}"
+                out += _draw(industry, cfg, cc, options, aligned, where, split, fold, n, stream)
+        else:
+            where = _templates_in(industry, sim.texts, split, aligned)
+            stream = f"{seed}:{industry}:{split}"
+            out += _draw(industry, cfg, cc, options, aligned, where, split, None, count, stream)
+    return out
 
+
+def _draw(
+    industry: str,
+    cfg: IndustryConfig,
+    cc: CompiledConfig,
+    options: list[_Pair],
+    aligned: Mapping[str, str],
+    where: Mapping[str, list[int]],
+    split: str,
+    fold: int | None,
+    count: int,
+    stream: str,
+) -> list[Example]:
+    """`count` examples, alternating success and wrong, from the templates in `where`."""
+    sim = cfg.simulation
+    assert sim is not None
+    spec = cfg.classification.ml.corpus
+    features = cfg.classification.ml.features
+    shares = {t: s.share for t, s in sim.types.items()}
+    rng = random.Random(stream)  # noqa: S311  (a reproducible corpus)
     out: list[Example] = []
     attempts = 0
-    while len(out) < spec.size and attempts < spec.size * 50:
+    while len(out) < count and attempts < count * 50:
         attempts += 1
-        split = rng.choices(SPLITS, weights=SHARES)[0]
         want_wrong = len(out) % 2 == 1
         candidates = [
             p
             for p in options
             if (p.label != "success") == want_wrong
-            and by_split[split].get(p.request_pool)
-            and by_split[split].get(p.reply_pool)
+            and where.get(p.request_pool)
+            and where.get(p.reply_pool)
         ]
         if not candidates:
             continue
@@ -166,16 +228,21 @@ def generate(
             candidates = [p for p in candidates if p.label == kind]
         weights = [shares.get(p.ttype, 1.0) for p in candidates]
         pair = rng.choices(candidates, weights=weights)[0]
-        qi = rng.choice(by_split[split][pair.request_pool])
+        qi = rng.choice(where[pair.request_pool])
         paired = aligned.get(pair.request_pool) == pair.reply_pool
-        if pair.label == "success" and paired:
-            ri = qi  # the answer to this question
-        else:
-            ri = rng.choice(by_split[split][pair.reply_pool])
+        # A paired success answers its own question; anything else draws a reply.
+        ri = qi if pair.label == "success" and paired else rng.choice(where[pair.reply_pool])
         texts = _Texts(sim.texts, sim.fills, rng)  # one order or product per example
         request = light(texts.fill(pair.request_pool, qi)[0], rng)
         reply = paraphrase(texts.fill(pair.reply_pool, ri)[0], rng)
-        signals = {name: sample(d, rng, texts)[0] for name, d in pair.recipe.signals.items()}
+        # The reply is drawn above, from this split's templates. A text signal sampled
+        # here would draw from the whole pool, and its random draws would tie this
+        # split to templates in the others.
+        signals = {
+            name: sample(d, rng, texts)[0]
+            for name, d in pair.recipe.signals.items()
+            if not (isinstance(d, dict) and "text" in d)
+        }
         behaviour: dict[str, float] = {
             kind: _level(signals.get(name))
             for kind, name in features.behaviour.items()
@@ -199,22 +266,56 @@ def generate(
                 split=split,
                 value_success=v_ok,
                 value_wrong=v_bad,
+                fold=fold,
             )
         )
     return out
 
 
+def fingerprint(examples: Sequence[Example]) -> str:
+    """A hash of a split's examples, in order: everything the classifier and the judge
+    read, and both labels. Equal fingerprints mean an identical split."""
+    h = hashlib.sha256()
+    for e in examples:
+        row = [
+            e.industry,
+            e.transaction_type,
+            e.request,
+            e.reply,
+            sorted(e.behaviour.items()),
+            e.label,
+            e.true_label,
+            e.request_template,
+            e.reply_template,
+            e.value_success,
+            e.value_wrong,
+        ]
+        h.update(json.dumps(row).encode())
+        h.update(b"\n")
+    return h.hexdigest()[:16]
+
+
 def _templates_in(
-    industry: str, pools: Mapping[str, list[str]], split: str, aligned: Mapping[str, str]
+    industry: str,
+    pools: Mapping[str, list[str]],
+    split: str,
+    aligned: Mapping[str, str],
+    fold: int | None = None,
 ) -> dict[str, list[int]]:
-    """Template indexes of each pool in `split`. An answer pool aligned to a question
-    pool takes the question pool's split, so a question and its answer stay together."""
+    """Template indexes of each pool in `split` (and in `fold`, when given). An answer
+    pool aligned to a question pool takes the question pool's split and fold, so a
+    question and its answer stay together."""
     answer_of = {a: q for q, a in aligned.items()}
     out: dict[str, list[int]] = {}
     for pool, items in pools.items():
         source = answer_of.get(pool, pool)
         where = splits_of(industry, source, len(items))
-        out[pool] = [i for i in range(len(items)) if where[i] == split]
+        folds = folds_of(industry, source, len(items)) if fold is not None else None
+        out[pool] = [
+            i
+            for i in range(len(items))
+            if where[i] == split and (folds is None or folds[i] == fold)
+        ]
     return out
 
 

@@ -1,0 +1,397 @@
+# A utility's customer line on a voice agent, reported in INR. Bills, payments,
+# outage reports and plan changes; agents in the call centre take over when needed.
+# v2: the classifier cascade. The config names what the classifier reads (the request in
+#     `turns`, behaviour after the reply in rephrased, asked_for_person, negative_reply and
+#     recontacted), what a person's check costs (Rs 25) and the LLM judge for the uncertain
+#     band (model, prices, policies by journey). Labelled recipes gain that behaviour, the
+#     text pools gain templates for the training corpus, and signals gain plain-language
+#     labels. Pricing is unchanged.# v3: the judge moves to free models, asked in batches (three free models as
+#     fallbacks, `batch_size` 10, price 0). `expected_wrong_share` states how often a reply
+#     the classifier reads is wrong in normal traffic, from this simulation's mix. The text
+#     pools grow to about 100 reply templates (question and answer pools stay index-aligned),
+#     so the classifier's held-out test split has at least 20. Pricing is unchanged.
+version: 3
+effective_from: 2026-09-01
+extends: [_shared/llm_pricing@v7, _modalities/voice@v1]
+label: Voice agent
+labels: {voice_ops: Call centre, ai_platform: AI platform, platform: Platform}
+signal_labels:
+  asr_failure: {noun: speech recognition failure, verb: lose the caller to speech recognition}
+  abandoned: {noun: abandoned, verb: are abandoned}
+  plan_mismatch: {noun: wrong plan, verb: get the wrong plan}
+  payment_taken: {noun: payment taken, verb: take a payment}
+  escalated: {noun: escalated, verb: are passed to an agent}
+  resolved: {noun: resolved, verb: are resolved}
+  response_text: a reply
+  rephrased: {noun: rephrased request, verb: rephrase the request}
+  asked_for_person: {noun: request for a person, verb: ask for a person}
+  negative_reply: {noun: unhappy reply, verb: reply unhappily}
+  recontacted: {noun: repeat call, verb: call again}
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {call_minutes: sum, agent_minutes: sum}
+derive:
+  journey:
+    - {value: billing, when: {field: transaction_type, op: in, value: [bill_enquiry, payment]}}
+    - {value: service, when: {field: transaction_type, op: in, value: [outage_report, plan_change]}}
+  team:
+    - {value: voice_ops, when: {field: agent_minutes, op: gt, value: 0}}
+    - {value: ai_platform, when: {field: ai_turns, op: gt, value: 0}}
+transaction_types: [bill_enquiry, payment, outage_report, plan_change]
+channels: [inbound, callback]
+classification:
+  rules:
+    - {id: line_error, outcome: errored, when: {field: asr_failure, op: eq, value: true}}
+    - {id: repeated_request, outcome: looped, when: {field: loop_score, op: gte, value: 0.85}}
+    - {id: hung_up, outcome: no_answer, when: {any: [{field: abandoned, op: eq, value: true}, {field: idle_closed, op: eq, value: true}]}}
+    - {id: wrong_plan, outcome: wrong, when: {field: plan_mismatch, op: eq, value: true}}
+    - {id: agent_resolved, outcome: success, when: {all: [{field: escalated, op: eq, value: true}, {field: resolved, op: eq, value: true}]}}
+    - {id: paid, outcome: success, when: {field: payment_taken, op: eq, value: true}}
+    - {id: agent_answered, outcome: success, when: {field: response_text, op: exists}, verify_with_ml: true}
+  ml:
+    wrong_classifier: sklearn
+    review_threshold: 0.6
+    features:
+      request: turns
+      behaviour: {rephrased: rephrased, escalated: asked_for_person, negative: negative_reply, recontacted: recontacted}
+    review_cost: 25
+    min_precision: 0.8
+    corpus: {size: 3000, label_noise: 0.04}
+    expected_wrong_share: 0.023       # simulated traffic: models/wrong_share.json
+    judge:
+      models: [nvidia/nemotron-3.5-super-vl:free, z-ai/glm-5.3:free, openrouter/free]   # free only
+      batch_size: 10
+      price_in: 0
+      price_out: 0
+      currency: USD
+      owner_team: ai_platform
+      policies:
+        billing: "A correct reply explains the bill or the charge asked about, or the due date. A reply about something else is wrong."
+        service: "A correct reply logs or explains the outage or the plan change asked for, with a reference, a time or the next step. Anything else is wrong."
+        "*": "A correct reply answers the request asked, specifically. Anything else is wrong."
+  fallback: {outcome: no_answer, status: needs_review}
+cost_drivers:
+  - {name: telephony, label: Telephony, category: infra, type: allocated, pool: telephony, owner_team: platform}
+  - {name: agent_time, label: Call centre time, category: labour, type: allocated, pool: call_centre_payroll, owner_team: voice_ops}
+cost_pools:
+  - {name: telephony, label: Telephony, category: infra, method: by_driver, driver_signal: call_minutes, estimate_monthly: 38000, expected_units: 13000}
+  - {name: call_centre_payroll, label: Call centre payroll, category: labour, method: capacity, driver_signal: agent_minutes,
+     capacity_units: 12000, estimate_monthly: 108000, owner_team: voice_ops}
+value_rules:
+  - {id: bill_explained, type: bill_enquiry, outcome: success, value: 25}
+  - {id: payment_taken, type: payment, outcome: success, value: "amount * 0.012"}
+  - {id: outage_logged, type: outage_report, outcome: success, value: 35}
+  - {id: plan_changed, type: plan_change, outcome: success, value: 240}
+  - {id: wrong, outcome: wrong, value: -180}
+  - {id: looped, outcome: looped, value: -60}
+  - {id: errored, outcome: errored, value: -30}
+  - {id: hung_up, outcome: no_answer, value: -45}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}
+simulation:
+  daily_volume: 165
+  weekend_factor: 0.7
+  hours: [7, 22]
+  gap_minutes: [0.2, 1]
+  modality: voice
+  channels: {inbound: 0.85, callback: 0.15}
+  terminal_signals: {status: call_ended}
+  types:
+    bill_enquiry:
+      share: 0.35
+      recipes:
+        answered:
+          weight: 72
+          turns: {pool: bill_questions, count: [1, 3], tokens: &tok {normal: [55, 15], round: 0}}
+          each_event: &turn {tokens_in: {normal: [4500, 900], round: 0}, tokens_out: {normal: [350, 90], round: 0}, stt_minutes: {normal: [0.6, 0.2], round: 2, min: 0.2}, call_minutes: {normal: [0.8, 0.25], round: 2, min: 0.2}}
+          signals: {ai_turns: 2, response_text: {text: bill_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_answer:
+          weight: 4
+          turns: {pool: bill_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: wrong_answers}, rephrased: {chance: 0.4}, asked_for_person: {chance: 0.3}, negative_reply: {chance: 0.35}, recontacted: {chance: 0.35}}
+          label: wrong
+        looped:
+          weight: 9
+          turns: {pool: bill_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: bill_answers}}
+        to_agent:
+          weight: 10
+          turns: {pool: bill_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, agent_minutes: {normal: [5, 1.5], round: 1, min: 1}}
+        hung_up: {weight: 5, turns: {pool: bill_questions, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+    payment:
+      share: 0.25
+      recipes:
+        paid:
+          weight: 85
+          turns: {pool: payment_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, payment_taken: true, amount: {lognormal: [7.6, 0.5], round: 0}}
+        to_agent:
+          weight: 8
+          turns: {pool: payment_requests, count: [1, 1], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, agent_minutes: {normal: [4, 1], round: 1, min: 1}}
+        hung_up: {weight: 5, turns: {pool: payment_requests, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+        error: {weight: 2, each_event: *turn, signals: {asr_failure: true, ai_turns: 1}}
+    outage_report:
+      share: 0.2
+      recipes:
+        logged:
+          weight: 70
+          turns: {pool: outage_reports, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: outage_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        looped:
+          weight: 14
+          turns: {pool: outage_reports, count: [2, 4], repeat: [2, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 4, response_text: {text: outage_answers}}
+        hung_up: {weight: 10, turns: {pool: outage_reports, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+        error: {weight: 6, each_event: *turn, signals: {asr_failure: true, ai_turns: 1}}
+    plan_change:
+      share: 0.2
+      recipes:
+        changed:
+          weight: 55
+          turns: {pool: plan_requests, count: [1, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: plan_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_plan:
+          weight: 6
+          turns: {pool: plan_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, plan_mismatch: true, response_text: {text: plan_answers}}
+        to_agent:
+          weight: 30
+          turns: {pool: plan_requests, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, agent_minutes: {normal: [9, 2.5], round: 1, min: 2}}
+        hung_up: {weight: 9, turns: {pool: plan_requests, count: [1, 1], tokens: *tok}, each_event: *turn, terminal: false}
+  texts:
+    bill_questions:
+      - Why is my electricity bill so high this month
+      - Can you explain the charges on my latest bill
+      - When is my bill due
+      - I was billed for a meter reading that looks wrong
+      - What is the fixed charge on my bill for
+      - Has my last payment been adjusted in this bill
+      - Why did my bill double this month
+      - What are the taxes on my bill
+      - I think I was billed for someone else's meter
+      - Can I get a copy of my last bill
+      - Why is there a late fee on my bill
+      - What does the energy charge cover
+      - Hello, yes, so the thing is the bill says estimated reading, but nobody came to read the meter at all
+      - I paid twice by mistake last month, once on the app and once at the counter, where did the extra money go
+      - What is this arrears amount, I have always paid on time
+      - My prepaid meter balance is dropping much faster than usual, can you tell me why
+      - Sir, I am a pensioner, my bill came to Rs {amount} and I live alone, how can it be so much
+      - Why am I being charged commercial rates when this is my home
+      - Is there any subsidy on my bill, the neighbours say they get one
+      - What is this fuel adjustment charge that has suddenly appeared
+      - The amount is too big to pay at once, can I split it into instalments
+      - The units on the bill do not match what my meter is showing right now
+      - Why has the minimum charge on my shop's bill gone up
+      - I got a disconnection notice but I already paid
+      - Meter rent, why am I paying rent for a meter
+      - My bill shows zero units used but still has an amount to pay
+      - I put in a separate meter for charging my electric car and it is billed at the normal house rate
+      - Why is a security deposit added to my bill this time
+      - My solar export units are not showing anywhere on the bill
+      - How much did I use last month compared with the same month last year
+    bill_answers:
+      - Your bill is higher because usage rose to {units} units in the summer months.
+      - The bill has energy charges of Rs {amount} and a fixed charge for your connection load.
+      - Your bill of Rs {amount} is due on {day}.
+      - I raised a meter re-check; the corrected bill comes within {days} days.
+      - The fixed charge covers your sanctioned load of {load} kilowatts.
+      - Your last payment of Rs {amount} is adjusted in this bill.
+      - Your bill doubled because two months of usage were billed together after a missed reading.
+      - The taxes on your bill are Rs {amount}, the electricity duty set by the state.
+      - The meter on your bill matches your connection; I raised a check, reference {ref}.
+      - A copy of your last bill is sent to your registered email.
+      - The late fee is for the payment after {day}; it is waived this once.
+      - The energy charge is your {units} units at the slab rates for your category.
+      - This bill used an estimated reading because the meter room was locked; the actual reading is booked for {day} and the next bill corrects it.
+      - Your second payment of Rs {amount} is held as advance credit and will be set against your next bill.
+      - The arrears of Rs {amount} are a short billing from the tariff revision last year, spread over your next three bills.
+      - Your prepaid meter has used {units} units since the last recharge, mostly in the evenings, and the daily fixed charge also comes off the balance.
+      - The Rs {amount} covers {units} units, far above your usual use, so I have booked a meter test, reference {ref}.
+      - Your connection was wrongly coded as commercial; it is corrected to domestic and the excess is refunded in the next bill.
+      - Your bill already includes the state subsidy on the first 100 units; your neighbours see more because their use stays inside that slab.
+      - The fuel adjustment charge is a per unit surcharge the regulator allows when power purchase costs rise; it is Rs {amount} on this bill.
+      - Your bill of Rs {amount} is split into three monthly instalments; the first is due on {day} and no late fee applies while you keep to them.
+      - The bill uses the reading taken last {day}; the units your meter has added since then appear on the next bill.
+      - The minimum charge went up because the inspection reassessed your shop's connected load at {load} kilowatts.
+      - Your payment of Rs {amount} reached us after the notice was printed; your account is clear and you can ignore the notice.
+      - Meter rent is the monthly charge for the meter we own at your premises, Rs {amount} on this bill.
+      - With zero units you still pay the fixed charge for your sanctioned load and the meter rent, which come to Rs {amount}.
+      - The EV tariff was not applied to that meter; it is corrected now and the difference of Rs {amount} is credited, reference {ref}.
+      - The additional security deposit is reviewed each year against your average bill; your use went up, so Rs {amount} is added once.
+      - The export credit was missed because the net meter reading failed; it is added to your next bill, reference {ref}.
+      - Last month you used {units} units, about a third more than the same month last year, mostly from the hotter weather.
+    payment_requests:
+      - I want to pay my bill now
+      - Can I pay the pending amount by card
+      - Please take the payment for my connection
+      - I would like to clear my dues today
+    outage_reports:
+      - There is no power in my area since morning
+      - My street lights have been off for two days
+      - The power keeps going on and off in my building
+      - There is a sparking wire near my house
+      - When will the power come back in {area}
+      - The transformer near my house blew
+      - Half my house has no power
+      - Power cut in {area} for six hours now
+      - Voltage is very low in the evenings
+      - A pole is leaning after the storm
+      - The whole street has lights except my house, did something happen to my connection
+      - Is there a scheduled shutdown in {area}, I have a function at home this week
+      - A tree branch has fallen on the line outside the school gate
+      - Hello, hello, my meter box is giving a burning smell
+      - The power came back but only some sockets work, the AC and geyser are still dead
+      - My shop has had no supply since the rain started and I am losing business
+      - I recharged my prepaid meter an hour ago and the power is still cut off
+      - Third time this week the power has tripped at exactly the same hour in the evening
+      - The streetlight pole outside gives a shock when you touch it
+      - Our colony has been without power for {days} days and nobody from your side has come
+      - The lights go very bright and then dim, two bulbs have already fused
+      - The common meter in our building has no supply, so the lift and water pump are not working
+      - Road work in {area} dug up a cable and the whole block is dark
+      - My neighbour has power but the display on my meter is completely blank
+      - Yes, hello, I am calling from a clinic, we have a vaccine fridge, will the power be back before evening
+      - The wire from the pole to my house is hanging very low over the road
+    outage_answers:
+      - The outage in {area} is logged; the crew expects to restore power by {time}.
+      - A complaint is raised for the street lights; reference {ref}.
+      - We have logged the fluctuation in your building; an engineer visits on {day}.
+      - The sparking wire is reported as an emergency; a team is on its way.
+      - Power in {area} should be back by {time} today.
+      - The transformer fault is logged; the crew replaces it by {time}, reference {ref}.
+      - A phase is down on your line; an engineer visits on {day}.
+      - The cut in {area} is from a cable fault; power returns by {time}.
+      - Low voltage in your area is logged; a team checks the feeder on {day}.
+      - The leaning pole is reported as urgent; a crew is on the way, reference {ref}.
+      - A fault on your service connection is logged, reference {ref}; a lineman reaches you within two hours.
+      - A maintenance shutdown is planned in {area} on {day} from 10 am until {time}.
+      - The fallen branch is logged as urgent; the line is switched off and the crew clears it by {time}.
+      - Please keep away from the meter box; an emergency crew is on its way now, reference {ref}.
+      - One phase is still off after the restoration; your complaint is reopened and a lineman visits by {time}.
+      - Rain water got into the junction box for your market; the crew is drying and repairing it and expects supply back by {time}.
+      - Your recharge reached the meter late; I have sent the reconnect signal and supply returns within fifteen minutes.
+      - Repeated tripping at peak hours points to an overloaded feeder; load balancing is logged, reference {ref}, and a team visits on {day}.
+      - The live pole is logged as an emergency; a crew isolates it within the hour, reference {ref}.
+      - Your colony's outage is escalated to the division engineer; the burnt cable is being replaced and supply returns by {time} tomorrow.
+      - High voltage on your line is logged as a neutral fault; an engineer reaches you by {time} today.
+      - The common area connection is logged separately, reference {ref}; a lineman checks the incoming cable by {time}.
+      - The cable cut from the road work in {area} is logged; jointing is under way and supply should return by {time}.
+      - A blank display means the meter or its fuse has failed; a meter technician visits on {day}, reference {ref}.
+      - Your clinic's supply is marked as priority; the crew expects to restore it by {time}, and we call you back if that changes.
+      - The low service wire is logged as a safety hazard, reference {ref}; a crew re-strings it on {day}.
+    plan_requests:
+      - I want to switch to the time of day tariff
+      - Can I increase my sanctioned load
+      - Please move my connection to my new address
+      - I want to add a solar net meter to my connection
+      - Can I change my bill delivery to email only
+      - I want to switch to a commercial connection
+      - Can I get a separate meter for my shop
+      - Please reduce my sanctioned load
+      - I want to enrol in the green energy plan
+      - Can I move to monthly billing
+      - I bought an electric car, is there a special tariff for charging it at home
+      - We are putting in two air conditioners before summer, what do I need to change on the connection
+      - My shop closed down, so please change the connection back to domestic
+      - Can I switch from postpaid to a prepaid meter
+      - I want my solar export credit paid into my bank instead of adjusted against the bill
+      - I am going abroad for {days} months, can I disconnect for now without losing the connection
+      - Please convert my single phase connection to three phase
+      - I am a farmer and I want my pump connection on the agricultural tariff
+      - Is there a senior citizen concession, I turned sixty this year
+      - We are building a second floor and need a temporary connection for the construction
+      - I am adding more panels to my roof, does the net meter capacity need to change
+      - Hello, yes, so we joined two flats into one and now there are two meters, can they be combined
+      - Can my billing date be moved so the bill comes after my salary
+      - I run a small flour mill from home, which category should my connection be in
+      - I would like a smart meter in place of this old one
+      - Please close my connection permanently, I am selling the house
+    plan_answers:
+      - You are switched to the time of day tariff from the next billing cycle.
+      - Your load increase to {load} kilowatts is approved; a fee of Rs {amount} is added to your bill.
+      - Your connection transfer is booked; an engineer visits on {day}.
+      - The net meter application is registered; reference {ref}.
+      - Your bills will now come by email only.
+      - Your switch to a commercial connection is registered, reference {ref}.
+      - A separate meter for your shop is booked; an engineer visits on {day}.
+      - Your load is reduced to {load} kilowatts from the next cycle.
+      - You are enrolled in the green energy plan from {day}.
+      - Your billing moves to monthly from the next cycle.
+      - The EV charging tariff is applied from the next cycle; charging between 10 pm and 6 am is billed at the lower rate.
+      - Two air conditioners need about {load} kilowatts; your load increase is registered, reference {ref}, with a fee of Rs {amount} on the next bill.
+      - Your connection moves from commercial to domestic from {day}, and domestic slab rates apply on the next bill.
+      - Your prepaid meter is booked; a technician fits it on {day} and any balance carries over as credit.
+      - Your solar export credit will be paid to your bank account every April, reference {ref}.
+      - A temporary disconnection for {days} months is booked from {day}; only the minimum charge applies while it is off.
+      - Your three phase conversion is approved; an engineer changes the meter and service cable on {day}, reference {ref}.
+      - Your pump moves to the agricultural tariff after a site check on {day}, and the lower rate applies from that date.
+      - The senior citizen rebate is added from the next bill once your age proof is verified, reference {ref}.
+      - A temporary construction connection of {load} kilowatts is sanctioned for {days} months; the meter is fixed on {day}.
+      - Your net meter capacity is raised to {load} kilowatts; the inspection is on {day} and the new limit applies after it.
+      - The two connections are merged into one of {load} kilowatts; the extra meter is removed on {day} and its final bill comes separately.
+      - Your billing date moves to the 5th of each month from the next cycle, so the due date falls after your salary.
+      - A flour mill counts as small industry, so your connection is reclassified to the low tension industrial tariff, reference {ref}.
+      - Your smart meter replacement is scheduled for {day}, at no charge.
+      - Your permanent disconnection is booked for {day}; the final reading is taken then and your deposit is refunded after the last bill.
+    wrong_answers:
+      - Your connection has been disconnected for non payment.
+      - Our office is closed on Sundays.
+      - Please visit the nearest branch to update your address.
+      - New connections take four weeks to approve.
+      - Our customer centre is in the city office.
+      - Meter readings are taken every two months.
+      - You can download our app for updates.
+      - Please pay your bill before the due date.
+      - Solar subsidies are announced by the state.
+      - Your complaint has been closed.
+      - Office hours are ten to five on weekdays.
+      - New connections need an ID and address proof.
+      - Tariffs are revised every April.
+      - Thank you for calling, goodbye.
+      - A new connection needs a site inspection before the meter is fitted.
+      - To transfer the connection to a new owner, submit the sale deed and a no objection letter.
+      - Setting your AC to 24 degrees can cut your cooling cost by a fifth.
+      - Our helpline also takes calls in Kannada and Hindi.
+      - Rooftop solar installers must be on our empanelled list.
+      - Electricity theft can be reported anonymously on our vigilance line.
+      - Bills older than three years are not kept on record.
+      - Your feedback on this call helps us improve our service.
+      - A change of address on file is updated within a week of the request.
+      - All the details are in your account on the app.
+      - Please visit your nearest customer care centre.
+      - You will find this information on our website under the frequently asked questions.
+      - Please write to our customer service email and someone will get back to you.
+      - I am not able to help with that on this line, please call back during office hours.
+      - Your section office will be able to tell you more.
+      - Please check your registered mobile for an SMS with the details.
+      - That is handled by another department, and they will contact you.
+      - Kindly refer to the terms printed on the back of your bill.
+  fills:
+    area: [Indiranagar, Jayanagar, Whitefield, Koramangala, Hebbal]
+    day: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+    time: ["2 pm", "4 pm", "6 pm", "8 pm"]
+    ref: ["CMP2231", "CMP4410", "CMP5872", "CMP6105"]
+    units: ["412", "530", "618", "702"]
+    load: ["3", "5", "7"]
+  actuals:
+    utilisation: {call_centre_payroll: 0.86}

@@ -150,7 +150,7 @@ class OpenRouterJudge:
         if jc is None:
             return None
         policy = policy_for(jc, ctx.get("journey"))
-        key = cache_key(jc.model, policy, request, reply)
+        key = cache_key(jc.models[0], policy, request, reply)
         answer = self._answers.get(key) or self._ask(jc, policy, request, reply, key)
         if answer is None:
             return None
@@ -159,7 +159,7 @@ class OpenRouterJudge:
             outcome=Outcome.WRONG if answer.label == "wrong" else Outcome.SUCCESS,
             confidence=max(0.0, min(1.0, answer.confidence)),
             reason=answer.reason.strip().rstrip("."),
-            model=jc.model,
+            model=jc.models[0],
             tokens_in=answer.tokens_in,
             tokens_out=answer.tokens_out,
             cost=cost,
@@ -177,7 +177,7 @@ class OpenRouterJudge:
             if jc is None:
                 continue
             policy = policy_for(jc, ctx.get("journey"))
-            key = cache_key(jc.model, policy, request, reply)
+            key = cache_key(jc.models[0], policy, request, reply)
             if key not in self._answers and key not in seen:
                 seen.add(key)
                 todo.append((jc, policy, request, reply, key))
@@ -199,7 +199,7 @@ class OpenRouterJudge:
         if jc.currency == "USD" and self.spent_today() >= self.daily_cap_usd:
             return None
         body = {
-            "model": jc.model,
+            "model": jc.models[0],
             "messages": messages(policy, request, reply),
             "temperature": 0,
             "max_tokens": 400,
@@ -238,7 +238,7 @@ class OpenRouterJudge:
                 cost if jc.currency == "USD" else 0.0
             )
             self.calls += 1
-        self._store(key, jc.model, answer)
+        self._store(key, jc.models[0], answer)
         return answer
 
 

@@ -42,3 +42,11 @@ def test_train_then_evaluate_write_models_and_metrics(
     assert set(metrics["per_class"]) == {"success", "wrong", "looped", "errored", "no_answer"}
     assert 0 < metrics["accuracy"] <= 1 and metrics["transactions"] > 0
     assert metrics["confusion"]["looped"]["looped"] > 0
+
+
+def test_the_frozen_test_split_has_not_moved(monkeypatch: pytest.MonkeyPatch):
+    # The judge's cached answers and every reported figure are tied to this split.
+    run("freeze_test_split.py", "--check", monkeypatch=monkeypatch)
+    frozen = json.loads((ROOT / "models" / "test_split.json").read_text())
+    assert set(frozen) == {"chatbot", "ecommerce", "hospital_admin", "voice_agent"}
+    assert all(r["reply_templates"] >= 20 for r in frozen.values())

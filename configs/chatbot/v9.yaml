@@ -1,0 +1,557 @@
+# Customer-support chatbot, reported in INR. Chat and voice channels, two human
+# support tiers behind the bot. Labour and compute are allocated from real monthly
+# bills by capacity; LLM and speech are measured per transaction and reconciled
+# against their invoices.
+# v3: the loop penalty rises to 90, reflecting repeat contacts after a loop.
+# v4: wrong outcomes cost less than loops, as in the problem statement ($5 against $10):
+#     wrong and misrouted fall to -45, loops stay -90 (-130 on voice). With the classifier
+#     now catching wrong answers, values are re-set: a bot answer is worth 40 to 113 by
+#     type, and a person resolving it (resolved_by_agent) is priced on its own, 42 to 90.
+#     Support L1 payroll is 3.40L. The demo data gains each recipe's true outcome, for
+#     evaluating the classification chain, and more wrong-answer replies to learn from.
+# v5: the fixes to suggest (insights.scenarios), each with its saving computed from the
+#     observed economics of the alternative. Pricing is unchanged from v4.
+# v6: the classifier cascade. The config names what the classifier reads (the request in
+#     `turns`, behaviour after the reply in rephrased, asked_for_person, negative_reply and
+#     recontacted), what a person's check costs (Rs 25) and the LLM judge for the uncertain
+#     band (model, prices, policies by journey). Labelled recipes gain that behaviour, the
+#     text pools gain templates for the training corpus, and signals gain plain-language
+#     labels. Pricing is unchanged.
+# v7: question and answer pools are index-aligned, so answer i answers question i: some
+#     refund, payment and order answers are re-ordered or rewritten to fit their question.
+#     The demo generator now pairs a success with its own question's answer and keeps an
+#     order number or product the same through one conversation. (The LLM judge found
+#     that the earlier random pairing made many "successes" answer a different question.)
+# v8: a retune after the ML rebuild, so the demo's stories hold. The bad deploy on
+#     22 November fails more conversations (error weight 14 to 30 that day), so it stays
+#     the month's clearest anomaly: with the new generator, chance put twice the usual
+#     wrong answers on 21 November, a deeper dip than the spike. Pricing is unchanged.# v9: the judge moves to free models, asked in batches (three free models as
+#     fallbacks, `batch_size` 10, price 0). `expected_wrong_share` states how often a reply
+#     the classifier reads is wrong in normal traffic, from this simulation's mix. The text
+#     pools grow to about 100 reply templates (question and answer pools stay index-aligned),
+#     so the classifier's held-out test split has at least 20. Pricing is unchanged.
+version: 9
+effective_from: 2026-11-01
+extends: [_shared/llm_pricing@v7, _modalities/chat@v2]
+label: Support chatbot
+labels:
+  refunds: Refunds
+  whatsapp: WhatsApp
+  orders: Orders
+  account: Account
+  product: Product questions
+  support_l1: Support L1
+  support_l2: Support L2
+  ai_platform: AI platform
+  platform: Platform
+signal_labels:
+  http_status: {noun: error code}
+  timeout: {noun: timed out, verb: time out}
+  abandoned: {noun: abandoned, verb: are abandoned}
+  misrouted: {noun: misrouted, verb: are sent to the wrong team}
+  escalated: {noun: escalated, verb: are escalated to a person}
+  resolved: {noun: resolved, verb: are resolved}
+  response_text: a reply
+  rephrased: {noun: rephrased request, verb: rephrase the request}
+  asked_for_person: {noun: request for a person, verb: ask for a person}
+  negative_reply: {noun: unhappy reply, verb: reply unhappily}
+  recontacted: {noun: repeat contact, verb: get in touch again}
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {stt_minutes: sum, l1_minutes: sum, l2_minutes: sum}
+derive:
+  journey:
+    - {value: refunds, when: {field: transaction_type, op: in, value: [refund_status, payment_issue]}}
+    - {value: orders, when: {field: transaction_type, op: eq, value: order_tracking}}
+    - {value: account, when: {field: transaction_type, op: eq, value: account_change}}
+    - {value: product, when: {field: transaction_type, op: eq, value: product_question}}
+  team:
+    - {value: support_l2, when: {field: l2_minutes, op: gt, value: 0}}
+    - {value: support_l1, when: {field: l1_minutes, op: gt, value: 0}}
+    - {value: ai_platform, when: {field: ai_turns, op: gt, value: 0}}
+transaction_types: [refund_status, payment_issue, order_tracking, account_change, product_question]
+channels: [web_chat, app_chat, whatsapp, voice]
+outcomes:
+  custom_labels: {resolved_by_agent: success, transferred_wrong: wrong}
+classification:
+  rules:
+    - {id: bot_error, outcome: errored, when: {any: [{field: http_status, op: gte, value: 500}, {field: timeout, op: eq, value: true}]}}
+    - {id: repeated_question, outcome: looped, when: {field: loop_score, op: gte, value: 0.85}}
+    - {id: unanswered, outcome: no_answer, when: {any: [{field: abandoned, op: eq, value: true}, {field: idle_closed, op: eq, value: true}]}}
+    - {id: misrouted, outcome: transferred_wrong, when: {field: misrouted, op: eq, value: true}}
+    - {id: agent_resolved, outcome: resolved_by_agent, when: {all: [{field: escalated, op: eq, value: true}, {field: resolved, op: eq, value: true}]}}
+    - {id: bot_answered, outcome: success, when: {field: response_text, op: exists}, verify_with_ml: true}
+  ml:
+    wrong_classifier: sklearn
+    review_threshold: 0.6
+    features:
+      request: turns
+      behaviour: {rephrased: rephrased, escalated: asked_for_person, negative: negative_reply, recontacted: recontacted}
+    review_cost: 25
+    min_precision: 0.8
+    corpus: {size: 3000, label_noise: 0.04}
+    expected_wrong_share: 0.045       # simulated traffic: models/wrong_share.json
+    judge:
+      models: [nvidia/nemotron-3.5-super-vl:free, z-ai/glm-5.3:free, openrouter/free]   # free only
+      batch_size: 10
+      price_in: 0
+      price_out: 0
+      currency: USD
+      owner_team: ai_platform
+      policies:
+        refunds: "A correct reply states where this refund or payment stands for the order asked about: what was refunded or reversed, and when the money arrives. A reply about something else, a refusal, or a generic pointer is wrong."
+        orders: "A correct reply gives this order's delivery status or date, or the action taken on it. A reply about another topic, or one that does not say where the order is, is wrong."
+        account: "A correct reply carries out or explains the account change asked for. A reply that changes something else or ignores the request is wrong."
+        product: "A correct reply answers the product question asked: availability, warranty, price, delivery or a recommendation for that product. Anything else is wrong."
+        "*": "A correct reply answers the request asked, specifically. A reply about something else, or a refusal without reason, is wrong."
+  fallback: {outcome: no_answer, status: needs_review}
+cost_drivers:
+  - {name: llm_input, reconcile_pool: llm_invoice}       # merged by name into the shared driver
+  - {name: llm_output, reconcile_pool: llm_invoice}
+  - {name: speech_to_text, label: Speech to text, category: infra, type: per_unit, signal: stt_minutes,
+     rate: 0.024, currency: USD, owner_team: ai_platform, reconcile_pool: speech_invoice}
+  - {name: compute, label: Cloud compute, category: infra, type: allocated, pool: cloud_compute, owner_team: platform}
+  - {name: l1_time, label: Support L1 time, category: labour, type: allocated, pool: support_l1_payroll, owner_team: support_l1}
+  - {name: l2_time, label: Support L2 time, category: labour, type: allocated, pool: support_l2_payroll, owner_team: support_l2}
+cost_pools:
+  - {name: llm_invoice, label: LLM provider invoice, category: infra, method: measured, currency: USD}
+  - {name: speech_invoice, label: Speech provider invoice, category: infra, method: measured, currency: USD}
+  - {name: cloud_compute, label: Cloud compute, category: infra, method: capacity, driver_signal: compute_ms,
+     capacity_units: 2.5e9, estimate_monthly: 71000, owner_team: platform}
+  - {name: support_l1_payroll, label: Support L1 payroll, category: labour, method: capacity,
+     driver_signal: l1_minutes, capacity_units: 36900, estimate_monthly: 340000, owner_team: support_l1}
+  - {name: support_l2_payroll, label: Support L2 payroll, category: labour, method: capacity,
+     driver_signal: l2_minutes, capacity_units: 14000, estimate_monthly: 214000, owner_team: support_l2}
+value_rules:
+  - {id: refund_answered, type: refund_status, outcome: success, value: 40}
+  - {id: payment_answered, type: payment_issue, outcome: success, value: 113}
+  - {id: order_answered, type: order_tracking, outcome: success, value: 62}
+  - {id: account_answered, type: account_change, outcome: success, value: 82}
+  - {id: product_answered, type: product_question, outcome: success, value: "basket_value * 0.044"}
+  - {id: refund_by_agent, type: refund_status, outcome: resolved_by_agent, value: 62}
+  - {id: payment_by_agent, type: payment_issue, outcome: resolved_by_agent, value: 90}
+  - {id: order_by_agent, type: order_tracking, outcome: resolved_by_agent, value: 42}
+  - {id: account_by_agent, type: account_change, outcome: resolved_by_agent, value: 48}
+  - {id: wrong, outcome: wrong, value: -45}
+  - {id: misrouted, outcome: transferred_wrong, value: -45}
+  - {id: loop, outcome: looped, value: -90}
+  - {id: loop_voice, outcome: looped, channel: voice, value: -130}
+  - {id: errored, outcome: errored, value: -40}
+  - {id: unanswered, outcome: no_answer, value: -35}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}
+insights:
+  scenarios:
+    - id: refund_handoff
+      title: Hand refund chats to a person after two repeats
+      segment: {field: journey, op: eq, value: refunds}
+      trigger: {field: step_repeats, op: gte, value: 2}
+      assume: {economics_of: {handling_mode: ai_then_human}}
+    - id: voice_orders_to_chat
+      title: Send order-tracking callers a link to chat
+      segment: {all: [{field: transaction_type, op: eq, value: order_tracking}, {field: channel, op: eq, value: voice}]}
+      assume: {economics_of: {channel: web_chat}}
+      compare_with: {field: transaction_type, op: eq, value: order_tracking}
+simulation:                           # demo data only: about 48k conversations a month
+  daily_volume: 1600
+  weekend_factor: 0.85
+  hours: [8, 23]
+  gap_minutes: [0.3, 2]
+  modality: chat
+  channels: {web_chat: 0.45, app_chat: 0.3, whatsapp: 0.15, voice: 0.1}
+  terminal_signals: {status: completed}
+  channel_signals:
+    voice: {stt_minutes: {normal: [1.1, 0.35], round: 2, min: 0.2}}
+  types:
+    refund_status:
+      share: 0.3
+      recipes:
+        answered:
+          outcome: success
+          weight: 32
+          turns: {pool: refund_questions, count: [1, 3], tokens: &tok {normal: [380, 90], round: 0}}
+          each_event: &turn {tokens_in: {normal: [30000, 6000], round: 0}, tokens_out: {normal: [13000, 3000], round: 0}, compute_ms: {normal: [15000, 4000], round: 0}}
+          signals: {ai_turns: {uniform: [1, 3], round: 0}, response_text: {text: refund_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_answer:
+          outcome: wrong
+          weight: 4
+          turns: {pool: refund_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: wrong_answers}, rephrased: {chance: 0.4}, asked_for_person: {chance: 0.3}, negative_reply: {chance: 0.35}, recontacted: {chance: 0.35}}
+          label: wrong
+        looped:
+          outcome: looped
+          weight: 34
+          turns: {pool: refund_questions, count: [2, 4], repeat: [2, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 4, response_text: {text: refund_answers}}
+        looped_then_agent:
+          outcome: looped
+          weight: 2
+          turns: {pool: refund_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, escalated: true, resolved: true, l1_minutes: {normal: [5.5, 1.5], round: 1, min: 1}}
+        escalated:
+          outcome: resolved_by_agent
+          weight: 20
+          turns: {pool: refund_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, escalated: true, resolved: true, l1_minutes: {normal: [3.5, 1], round: 1, min: 1}}
+        unanswered: {outcome: no_answer, weight: 4, turns: {pool: refund_questions, count: [1, 2], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+        error: {outcome: errored, weight: 2, each_event: *turn, signals: {http_status: 503, ai_turns: 1}}
+    payment_issue:
+      share: 0.1
+      recipes:
+        answered:
+          outcome: success
+          weight: 45
+          turns: {pool: payment_questions, count: [1, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: payment_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        to_l2:
+          outcome: resolved_by_agent
+          weight: 30
+          turns: {pool: payment_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, l2_minutes: {normal: [6.5, 2], round: 1, min: 2}}
+        misrouted:
+          outcome: transferred_wrong
+          weight: 4
+          turns: {pool: payment_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, misrouted: true, l1_minutes: {normal: [3, 1], round: 1, min: 1}}
+        looped:
+          outcome: looped
+          weight: 8
+          turns: {pool: payment_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: payment_answers}}
+        unanswered: {outcome: no_answer, weight: 5, turns: {pool: payment_questions, count: [1, 1], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+    order_tracking:
+      share: 0.32
+      recipes:
+        answered:
+          outcome: success
+          weight: 80
+          turns: {pool: order_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: {uniform: [1, 2], round: 0}, response_text: {text: order_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_answer:
+          outcome: wrong
+          weight: 3
+          turns: {pool: order_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, response_text: {text: wrong_answers}, rephrased: {chance: 0.4}, asked_for_person: {chance: 0.3}, negative_reply: {chance: 0.35}, recontacted: {chance: 0.35}}
+          label: wrong
+        human_only:
+          outcome: resolved_by_agent
+          weight: 5
+          channels: {voice: 1}
+          each_event: {compute_ms: {normal: [6000, 1500], round: 0}}
+          signals: {ai_turns: 0, escalated: true, resolved: true, l2_minutes: {normal: [6, 2], round: 1, min: 2}}
+        looped:
+          outcome: looped
+          weight: 3
+          turns: {pool: order_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: order_answers}}
+        unanswered: {outcome: no_answer, weight: 3, turns: {pool: order_questions, count: [1, 1], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+        error: {outcome: errored, weight: 3, each_event: *turn, signals: {timeout: true, ai_turns: 1}}
+    account_change:
+      share: 0.16
+      recipes:
+        answered:
+          outcome: success
+          weight: 55
+          turns: {pool: account_questions, count: [1, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, response_text: {text: account_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        escalated:
+          outcome: resolved_by_agent
+          weight: 25
+          turns: {pool: account_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, escalated: true, resolved: true, l1_minutes: {normal: [3.5, 1], round: 1, min: 1}}
+        misrouted:
+          outcome: transferred_wrong
+          weight: 5
+          turns: {pool: account_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, misrouted: true, l1_minutes: {normal: [2.5, 1], round: 1, min: 1}}
+        looped:
+          outcome: looped
+          weight: 4
+          turns: {pool: account_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: account_answers}}
+        unanswered: {outcome: no_answer, weight: 4, turns: {pool: account_questions, count: [1, 1], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+        error: {outcome: errored, weight: 2, each_event: *turn, signals: {http_status: 500, ai_turns: 1}}
+    product_question:
+      share: 0.12
+      recipes:
+        answered:
+          outcome: success
+          weight: 75
+          turns: {pool: product_questions, count: [1, 3], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 2, basket_value: {lognormal: [7.0, 0.5], round: 0}, response_text: {text: product_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_answer:
+          outcome: wrong
+          weight: 5
+          turns: {pool: product_questions, count: [1, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 1, basket_value: {lognormal: [7.0, 0.5], round: 0}, response_text: {text: wrong_answers}, rephrased: {chance: 0.4}, asked_for_person: {chance: 0.3}, negative_reply: {chance: 0.35}, recontacted: {chance: 0.35}}
+          label: wrong
+        looped:
+          outcome: looped
+          weight: 5
+          turns: {pool: product_questions, count: [2, 3], repeat: [2, 2], tokens: *tok}
+          each_event: *turn
+          signals: {ai_turns: 3, response_text: {text: product_answers}}
+        unanswered: {outcome: no_answer, weight: 5, turns: {pool: product_questions, count: [1, 1], tokens: *tok}, each_event: *turn, signals: {ai_turns: 1}, terminal: false}
+        error: {outcome: errored, weight: 2, each_event: *turn, signals: {http_status: 503, ai_turns: 1}}
+  spikes:
+    - {dates: [2026-11-22, 2026-11-22], weights: {error: 30}}     # a bad deploy: the errored spike
+  texts:
+    refund_questions:
+      - Where is the refund for my order {order}
+      - I returned the item two weeks ago but have not got my money back
+      - When will my refund reach my bank account
+      - My refund shows processed but nothing has arrived
+      - How long does a refund to my card usually take
+      - Can you check the status of my return and refund for {order}
+      - You promised a refund last week and I still do not have it
+      - Why was only part of my refund paid back
+      - Is my refund for {order} on its way
+      - I cancelled {order}, when do I get the money
+      - The refund amount looks less than what I paid
+      - Has the refund for my returned shoes been sent
+      - My bank says no refund has come in yet
+      - How many days until the refund shows in my account
+      - Can you tell me if Rs {amount} was refunded
+      - I got an email about a refund but no money
+      - I handed the courier cash for {order}, so how does a COD refund get back to me
+      - Kindly tell me whether the refund went to my card ending {last4} or to my wallet
+      - Pickup was done on {day} but the app now says refund on hold, why is that
+      - My bank is asking for the UTR number of the refund, can you share it
+    refund_answers:
+      - Your refund of Rs {amount} for {order} was processed today and reaches your account in {days} working days.
+      - The return for {order} was received and Rs {amount} is on its way to your original payment method.
+      - Rs {amount} was refunded to your UPI account on {day}, reference {ref}.
+      - I can see the refund for {order} left us on {day}; your bank may take two more days to show it.
+      - Refunds to cards take five to seven working days; yours was issued on {day}.
+      - The bank confirmed the refund for {order}; please allow until {day} for it to appear.
+      - Your refund for {order} is approved and will be paid within {days} days.
+      - The partial refund covers the item you returned; the shipping fee is refunded once the courier confirms pickup.
+      - The refund of Rs {amount} for {order} reached your bank on {day}; it can take a day to show.
+      - Your cancelled order {order} is refunded; expect Rs {amount} within {days} working days.
+      - We refunded {order} in full on {day}, including the delivery charge.
+      - The refund was sent to the card ending {last4} on {day}, reference {ref}.
+      - The refund for {order} left us on {day}; banks take up to five working days to show it.
+      - Your refund for {order} is approved; the bank will credit it by {day}.
+      - Rs {amount} went back to your wallet on {day} and is ready to use.
+      - That email means the refund for {order} was issued on {day}; the money reaches you in {days} days.
+      - For cash on delivery orders we refund to a bank account; Rs {amount} for {order} goes to the account you added, by {day}.
+      - It went to the card ending {last4}, not your wallet. The bank posted it on {day}, reference {ref}.
+      - The hold was only for the quality check after pickup. It cleared today and Rs {amount} is released to you within {days} days.
+      - Sure, the UTR for your refund of Rs {amount} is {ref}. Share it with your bank and they can trace the credit from {day}.
+    payment_questions:
+      - I was charged twice for order {order}
+      - My payment failed but the money left my account
+      - Why was my card declined at checkout
+      - The EMI option did not apply to my purchase
+      - I paid by UPI but the order still says payment pending
+      - Can you remove the extra charge on my last bill
+      - My card was charged but the order failed
+      - Why do I see two payments for one order
+      - The coupon was not applied to my payment
+      - My UPI payment is stuck as processing
+      - I was charged a convenience fee I did not expect
+      - Can you confirm my payment for {order} went through
+      - I tried net banking for {order} and the page timed out after the OTP, was I charged
+      - The cashback promised on my credit card payment has not come yet
+      - My pay later bill shows a late fee even though I paid on time, kindly check
+    payment_answers:
+      - The duplicate charge for {order} was reversed and returns to your account in {days} days.
+      - The failed payment of Rs {amount} is automatically refunded within {days} working days.
+      - Your bank declined the card; please try again or use another payment method.
+      - The EMI plan is now applied to {order}; your first instalment is due next month.
+      - Your UPI payment for {order} is now confirmed and the order is being packed.
+      - We removed the extra charge of Rs {amount}; it will show on your next statement.
+      - The failed order's charge of Rs {amount} is reversed and reaches you in {days} days.
+      - One of the two payments for {order} was a hold; it is released on {day}.
+      - The coupon is now applied to {order} and Rs {amount} is refunded to you.
+      - Your UPI payment for {order} is confirmed and the order is placed.
+      - The convenience fee was charged in error and is refunded today.
+      - Your payment for {order} went through on {day}, reference {ref}.
+      - No charge went through on net banking for {order}; the bank released the attempt, so you can pay again safely.
+      - The card cashback of Rs {amount} is credited by the bank within {days} days of the statement date; yours is due on {day}.
+      - Your pay later payment was received on time, reference {ref}. The late fee is waived and your bill now shows nothing due.
+    order_questions:
+      - Where is my order {order} right now
+      - When will {order} be delivered
+      - My order tracking has not changed for two days
+      - Has my order {order} been shipped yet
+      - Can I get a delivery time for {order}
+      - The courier marked {order} delivered but it is not here
+      - Why is my order {order} delayed
+      - What is the delivery date for my last order
+      - Where has my parcel {order} got to
+      - Is {order} going to arrive today
+      - The tracking link for {order} does not open
+      - Why has {order} not shipped after three days
+      - Can you check if {order} left the warehouse
+      - My order says out for delivery since morning
+      - I am travelling, can the delivery of {order} be held until {day}
+      - Only one of the two boxes in {order} reached me, where is the other one
+    order_answers:
+      - Order {order} is out for delivery today and should arrive by evening.
+      - Your order {order} reached the local hub and will be delivered on {day}.
+      - Order {order} is packed and will be shipped by {day}.
+      - Yes, order {order} was shipped on {day} and arrives in {days} days.
+      - Order {order} will be delivered on {day} between ten and two.
+      - I have raised a missing parcel check for {order}; we will update you by {day}.
+      - Order {order} was held up by a sorting backlog at the hub and is now due on {day}.
+      - Order {order} was handed to the courier yesterday and arrives in {days} days.
+      - Order {order} is with the delivery partner and arrives today before nine.
+      - Order {order} left the warehouse on {day} and is due in {days} days.
+      - Here is the working tracking for {order}; it shows delivery on {day}.
+      - Order {order} was held for a quality check and ships on {day}.
+      - Order {order} is delayed by a day at the hub; delivery is now on {day}.
+      - The rider has {order} and is three stops away from you.
+      - Done, delivery of {order} is rescheduled to {day} as asked and the courier will call before coming.
+      - The second box of {order} ships separately from another warehouse and reaches you on {day}; tracking ID {id} is in your email.
+    account_questions:
+      - How do I change the phone number on my account
+      - I cannot log in to my account any more
+      - Please update my delivery address to my new flat
+      - How can I delete my saved card
+      - I want to change the email address on my profile
+      - Can you merge my two accounts into one
+      - I want to change my registered email
+      - My account is locked after wrong passwords
+      - How do I add a second delivery address
+      - Please remove my old phone number
+      - I did not get the login code
+      - Can I turn off marketing messages
+      - Please delete my account and all my data permanently
+      - How do I change the name printed on my invoices and profile
+      - Someone logged in to my account from another city, kindly secure it
+    account_answers:
+      - I sent a one time code to your new number; enter it to finish the change.
+      - Your password reset link was sent to the email on your account.
+      - Your new delivery address is saved and set as the default.
+      - The saved card ending {last4} has been removed from your account.
+      - Your email address is updated; please confirm it from the link we sent.
+      - Accounts are merged within a day; you will get an email when it is done.
+      - Your registered email is changed; confirm it from the link we just sent.
+      - Your account is unlocked; reset the password from the link in your inbox.
+      - The second address is saved and you can choose it at checkout.
+      - The old phone number is removed and your new one is primary.
+      - A new login code was sent to your number; it is valid for ten minutes.
+      - Marketing messages are turned off for your account.
+      - Your deletion request is raised; the account and its data are erased after a {days} day cooling off period unless you log in to cancel.
+      - Your profile name is updated and new invoices will carry it, though past invoices keep the old name.
+      - I have signed you out of all devices and blocked new logins until you set a new password from the link sent to your email.
+    product_questions:
+      - Is the {product} available in a larger size
+      - Does the {product} come with a warranty
+      - What is the difference between the two {product} models
+      - Can I get the {product} delivered by the weekend
+      - Is there a discount on the {product} this week
+      - Which {product} would you recommend for daily use
+      - Does the {product} work on 110 volts
+      - How big is the {product} jar
+      - Is the {product} back in stock
+      - Can I return the {product} if I do not like it
+      - Does the {product} come with free installation
+      - What colours does the {product} come in
+      - What is the power consumption of the {product} in watts
+      - Are spare parts for the {product} easy to get if something breaks after a few years
+      - Does the {product} have an auto shut off for safety
+    product_answers:
+      - The {product} is available in all sizes and ships within {days} days.
+      - The {product} comes with a one year manufacturer warranty.
+      - The newer {product} model has a bigger battery and the same price.
+      - Yes, if you order the {product} today it arrives by {day}.
+      - The {product} is ten percent off until {day} with no code needed.
+      - Most customers choose the standard {product}; it suits daily use well.
+      - The {product} works on 220 to 240 volts only, so it needs a converter at 110 volts.
+      - The {product} jar holds one and a half litres.
+      - The {product} is back in stock and ships within {days} days.
+      - You can return the {product} within seven days if it is unused.
+      - Installation of the {product} is free; a technician calls to fix a time.
+      - The {product} comes in white, black and steel grey.
+      - The {product} draws 1000 watts, so a normal 6 amp socket is enough.
+      - Spare parts for the {product} are stocked at every authorised service centre for seven years after purchase.
+      - Yes, the {product} switches off by itself when it overheats and after two minutes of no use.
+    wrong_answers:
+      - Your account has been closed as you requested.
+      - Our stores are open from ten to eight every day.
+      - Please place a new order as this one cannot be found.
+      - Your subscription renews automatically next month.
+      - Refunds are not possible for orders older than two days.
+      - The item you asked about is a gift card and cannot be returned.
+      - Your loyalty points expire at the end of this week.
+      - We do not deliver to your pin code at the moment.
+      - Your password was changed successfully.
+      - Cash on delivery orders cannot be tracked.
+      - This request cannot be processed online, please visit a store.
+      - Our records show no purchase under this account.
+      - Gift wrapping is available on all orders for a small fee.
+      - You can download our app from the store on your phone.
+      - That offer ended last month and cannot be applied.
+      - Your request has been noted and closed.
+      - We are unable to help with that over chat.
+      - Please check our help centre for general information.
+      - Your card has been saved for faster checkout.
+      - The warranty does not cover this kind of request.
+      - Sorry, that service is not offered in your region.
+      - Your newsletter preferences have been updated.
+      - Orders cannot be changed once they are placed.
+      - We have no information about that at the moment.
+      - Your gift card balance is Rs {amount}.
+      - We have updated your communication preferences.
+      - Our customer care line is open all day.
+      - That item is not sold on our site.
+      - Please log in again to continue.
+      - Your feedback has been recorded.
+      - The sale starts next Friday.
+      - Reviews are shown after they are checked.
+      - Your wishlist has been saved.
+      - Exchange is only possible in store.
+      - Our app works best on the latest version.
+      - This chat will now close.
+      - You'll find everything about this in the Help section of the app.
+      - Our FAQ page covers this in detail.
+      - Kindly refer to the terms and conditions shared at the time of purchase.
+      - For such queries, please write to our support email and the concerned team will revert.
+      - All the details are available under My Account in the app, please check there.
+      - Please go through the policy page on our website for complete information.
+      - Thank you for reaching out. Your query is important to us and will be looked into.
+      - You may raise a ticket from the Contact Us page for further assistance.
+      - Our festive sale goes live this Sunday with extra discounts for app users.
+      - We are hiring delivery partners in your city, apply through the careers page.
+      - Sellers can list their products with us by signing up on the seller portal.
+      - Dark mode is now available in the latest version of our app.
+      - Refer a friend and both of you get Rs {amount} off your next purchase.
+      - Our new store in Koramangala opens on {day} with live cooking demos.
+      - Gift cards can be personalised with a message and a photo before sending.
+      - Please rate your chat experience from one to five stars.
+  fills:
+    order: ["#A1842", "#A2077", "#A2391", "#A2650", "#A2918", "#A3105", "#A3377"]
+    day: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+    ref: ["UTR4471", "UTR5820", "UTR6093", "UTR7314"]
+    last4: ["4411", "0921", "7730", "5268"]
+    product: [blender, air fryer, kettle, mixer grinder, water purifier, iron]
+  actuals:
+    utilisation: {support_l1_payroll: 0.84, support_l2_payroll: 0.86, cloud_compute: 0.87}
+    invoice_gap: 0.03

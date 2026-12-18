@@ -2,8 +2,9 @@
 
 The order is the method's guarantee:
 1. Generate each text industry's corpus (`corpus.generate`), split by template.
-2. On the **training split only**, compare every candidate by grouped 5-fold
-   cross-validation (groups: reply templates) on PR-AUC, and keep the best. Its
+2. On the **training split only**, compare every candidate by 5-fold
+   cross-validation on PR-AUC, with the corpus's template folds (a request or reply
+   template is never on both sides of a fold), and keep the best. Its
    learning curve (training against validation PR-AUC as the training set grows)
    comes from the same folds.
 3. Fit the chosen model, and its text-only twin, on the whole training split.
@@ -21,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from roi_engine.config.schema import IndustryConfig
-from roi_engine.ml.corpus import Example
+from roi_engine.ml.corpus import FOLDS, Example, fingerprint
 from roi_engine.ml.evaluation import (
     bootstrap,
     brier,
@@ -45,7 +46,6 @@ from roi_engine.ml.model import (
     make_rows,
 )
 
-FOLDS = 5
 CURVE = (0.1, 0.25, 0.5, 0.75, 1.0)
 
 
@@ -63,31 +63,47 @@ class _Set:
     examples: list[Example] = field(default_factory=list)
 
 
-def _set(examples: Sequence[Example]) -> _Set:
+def _set(examples: Sequence[Example], *, truth: bool = False) -> _Set:
+    """Rows, labels and template groups. Training and calibration fit the noisy labels,
+    as real labels are noisy; `truth` scores against the label each example was
+    written to have."""
     import numpy as np
 
     return _Set(
         make_rows([(e.industry, e.request, e.reply, e.behaviour) for e in examples]),
-        np.array([1 if e.label == "wrong" else 0 for e in examples]),
+        np.array([1 if (e.true_label if truth else e.label) == "wrong" else 0 for e in examples]),
         [f"{e.industry}:{e.reply_template}" for e in examples],
         list(examples),
     )
 
 
+def _fold_of(e: Example, group: str) -> int:
+    """The corpus fold; an example without one (a person's label) by a stable hash of
+    its group, so it stays in one fold."""
+    if e.fold is not None:
+        return e.fold
+    return int(hashlib.sha256(group.encode()).hexdigest(), 16) % FOLDS
+
+
 def _cv(
     cand: Candidate, data: _Set, encode: Encoder | None, fraction: float = 1.0
 ) -> dict[str, Any]:
-    """Grouped k-fold: mean validation PR-AUC (and training PR-AUC, for the curve)."""
+    """K-fold on the corpus's template folds: mean validation PR-AUC (and training
+    PR-AUC, for the curve)."""
     import numpy as np
-    from sklearn.model_selection import GroupKFold
 
     rng = np.random.default_rng(0)
     val, fit = [], []
-    for train_idx, val_idx in GroupKFold(FOLDS).split(np.zeros(len(data.y)), data.y, data.groups):
+    folds = np.array([_fold_of(e, g) for e, g in zip(data.examples, data.groups, strict=True)])
+    for k in range(FOLDS):
+        train_idx = np.flatnonzero(folds != k).tolist()
+        val_idx = np.flatnonzero(folds == k).tolist()
+        if not val_idx:
+            continue
         if fraction < 1.0:
             kept = sorted({data.groups[i] for i in train_idx})
             keep = set(rng.choice(kept, max(2, int(len(kept) * fraction)), replace=False))
-            train_idx = np.array([i for i in train_idx if data.groups[i] in keep])
+            train_idx = [i for i in train_idx if data.groups[i] in keep]
         y_train = data.y[train_idx]
         if y_train.min() == y_train.max():
             continue
@@ -229,7 +245,8 @@ def evaluate_test(
         if e.industry in model.industries:
             by_industry.setdefault(e.industry, []).append(e)
     for name, ex in sorted(by_industry.items()):
-        data = _set(ex)
+        data = _set(ex, truth=True)
+        noisy = _set(ex).y
         im = model.industries[name]
         raw, twin = model.raw(data.rows, encode)
         p = im.calibrator(raw)
@@ -258,6 +275,14 @@ def evaluate_test(
             "reliability": reliability(y, p),
             "intervals": intervals,
             "currency": configs[name].currency,
+            "labels": "true",
+            "against_noisy_labels": {
+                "pr_auc": pr_auc(noisy, p),
+                "brier": brier(noisy, p),
+                "per_class": {k: v for k, v in per_class(noisy, pred).items() if k != "confusion"},
+                "cascade": cascade(noisy, d, cost),
+            },
+            "fingerprint": fingerprint(ex),
         }
     return out
 

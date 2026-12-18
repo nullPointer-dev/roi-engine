@@ -78,7 +78,7 @@ def test_filters_sorting_and_paging(client: TestClient, seeded):
 
 def test_receipt(client: TestClient, seeded):
     r = client.get("/transactions/ok1").json()
-    assert (r["currency"], r["outcome"], r["config_version"]) == ("USD", "success", 5)
+    assert (r["currency"], r["outcome"], r["config_version"]) == ("USD", "success", 6)
     by_driver = {ln["driver"]: ln for ln in r["cost_lines"]}
     assert by_driver["agent_time"]["signal"] == "agent_minutes"  # the pool's driver signal
     rule = r["rule"]
@@ -111,7 +111,7 @@ def test_receipt(client: TestClient, seeded):
     )
     assert r["cost_to_serve"] == pytest.approx(r["infra"] + r["labour"])
     assert r["net_value"] == pytest.approx(r["outcome_value"] - r["cost_to_serve"])
-    assert r["lineage"][-1] == "ecommerce@v5" and len(r["config_hash"]) == 64
+    assert r["lineage"][-1] == "ecommerce@v6" and len(r["config_hash"]) == 64
     assert r["signals"]["cart_value"] == 100 and r["event_count"] == 1
     assert [h["seq"] for h in r["history"]] == [1]
     assert client.get("/transactions/nope").status_code == 404
@@ -144,12 +144,12 @@ def test_late_outcome_rescores_and_keeps_history(client: TestClient, seeded):
 
 
 def test_rescore_after_a_back_dated_config(client: TestClient, seeded):
-    v6 = (ROOT / "configs" / "ecommerce" / "v5.yaml").read_text()
-    v6 = v6.replace("version: 5", "version: 6").replace(
+    v7 = (ROOT / "configs" / "ecommerce" / "v6.yaml").read_text()
+    v7 = v7.replace("version: 6", "version: 7").replace(
         "{id: loop, outcome: looped, value: -10}", "{id: loop, outcome: looped, value: -30}"
     )
-    assert client.post("/configs", json={"name": "ecommerce", "yaml": v6}).status_code == 201
-    client.post("/configs/ecommerce/publish", json={"version": 6})
+    assert client.post("/configs", json={"name": "ecommerce", "yaml": v7}).status_code == 201
+    client.post("/configs/ecommerce/publish", json={"version": 7})
     out = client.post(
         "/rescore", params={"industry": "ecommerce", "from": "2026-11-01", "to": "2026-11-30"}
     ).json()
@@ -157,7 +157,7 @@ def test_rescore_after_a_back_dated_config(client: TestClient, seeded):
     assert out["after"]["value"] == pytest.approx(out["before"]["value"] - 20)
     loop = client.get("/transactions/loop").json()
     assert (loop["config_version"], loop["outcome_value"], loop["history"][0]["trigger"]) == (
-        6,
+        7,
         -30,
         "rescore",
     )

@@ -626,12 +626,24 @@
     },
     "JudgeConfig": {
       "additionalProperties": false,
-      "description": "The LLM judge for the classifier's uncertain band, through OpenRouter.",
+      "description": "The LLM judge for the classifier's uncertain band, through an OpenAI-compatible API\n(OpenRouter by default).",
       "properties": {
-        "model": {
-          "description": "OpenRouter model id.",
-          "title": "Model",
-          "type": "string"
+        "models": {
+          "description": "Model ids in order of preference: the first answers, the rest are fallbacks. An older config's single `model` is read as a one-item list.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Models",
+          "type": "array"
+        },
+        "batch_size": {
+          "default": 10,
+          "description": "Items judged in one request, all from one journey.",
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Batch Size",
+          "type": "integer"
         },
         "price_in": {
           "description": "Per million input tokens, in `currency`.",
@@ -674,7 +686,7 @@
         }
       },
       "required": [
-        "model",
+        "models",
         "price_in",
         "price_out"
       ],
@@ -795,6 +807,21 @@
         },
         "corpus": {
           "$ref": "#/$defs/CorpusSpec"
+        },
+        "expected_wrong_share": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 1,
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The share of the replies the classifier reads that are wrong in normal traffic. A business assumption, like a penalty: the classifier is trained on a balanced corpus and its probabilities are shifted to this prior.",
+          "title": "Expected Wrong Share"
         },
         "judge": {
           "anyOf": [

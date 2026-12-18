@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -162,9 +162,19 @@ class CorpusSpec(Strict):
 
 
 class JudgeConfig(Strict):
-    """The LLM judge for the classifier's uncertain band, through OpenRouter."""
+    """The LLM judge for the classifier's uncertain band, through an OpenAI-compatible API
+    (OpenRouter by default)."""
 
-    model: str = Field(description="OpenRouter model id.")
+    models: list[str] = Field(
+        min_length=1,
+        description=(
+            "Model ids in order of preference: the first answers, the rest are fallbacks. "
+            "An older config's single `model` is read as a one-item list."
+        ),
+    )
+    batch_size: int = Field(
+        default=10, ge=1, le=50, description="Items judged in one request, all from one journey."
+    )
     price_in: float = Field(ge=0, description="Per million input tokens, in `currency`.")
     price_out: float = Field(ge=0, description="Per million output tokens, in `currency`.")
     currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
@@ -173,6 +183,16 @@ class JudgeConfig(Strict):
         default_factory=dict,
         description="What a correct reply must do, by journey; `*` for any other journey.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_model(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "model" in data:
+            data = dict(data)
+            if "models" in data:
+                raise ValueError("give either model or models, not both")
+            data["models"] = [data.pop("model")]
+        return data
 
 
 class MLConfig(Strict):
@@ -192,6 +212,16 @@ class MLConfig(Strict):
         default=0.8, gt=0, le=1, description="Lowest precision allowed on automatic wrong calls."
     )
     corpus: CorpusSpec = Field(default_factory=CorpusSpec)
+    expected_wrong_share: float | None = Field(
+        default=None,
+        gt=0,
+        lt=1,
+        description=(
+            "The share of the replies the classifier reads that are wrong in normal traffic. "
+            "A business assumption, like a penalty: the classifier is trained on a balanced "
+            "corpus and its probabilities are shifted to this prior."
+        ),
+    )
     judge: JudgeConfig | None = None
 
 

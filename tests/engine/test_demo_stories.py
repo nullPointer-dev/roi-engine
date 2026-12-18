@@ -154,5 +154,5 @@ def test_ecommerce_uses_the_statements_numbers():
     assert {r.outcome_value for r in nov if r.outcome is Outcome.WRONG} == {-5.0}
     assert {r.outcome_value for r in nov if r.outcome is Outcome.LOOPED} <= {-10.0, -15.0}
     assert all(
-        r.config_version == 5 for r in nov
-    )  # v5 re-prices the earlier versions' transactions
+        r.config_version == 6 for r in nov
+    )  # v6 re-prices the earlier versions' transactions

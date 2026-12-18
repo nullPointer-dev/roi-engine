@@ -110,7 +110,7 @@ def evaluate(
     cost = [v.cost for v in verdicts if v is not None]
     jc = cc.cfg.classification.ml.judge
     return {
-        "model": jc.model,
+        "model": jc.models[0],
         "examples": len(test),
         "answered": int(answered.sum()),
         "judge": per_class(y[answered], jy[answered]),

@@ -1,0 +1,31 @@
+{
+  "chatbot": {
+    "no_written_outcome": 0,
+    "replies_read": 86503,
+    "share": 0.0451,
+    "version": 9,
+    "wrong": 3897
+  },
+  "ecommerce": {
+    "no_written_outcome": 248,
+    "replies_read": 2448,
+    "share": 0.0731,
+    "version": 6,
+    "wrong": 179
+  },
+  "hospital_admin": {
+    "no_written_outcome": 4,
+    "replies_read": 9283,
+    "share": 0.0121,
+    "version": 4,
+    "wrong": 112
+  },
+  "scale": 1.0,
+  "voice_agent": {
+    "no_written_outcome": 9,
+    "replies_read": 7088,
+    "share": 0.0231,
+    "version": 3,
+    "wrong": 164
+  }
+}

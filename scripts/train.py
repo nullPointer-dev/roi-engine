@@ -6,7 +6,7 @@
 For every text industry (its latest config uses the `sklearn` classifier and names
 `features.request`), a labelled corpus is generated from the config's templates and
 split by template into train, calibration and test. The candidates are compared by
-grouped cross-validation on the training split; the best is calibrated and
+cross-validation on the training split's template folds; the best is calibrated and
 thresholded per industry on the calibration split; the test split is scored once.
 The report goes to models/classifier_metrics.json (see docs/ml.md).
 """

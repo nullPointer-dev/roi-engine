@@ -1,0 +1,374 @@
+# E-commerce, reported in USD with the problem statement's own numbers:
+# about $1 of infra and labour to serve an add-to-cart, a $5 penalty for a wrong
+# outcome and a $10 penalty for a looped chat question.
+# v2: the loop penalty rises from $6 to $10, and the pins move to llm_pricing v7 and chat v2.
+# v3: the platform bill estimate rises from $5,000 to $5,600 a month, so a successful
+#     add-to-cart costs $1.00 to serve, as the statement says. Same effective date as v2,
+#     so it re-prices the same transactions.
+# v4: the classifier cascade. The config names what the classifier reads (the request in
+#     `turns`, behaviour after the reply in rephrased, asked_for_person, negative_reply and
+#     recontacted), what a person's check costs ($0.40) and the LLM judge for the uncertain
+#     band (model, prices, policies by journey). Labelled recipes gain that behaviour, the
+#     text pools gain templates for the training corpus, and signals gain plain-language
+#     labels. The demo generator now draws each transaction from its own random stream,
+#     which moves the simulated volumes, so the platform bill estimate is re-set from
+#     $5,600 to $5,130 a month to keep a successful add-to-cart at $1.00 to serve.
+#     Values and penalties are unchanged.
+# v5: question and answer pools are index-aligned, so answer i answers question i (two
+#     status answers re-ordered, one rewritten), for the same reason as chatbot v7.# v6: the judge moves to free models, asked in batches (three free models as
+#     fallbacks, `batch_size` 10, price 0). `expected_wrong_share` states how often a reply
+#     the classifier reads is wrong in normal traffic, from this simulation's mix. The text
+#     pools grow to about 100 reply templates (question and answer pools stay index-aligned),
+#     so the classifier's held-out test split has at least 20. Pricing is unchanged.
+version: 6
+effective_from: 2026-11-01
+extends: [_shared/llm_pricing@v7, _modalities/chat@v2]   # pinned versions
+label: E-commerce
+labels: {after_sale: After sale}
+signal_labels:
+  http_status: {noun: error code}
+  timeout: {noun: timed out, verb: time out}
+  abandoned: {noun: abandoned, verb: are abandoned}
+  item_mismatch: {noun: wrong item, verb: add the wrong item}
+  cart_updated: {noun: updated basket, verb: update the basket}
+  items_dropped: {noun: items dropped}
+  response_text: a reply
+  rephrased: {noun: rephrased request, verb: rephrase the request}
+  asked_for_person: {noun: request for a person, verb: ask for a person}
+  negative_reply: {noun: unhappy reply, verb: reply unhappily}
+  recontacted: {noun: repeat contact, verb: get in touch again}
+currency: USD
+locale: en-US
+timezone: Asia/Kolkata
+fx: {INR: 0.0119}                     # support payroll is in INR
+derive:
+  journey:                            # first match wins
+    - {value: purchase, when: {field: transaction_type, op: in, value: [add_to_cart, checkout]}}
+    - {value: after_sale, when: {field: transaction_type, op: eq, value: order_status}}
+transaction_types: [add_to_cart, checkout, order_status]
+channels: [web, app, chat, voice]
+outcomes:
+  custom_labels: {partial_success: success}
+classification:
+  rules:                              # ordered, first match wins
+    - id: server_error
+      outcome: errored
+      when: {any: [{field: http_status, op: gte, value: 500}, {field: timeout, op: eq, value: true}]}
+    - id: repeated_question
+      outcome: looped
+      when: {field: loop_score, op: gte, value: 0.85}
+    - id: unanswered
+      outcome: no_answer
+      when: {any: [{field: abandoned, op: eq, value: true}, {field: idle_closed, op: eq, value: true}]}
+    - id: item_mismatch
+      outcome: wrong
+      when: {field: item_mismatch, op: eq, value: true}
+    - id: partly_done
+      outcome: partial_success
+      when: {all: [{field: cart_updated, op: eq, value: true}, {field: items_dropped, op: gt, value: 0}]}
+    - id: cart_updated
+      outcome: success
+      when: {field: cart_updated, op: eq, value: true}
+    - id: answered
+      outcome: success
+      when: {field: response_text, op: exists}
+      verify_with_ml: true            # the classifier decides success vs wrong
+  ml:
+    wrong_classifier: sklearn
+    review_threshold: 0.6
+    features:
+      request: turns
+      behaviour: {rephrased: rephrased, escalated: asked_for_person, negative: negative_reply, recontacted: recontacted}
+    review_cost: 0.4
+    min_precision: 0.8
+    corpus: {size: 3000, label_noise: 0.04}
+    expected_wrong_share: 0.073       # simulated traffic: models/wrong_share.json
+    judge:
+      models: [nvidia/nemotron-3.5-super-vl:free, z-ai/glm-5.3:free, openrouter/free]   # free only
+      batch_size: 10
+      price_in: 0
+      price_out: 0
+      currency: USD
+      owner_team: platform
+      policies:
+        after_sale: "A correct reply gives this order's delivery status or date, or the action taken on it. A reply about another topic, or one that does not say where the order is, is wrong."
+        "*": "A correct reply answers the request asked, specifically. A reply about something else is wrong."
+  fallback: {outcome: no_answer, status: needs_review}
+cost_drivers:
+  - {name: platform, label: Platform, category: infra, type: allocated, pool: platform_monthly, owner_team: platform}
+  - {name: agent_time, label: Agent time, category: labour, type: allocated, pool: support_payroll, owner_team: support}
+cost_pools:
+  - {name: platform_monthly, label: Platform, category: infra, method: by_driver, driver_signal: compute_ms,
+     estimate_monthly: 5130, expected_volume: 5000, currency: USD}
+  - {name: support_payroll, label: Support payroll, category: labour, method: capacity, driver_signal: agent_minutes,
+     capacity_units: 5200, estimate_monthly: 41000, currency: INR}   # rate = bill / capacity; the rest is idle
+value_rules:                          # most specific match wins; "*" = any type
+  - {id: cart_margin, type: add_to_cart, outcome: success, value: "cart_value * 0.03"}
+  - {id: checkout_margin, type: checkout, outcome: success, value: "order_value * 0.05"}
+  - {id: status_answered, type: order_status, outcome: success, value: 0.5}
+  - {id: wrong, outcome: wrong, value: -5}          # the statement's $5
+  - {id: loop, outcome: looped, value: -10}         # the statement's $10
+  - {id: loop_voice, outcome: looped, channel: voice, value: -15}
+  - {id: errored, outcome: errored, value: -2}
+  - {id: unanswered, outcome: no_answer, value: -2}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}
+simulation:                           # demo data only: about 5k transactions a month
+  daily_volume: 165
+  weekend_factor: 1.25
+  hours: [8, 24]
+  modality: chat
+  channels: {web: 0.55, app: 0.45}
+  terminal_signals: {status: completed}
+  types:
+    add_to_cart:
+      share: 0.5
+      recipes:
+        added:
+          weight: 60
+          each_event: &cart {compute_ms: {normal: [260, 60], round: 0}, tokens_in: {normal: [2400, 500], round: 0}, tokens_out: {normal: [300, 80], round: 0}}
+          signals: {ai_turns: 1, cart_updated: true, cart_value: {lognormal: [4.1, 0.5], round: 2}}
+        added_with_help:
+          weight: 18
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, cart_updated: true, cart_value: {lognormal: [4.3, 0.5], round: 2}, agent_minutes: {normal: [2.5, 0.8], round: 1, min: 0.5}}
+        partly_added:
+          weight: 6
+          each_event: *cart
+          signals: {ai_turns: 1, cart_updated: true, items_dropped: 1, cart_value: {lognormal: [3.9, 0.5], round: 2}}
+        wrong_item:
+          weight: 7
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, item_mismatch: true, agent_minutes: {normal: [3, 1], round: 1, min: 0.5}}
+        abandoned:
+          weight: 6
+          each_event: *cart
+          signals: {ai_turns: 1, abandoned: true}
+        error:
+          weight: 3
+          each_event: *cart
+          signals: {ai_turns: 1, http_status: {choice: {500: 60, 503: 40}}}
+    checkout:
+      share: 0.3
+      recipes:
+        paid:
+          weight: 72
+          each_event: *cart
+          signals: {ai_turns: 1, cart_updated: true, order_value: {lognormal: [4.7, 0.5], round: 2}}
+        paid_with_help:
+          weight: 13
+          each_event: *cart
+          signals: {ai_turns: 1, escalated: true, cart_updated: true, order_value: {lognormal: [4.8, 0.5], round: 2}, agent_minutes: {normal: [2, 0.6], round: 1, min: 0.5}}
+        wrong_item: {weight: 5, each_event: *cart, signals: {ai_turns: 1, escalated: true, item_mismatch: true, agent_minutes: 3}}
+        abandoned: {weight: 7, each_event: *cart, signals: {ai_turns: 1, abandoned: true}}
+        error: {weight: 3, each_event: *cart, signals: {ai_turns: 1, timeout: true}}
+    order_status:
+      share: 0.2
+      channels: {chat: 0.75, voice: 0.25}
+      recipes:
+        answered:
+          weight: 62
+          turns: {pool: status_questions, count: [1, 2], tokens: {normal: [350, 80], round: 0}}
+          each_event: &chat {compute_ms: {normal: [180, 50], round: 0}, tokens_in: {normal: [3500, 700], round: 0}, tokens_out: {normal: [500, 120], round: 0}}
+          signals: {ai_turns: {uniform: [1, 2], round: 0}, response_text: {text: status_answers}, rephrased: {chance: 0.08}, asked_for_person: {chance: 0.06}, negative_reply: {chance: 0.05}, recontacted: {chance: 0.1}}
+          label: success
+        wrong_answer:
+          weight: 6
+          turns: {pool: status_questions, count: [1, 2], tokens: 350}
+          each_event: *chat
+          signals: {ai_turns: 1, response_text: {text: wrong_answers}, rephrased: {chance: 0.4}, asked_for_person: {chance: 0.3}, negative_reply: {chance: 0.35}, recontacted: {chance: 0.35}}
+          label: wrong
+        looped:
+          weight: 18
+          turns: {pool: status_questions, count: [2, 3], repeat: [2, 3], tokens: {normal: [350, 80], round: 0}}
+          each_event: *chat
+          signals: {ai_turns: 4, response_text: {text: status_answers}}
+        escalated:
+          weight: 8
+          turns: {pool: status_questions, count: [1, 2], tokens: 350}
+          each_event: *chat
+          signals: {ai_turns: 2, escalated: true, agent_minutes: {normal: [4, 1], round: 1}, response_text: {text: status_answers}}
+        unanswered: {weight: 4, turns: {pool: status_questions, count: [1, 1], tokens: 300}, each_event: *chat, signals: {ai_turns: 1}, terminal: false}
+        error: {weight: 2, each_event: *chat, signals: {ai_turns: 1, http_status: 502}}
+  texts:
+    status_questions:
+      - Where is my order {order} right now
+      - When will order {order} be delivered to my address
+      - My parcel tracking has not updated for three days
+      - Has order {order} been shipped yet or is it still packing
+      - Can you tell me the delivery date for my last order
+      - The courier says delivered but I have not received order {order}
+      - Why is my order {order} showing as delayed
+      - I want to know the status of the order I placed yesterday
+      - Is order {order} arriving this week
+      - The tracking for {order} says label created only
+      - Can you check where order {order} is
+      - My order {order} shows delivered to a neighbour
+      - How long until order {order} gets here
+      - Order {order} has been in transit for a week
+      - Was my order {order} sent with express delivery
+      - Did order {order} leave the warehouse
+      - order {order}??
+      - Part of order {order} arrived but the second box is missing. Is it coming separately?
+      - The label photo shows my postcode wrong. Is order {order} going to get lost?
+      - The courier left a card saying they missed me. How do I get order {order} now?
+      - I chose collection from a pickup point. Is order {order} there yet?
+      - My tracking now shows a different courier company. Did something go wrong with {order}?
+      - I preordered the headphones in order {order}. Do you know when they will actually ship?
+      - Order {order} is a birthday present and it has to be there by {day}. Will it make it?
+      - Do you deliver at the weekend? I am hoping order {order} could come on Saturday.
+      - Tracking says held at the depot. Why is it stuck there?
+      - Order {order} got rerouted according to the tracking page. Rerouted to where?
+      - The delivery photo for {order} shows a door I don't recognise.
+      - Does someone need to sign for order {order}? I will be at work all day.
+      - Hi there! Quick one, I ordered a lamp last Tuesday and have heard nothing since. Any news?
+      - It has been {days} days and order {order} still says processing. This is ridiculous.
+      - Is there a tracking number for {order}? The confirmation email did not include one.
+      - Customs is holding my parcel and asking for a fee. Is order {order} going to be released?
+      - I live in a building with a concierge. Was order {order} left at the front desk?
+      - Why does order {order} say delivery attempted when I was home all day?
+      - I requested redelivery for {order} yesterday. Is it confirmed?
+      - The tracking page shows order {order} as returned to sender. Why?
+      - Can you see whether the driver is close? I have to pop out soon.
+      - I moved house last week. Did order {order} go to the old address?
+      - Hello, could you tell me if order {order} is being sent by post or by courier? I need to know whether to expect it in the letterbox.
+      - I paid for next day delivery on {order} and it still has not come.
+      - Order {order} was supposed to arrive {day}. Nothing. What happened?
+      - Is the sofa in order {order} coming with a two person team? I need to book time off work.
+      - The parcel tracking jumps between countries and I am confused. Where is it actually?
+      - I placed two orders, {order} and another one a day later. Are they coming together?
+      - tracking stuck on out for delivery since yesterday morning
+      - Order {order} shows delivered at {time} but that is the middle of the night and nothing is here.
+      - The estimated delivery for {order} keeps moving back a day. Why?
+      - I live out in the countryside. Does the courier even come here, and when will {order} turn up?
+      - Order {order} was meant to go to my office. Can you confirm it is going there and not home?
+      - I got a text saying my parcel was damaged in transit. Is order {order} still coming?
+      - Sorry to bother you again, but the courier website shows no record of tracking number {id}.
+      - I bought it in the sale, order {order}, and I am still waiting. Is the sale backlog the reason?
+      - Can I change the delivery day for {order}? Actually first, when is it currently due?
+      - I added an extra item to {order} after paying. Did it ship with the rest?
+    status_answers:
+      - Order {order} left our warehouse today and should reach you in {days} days.
+      - Your order {order} is with the courier and is scheduled for delivery on {day}.
+      - Order {order} is packed and will be handed to the courier this evening.
+      - Order {order} was shipped this morning and arrives on {day}.
+      - Your parcel is at the local depot and goes out for delivery on {day}.
+      - I can see order {order} was delivered to the safe place you chose at {time}.
+      - Order {order} was delayed by weather and is now expected on {day}.
+      - Tracking for order {order} updated an hour ago; it arrives on {day}.
+      - Order {order} arrives on {day}; the courier will text you a time window.
+      - The label for {order} was created and the courier collects it today.
+      - Order {order} is at the regional sort centre and reaches you on {day}.
+      - The courier left {order} with your neighbour at number twelve at {time}.
+      - Order {order} is due in {days} days by standard delivery.
+      - Order {order} was held at customs and is released for delivery on {day}.
+      - Order {order} went by express and is out for delivery now.
+      - Order {order} left the warehouse this morning and arrives on {day}.
+      - Order {order} is on the van today and should reach you before {time}.
+      - Yes, order {order} shipped in two boxes. The second one left a day later and arrives on {day}.
+      - No, the courier routes by the full address, and order {order} is already at your local depot. It goes out on {day}.
+      - The courier will try order {order} again on {day}. If you miss that attempt too, it goes to the nearest pickup point for seven days.
+      - Order {order} reached your pickup point at {time} today. Bring the code from your email to collect it.
+      - Nothing is wrong. Order {order} was handed to a local partner for the last leg and is still due on {day}.
+      - The headphones in {order} ship as soon as the preorder stock lands, which is planned for {day}. You will get tracking the same day.
+      - It will. Order {order} is out for delivery now, ahead of {day}.
+      - Yes, order {order} is booked for Saturday delivery between nine and one.
+      - The depot was over capacity after the holiday weekend, so your parcel waited a day. It goes back out on {day}.
+      - Order {order} was sent through a different hub after a road closure. It is back on track for {day}.
+      - The photo shows order {order} left at the side gate of your building at {time}, which the driver marked as the safe place.
+      - Order {order} needs a signature because of its value. If nobody is home on {day}, it goes to the nearest pickup point instead.
+      - Your lamp has shipped and is with the courier now. Delivery is planned for {day}.
+      - Sorry for the wait. Order {order} was waiting on one item that came back into stock this morning, and it ships tonight.
+      - The tracking number for order {order} is {id}. It is with the courier and arrives on {day}.
+      - Order {order} is released as soon as the import fee is paid. After that it reaches you in about {days} days.
+      - Yes, order {order} was signed for by the front desk at {time} today.
+      - The driver logged a failed attempt on {order} at {time}, which looks like a mistake. I have booked a redelivery for {day} and flagged it with the courier.
+      - Your redelivery is confirmed. Order {order} goes back out on {day}.
+      - Order {order} came back because the courier could not get into your building. Once it reaches us on {day}, we resend it free of charge.
+      - The driver has your parcel on the van and expects to reach you around {time}.
+      - Order {order} has not been delivered yet. It is at the local depot, and I have redirected it to your new address for {day}.
+      - Order {order} is going by tracked post, so it will fit through your letterbox on {day}.
+      - Order {order} missed its next day slot because the courier's van broke down. It is first on the route on {day}, and I have refunded the express fee.
+      - Order {order} was sent to a neighbouring depot by mistake. It is on its way back and should reach you in {days} days.
+      - Yes, the sofa in order {order} comes with a two person crew. They will call a day ahead to confirm a slot on {day}.
+      - Your parcel arrived at the national hub from our overseas warehouse. It reaches your local depot tomorrow and you get it on {day}.
+      - They ship separately. Order {order} arrives on {day}, and your other order follows a day later.
+      - The driver ran out of time yesterday, so your parcel stayed on the van overnight. It is first on today's route and should reach you by {time}.
+      - Order {order} was scanned as delivered by mistake when it was loaded. It is actually out for delivery today.
+      - Order {order} has been pushed back twice because the courier is short of drivers in your area. It is now locked in for {day}.
+      - Yes, the courier covers your area on fixed days. Order {order} arrives on their next run on {day}.
+      - Order {order} is addressed to your office and arrives there on {day} during business hours.
+      - The outer box on order {order} was damaged, so the depot repacked it. It is back in transit and arrives on {day}.
+      - That tracking number goes live once the courier scans the parcel tonight. Your order still arrives on {day}.
+      - Yes, sale orders ship in the order they were placed. Order {order} leaves with the courier tomorrow and arrives in {days} days.
+      - Order {order} is currently due on {day}. You can move it to another day from the courier link in your text.
+      - The extra item was packed with the rest of order {order}, so everything arrives together on {day}.
+    wrong_answers:
+      - Your order has been cancelled and a refund will be issued.
+      - Our stores are open from nine to six every day.
+      - Order {order} cannot be found, please place a new order.
+      - You can change your password from the account page.
+      - Delivery is free on all orders above fifty dollars.
+      - Your subscription renews automatically next month.
+      - Gift cards cannot be used for marketplace items.
+      - Your account email has been updated.
+      - Returns must be started within thirty days.
+      - We have added the item to your wishlist.
+      - Our new collection launches on Friday.
+      - You can rate your purchase from the orders page.
+      - Price match requests are reviewed within a week.
+      - Your loyalty tier has been upgraded.
+      - Assembly service is not available in your area.
+      - This product is sold by a partner seller.
+      - Payment by cheque is no longer accepted.
+      - We do not have that size in stock.
+      - The chat is ending now, thank you.
+      - Our warehouse is closed on public holidays.
+      - You can see every order's progress under Orders in the app.
+      - Our help centre has a full guide to delivery times.
+      - Tracking details are always in your shipping confirmation email.
+      - For delivery questions, the courier's own website is usually the quickest place to look.
+      - Most orders arrive within the standard delivery window shown at checkout.
+      - I'd suggest checking the tracking link again later today.
+      - Delivery times vary by region and courier.
+      - Please allow up to ten working days before contacting us about a delivery.
+      - You can sign up for text alerts so you never miss an update.
+      - Our delivery FAQ covers most questions like this one.
+      - Our team will look into it and get back to you by email.
+      - Tracking can take up to two days to show the latest scan.
+      - If you have more questions about shipping, our phone line is open on weekdays.
+      - Order updates appear in your account once the courier shares them with us.
+      - To start a return, print the prepaid label from your account.
+      - We accept Visa, Mastercard, PayPal and Apple Pay.
+      - Your loyalty points balance is {n}.
+      - Our sizes run small, so we recommend ordering one size up.
+      - Our mobile app now has a dark mode in settings.
+      - Use code WELCOME10 for ten percent off your next purchase.
+      - Your refund was approved and should show on your statement within five days.
+      - This item is machine washable at thirty degrees.
+      - Our flagship store has moved to the new mall on the high street.
+      - You can unsubscribe from marketing emails in your preferences.
+      - We are hiring! Visit our careers page for open roles.
+      - Your review has been published, thank you for the feedback.
+      - That product is covered by a one year manufacturer warranty.
+      - Students get fifteen percent off with a valid student ID.
+      - We cannot change the payment method once an order is placed.
+      - Your newsletter preferences have been saved.
+      - The matching cushion covers are back in stock.
+      - Ticket {id} has been closed.
+      - Gift wrapping costs three dollars per item.
+      - Exchanges for a different colour are free of charge.
+      - Our recycling scheme takes back old electronics in store.
+      - Your card was declined, please try another payment method.
+      - Buy now, pay later is available on orders over a hundred dollars.
+      - The winter sale ends at midnight on Sunday.
+      - You can add a second delivery address in your address book.
+      - The user manual can be downloaded from the product page.
+      - Your account has been verified and two factor login is now on.
+      - Thanks for chatting! Is there anything else I can help you with today?
+  fills:
+    order: ["#40213", "#40876", "#41190", "#41532", "#42007", "#42388"]
+    day: [Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+    time: ["10:42", "13:05", "16:30", "18:12"]
+  actuals:
+    utilisation: {support_payroll: 0.86}
