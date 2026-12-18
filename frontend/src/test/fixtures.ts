@@ -403,7 +403,7 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
       chosen: "gbm(max_leaf_nodes=15)",
       examples: 587,
       templates: 19,
-      calibration: "platt",
+      calibration: "noisy_platt",
       lo: 0.15,
       hi: 0.72,
       pr_auc: { value: 0.89, low: 0.82, high: 0.95 },
@@ -416,7 +416,7 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
       expected_wrong_share: 0.045,
       roc_auc: { value: 0.96, low: 0.93, high: 0.98 },
       automatic_wrong: true,
-      precision_exact: { value: 1, low: 0.42, high: 1 },
+      precision_exact: { value: 0.97, low: 0.42, high: 1 },
       judge: {
         model: "judge/model-a",
         f1_wrong: 0.93,

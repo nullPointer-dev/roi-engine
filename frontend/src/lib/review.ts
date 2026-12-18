@@ -56,3 +56,11 @@ export function mistakeTitle(
 export function reviewChoices(lean: string): [string, string] {
   return [lean, lean === "success" ? "wrong" : "success"];
 }
+
+/** How the scores were calibrated, in words. */
+export function calibrationName(method: string): string {
+  if (method === "noisy_platt") return "Platt scaling with the label noise modelled";
+  if (method === "platt") return "Platt scaling";
+  if (method === "isotonic") return "isotonic calibration";
+  return `${method} calibration`;
+}

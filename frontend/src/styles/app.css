@@ -65,6 +65,8 @@
 .stats dt { font-size: var(--text-sm); color: var(--color-muted); }
 .stats dd { margin: 0; font-size: var(--text-xl); color: var(--color-ink); }
 .stats dd.words { font-family: var(--font-body); font-size: var(--text-md); }
+.statgroup + .statgroup { margin-top: var(--space-lg); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.statgroup h3 { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; max-width: none; color: var(--color-ink); margin: 0 0 var(--space-sm); }
 
 /* Tables: sentence-case heads, horizontal rules only */
 .tbl { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: var(--text-sm); }

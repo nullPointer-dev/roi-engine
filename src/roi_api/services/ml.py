@@ -50,8 +50,18 @@ def _exact(test: dict[str, Any]) -> dict[str, Any] | None:
     if not e or not e.get("interval"):
         return None
     tp, fp = e["true_positives"], e["false_positives"]
+    # the point estimate at the same share as the interval: the calls' hit rates on the
+    # wrong and the correct replies, mixed at the expected share
+    prior = test.get("expected_wrong_share")
+    hit = tp / e["wrong"] if e.get("wrong") else 0.0
+    false = fp / e["success"] if e.get("success") else 0.0
+    if prior is None:
+        value = tp / (tp + fp) if tp + fp else None
+    else:
+        num, den = prior * hit, prior * hit + (1 - prior) * false
+        value = num / den if den else None
     return {
-        "value": tp / (tp + fp) if tp + fp else None,
+        "value": value,
         "low": e["interval"][0],
         "high": e["interval"][1],
     }

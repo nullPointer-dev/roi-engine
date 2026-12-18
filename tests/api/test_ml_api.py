@@ -62,6 +62,14 @@ CLASSIFIER = {
         "ecommerce": {
             "examples": 575,
             "templates": 7,
+            "expected_wrong_share": 0.05,
+            "precision_wrong_exact": {
+                "interval": [0.31, 0.92],
+                "true_positives": 8,
+                "false_positives": 2,
+                "wrong": 10,
+                "success": 90,
+            },
             "pr_auc": 0.94,
             "brier": 0.05,
             "cascade": {
@@ -134,6 +142,11 @@ def test_ml_metrics_serve_the_classifier_with_intervals_and_the_judge(
     assert c["recall_wrong"] == {"value": 0.6, "low": None, "high": None}  # no interval
     assert c["misattributed_per_1000"]["high"] == 200.0 and c["currency"] == "USD"
     assert c["judge"]["agreement_in_band"] == 0.71 and c["judge"]["review_share"] == 0.1
+    # the exact figure's value is at the expected share, as its interval is: hit rates
+    # 8/10 and 2/90 mixed at 5% wrong, not the sample's 8 of 10
+    exact = c["precision_exact"]
+    assert exact["value"] == pytest.approx(0.05 * 0.8 / (0.05 * 0.8 + 0.95 * 2 / 90))
+    assert (exact["low"], exact["high"]) == (0.31, 0.92)
     assert body["judge_cost"] == pytest.approx(0.25)
     assert client.get("/ml/metrics", params={"industry": "chatbot"}).json()["classifier"] is None
 

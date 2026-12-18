@@ -19,6 +19,7 @@ import { count, money, NO_SCALE, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import { inline, label, outcomeMark, OUTCOMES } from "../lib/labels";
 import {
+  calibrationName,
   cmShade,
   costliest,
   hardest,
@@ -66,45 +67,50 @@ function NoModel() {
 function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
   const g = useGlobal();
   const loc = g.money.locale;
-  const e = query.data?.evaluation;
   return (
     <Panel
       id="who"
       title={`Who decided ${month}’s outcomes`}
-      note={
-        e ? `Held-out test set of ${count(e.transactions, loc)} labelled transactions` : undefined
-      }
+      note={`How ${month}’s transactions were decided, then how often the whole chain is right on transactions held out from training`}
     >
       <Region query={query} what="Metrics" skeleton={<SkeletonBlock lines={3} />}>
         {(m) => {
           const total = Object.values(m.decided_by).reduce((s, n) => s + n, 0);
           const share = (k: string) =>
             percent(total ? (m.decided_by[k] ?? 0) / total : 0, loc, { digits: 1 });
+          const e = m.evaluation;
           return (
-            <StatRow
-              items={[
-                ...(m.evaluation
-                  ? [
-                      {
-                        label: "Accuracy",
-                        value: percent(m.evaluation.accuracy, loc, { digits: 1 }),
-                      },
-                      { label: "Macro F1", value: two(m.evaluation.macro_f1, loc) },
-                    ]
-                  : []),
-                { label: "Decided by a rule", value: share("rule") },
-                { label: "Decided by the classifier", value: share("ml") },
-                { label: "Decided by the judge", value: share("judge") },
-                { label: "Decided by a person", value: share("human") },
-                ...(m.decided_by.fallback
-                  ? [{ label: "Left to the fallback", value: share("fallback") }]
-                  : []),
-                {
-                  label: "The judge’s own cost",
-                  value: money(m.judge_cost, g.money, { scale: NO_SCALE }),
-                },
-              ]}
-            />
+            <>
+              <section className="statgroup" aria-label={`${month}’s transactions`}>
+                <h3>{`${month}’s transactions, ${count(total, loc)} decided`}</h3>
+                <StatRow
+                  items={[
+                    { label: "Decided by a rule", value: share("rule") },
+                    { label: "Decided by the classifier", value: share("ml") },
+                    { label: "Decided by the judge", value: share("judge") },
+                    { label: "Decided by a person", value: share("human") },
+                    ...(m.decided_by.fallback
+                      ? [{ label: "Left to the fallback", value: share("fallback") }]
+                      : []),
+                    {
+                      label: "The judge’s own cost",
+                      value: money(m.judge_cost, g.money, { scale: NO_SCALE }),
+                    },
+                  ]}
+                />
+              </section>
+              {e ? (
+                <section className="statgroup" aria-label="Held-out test set">
+                  <h3>{`Held-out test set, ${count(e.transactions, loc)} labelled transactions`}</h3>
+                  <StatRow
+                    items={[
+                      { label: "Accuracy", value: percent(e.accuracy, loc, { digits: 1 }) },
+                      { label: "Macro F1", value: two(e.macro_f1, loc) },
+                    ]}
+                  />
+                </section>
+              ) : null}
+            </>
           );
         }}
       </Region>
@@ -217,7 +223,8 @@ function Classifier({ query }: { query: MetricsQuery }) {
           if (k.roc_auc) rows.push(["ROC-AUC, any share of wrong replies", k.roc_auc, num]);
           rows.push(
             [`PR-AUC at ${prior(k, loc)} wrong`, k.pr_auc, num],
-            ["Precision of its automatic wrong calls", k.precision_wrong, num],
+            // the exact interval, as in the note: it holds even when no success was called wrong
+            ["Precision of its automatic wrong calls", k.precision_exact ?? k.precision_wrong, num],
             ["Recall of wrong replies, on its own", k.recall_wrong, num],
             ["Decided without the judge or a person", k.automatic, share],
             ["Brier score, lower is better calibrated", k.brier, num],
@@ -254,7 +261,7 @@ function Classifier({ query }: { query: MetricsQuery }) {
                 </tbody>
               </table>
               <p className="note">
-                {`It calls a reply a success below ${num(k.lo)} and ${k.automatic_wrong === false ? "never wrong on its own" : `wrong from ${num(k.hi)}`} (${k.calibration === "platt" ? "Platt" : "isotonic"} calibration, thresholds set from this industry’s values and penalties at ${prior(k, loc)} wrong); the band between goes to the judge.`}
+                {`It calls a reply a success below ${num(k.lo)} and ${k.automatic_wrong === false ? "never wrong on its own" : `wrong from ${num(k.hi)}`} (${calibrationName(k.calibration)}, thresholds set from this industry’s values and penalties at ${prior(k, loc)} wrong); the band between goes to the judge.`}
                 {j
                   ? ` With ${j.model} judging the band, ${share(j.automatic_with_judge)} is decided without a person${j.accuracy_with_judge != null ? ` at ${share(j.accuracy_with_judge)} accuracy` : ""}, and ${share(j.review_share)} goes to review, where the judge and the classifier disagree.`
                   : " With no judge, the band goes to review."}

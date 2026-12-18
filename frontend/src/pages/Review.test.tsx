@@ -41,11 +41,15 @@ describe("review", () => {
     serve();
     renderApp("/review?industry=alpha_ops&period=2026-11");
     const who = await screen.findByRole("region", { name: "Who decided November’s outcomes" });
-    await within(who).findByText("94.3%");
-    expect(within(who).getByText("Decided by the judge")).toBeInTheDocument();
-    expect(within(who).getByText("4.9%")).toBeInTheDocument(); // 49 of 1,000
-    expect(within(who).getByText("The judge’s own cost")).toBeInTheDocument();
-    expect(within(who).getByText("₹1,870.00")).toBeInTheDocument();
+    // two labelled groups: the month's live counts, and the held-out accuracy
+    const held = await within(who).findByRole("region", { name: "Held-out test set" });
+    expect(within(held).getByText("94.3%")).toBeInTheDocument();
+    const live = within(who).getByRole("region", { name: "November’s transactions" });
+    expect(within(live).getByText("Decided by the judge")).toBeInTheDocument();
+    expect(within(live).getByText("4.9%")).toBeInTheDocument(); // 49 of 1,000
+    expect(within(live).getByText("The judge’s own cost")).toBeInTheDocument();
+    expect(within(live).getByText("₹1,870.00")).toBeInTheDocument();
+    expect(within(live).queryByText("Accuracy")).toBeNull();
     // the headline is the automatic calls' precision on simulated traffic, with its interval
     const clf = screen.getByRole("region", {
       name: "With about 4.5% of replies wrong, as in normal traffic, the classifier’s automatic wrong calls are right 88% of the time (85% to 91%)",
@@ -54,6 +58,11 @@ describe("review", () => {
       within(clf).getByRole("rowheader", { name }).closest("tr")!.textContent!.replace(/\s+/g, " ");
     expect(row("PR-AUC at 4.5% wrong")).toContain("0.890.82 to 0.95");
     expect(row("ROC-AUC, any share of wrong replies")).toContain("0.96");
+    // the test split's precision carries its exact interval, the same one the note gives
+    expect(row("Precision of its automatic wrong calls")).toContain("0.970.42 to 1.00");
+    expect(
+      within(clf).getByText(/Platt scaling with the label noise modelled/),
+    ).toBeInTheDocument();
     // the source is named: simulated traffic first, the test split's exact interval second
     expect(
       within(clf).getByText(
