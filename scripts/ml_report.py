@@ -75,33 +75,80 @@ def check_cell(c: dict[str, Any]) -> str:
 
 
 def candidates_table(rows: list[dict[str, Any]], chosen: str) -> str:
-    """The selection: mean over the 5 fold means, the K-fold SE, the paired difference
-    from the best eligible and its SE, their ratio (within one SE when 1 or less), and
-    the nested precision check per industry. Older reports (before the check) have no
-    check columns."""
+    """The selection: the mean over the 5 fold means, the K-fold SE, the paired
+    difference from the best and its SE, their ratio (within one SE at 1 or less), the
+    noisy-label mean beside it when the report has it, and the nested precision check
+    per industry (for the record) when the report has it."""
+    noisy = any(r.get("noisy_mean") is not None for r in rows)
     checked = all("precision_check" in r for r in rows)
     names = sorted(rows[0]["precision_check"]) if checked and rows else []
     head = "| Learner | Features | Setting | PR-AUC, mean ± SE | Behind the best ± SE | Ratio |"
     rule = "|---|---|---|---|---|---|"
+    if noisy:
+        head += " Against noisy labels |"
+        rule += "---|"
     if checked:
-        head += "".join(f" {n} precision |" for n in names) + " Eligible |"
-        rule += "---|" * (len(names) + 1)
+        head += "".join(f" {n} nested precision |" for n in names)
+        rule += "---|" * len(names)
     head += " Training PR-AUC (gap) | Seconds |"
     rule += "---|---|"
     out = [head, rule]
     for r in sorted(rows, key=lambda r: -r["mean"]):
-        mark = " **(chosen)**" if r["candidate"] == chosen else ""
         ratio = r["diff_from_best"] / r["diff_se"] if r["diff_se"] > 0 else 0.0
+        if r["candidate"] == chosen:
+            mark = " **(chosen)**"
+        elif r["kind"] != "rules_only" and ratio <= 1:
+            mark = " (within one SE)"
+        else:
+            mark = ""
         line = (
             f"| {kind_name(r['kind'])}{mark} | {r['features'] or 'behaviour'} | {setting(r)} | "
             f"{r['mean']:.4f} ± {r['se']:.4f} | {r['diff_from_best']:.4f} ± {r['diff_se']:.4f} | "
             f"{ratio:.2f} |"
         )
+        if noisy:
+            line += f" {f3(r.get('noisy_mean'))} |"
         if checked:
             line += "".join(f" {check_cell(r['precision_check'][n])} |" for n in names)
-            line += f" {'yes' if r['eligible'] else 'no'} |"
         line += f" {f3(r['train_pr_auc'])} ({r['gap']:+.3f}) | {r['seconds']:.0f} |"
         out.append(line)
+    return "\n".join(out)
+
+
+def switch_table(cal: dict[str, Any], test: dict[str, Any]) -> str:
+    """Per industry: the chosen model's nested check and what it switched."""
+    out = [
+        "| Industry | Wrong share | Nested precision at the share (right / calls) | Nested recall | Minimum | Automatic wrong calls | lo | hi |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for name, c in sorted(cal.items()):
+        n = c.get("nested") or {}
+        prec = n.get("precision")
+        on = c.get("automatic_wrong_switch", "on")
+        hi = f2(c["hi"]) if c.get("automatic_wrong") else "none"
+        out.append(
+            f"| {name} | {pct1(c['expected_wrong_share'])} | "
+            f"{f2(prec)} ({n.get('right_calls', 0):,} / {n.get('calls', 0):,}) | "
+            f"{f2(n.get('recall'))} | {f2(n.get('min_precision'))} | {on} | {f3(c['lo'])} | {hi} |"
+        )
+    return "\n".join(out)
+
+
+def cap_table(cal: dict[str, Any], test: dict[str, Any]) -> str:
+    """The noise cap per industry, beside the chosen model's test-split PR-AUC against
+    the noisy and the true labels."""
+    out = [
+        "| Industry | Wrong share π | Label noise ρ | Cap on PR-AUC against noisy labels | Test PR-AUC against noisy labels | Against true labels |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, c in sorted(cal.items()):
+        pi, rho = c["expected_wrong_share"], c["label_noise"]
+        cap = pi * (1 - rho) / (pi * (1 - rho) + (1 - pi) * rho)
+        t = test.get(name, {})
+        noisy = t.get("against_noisy_labels", {}).get("pr_auc")
+        out.append(
+            f"| {name} | {pct1(pi)} | {pct(rho)} | {f3(cap)} | {f3(noisy)} | {f3(t.get('pr_auc'))} |"
+        )
     return "\n".join(out)
 
 
@@ -352,6 +399,34 @@ def old_vs_new(old: dict[str, Any], new: dict[str, Any]) -> str:
     return "\n".join(out)
 
 
+def noise_err(cal: dict[str, Any]) -> str:
+    rho = next(iter(cal.values()), {}).get("label_noise", 0.0)
+    return f"±{(rho * 150) ** 0.5:.1f}"
+
+
+def gate_figures() -> dict[str, Any]:
+    """The run where the nested check gated the choice (not adopted)."""
+    runs = ROOT / "docs" / "measurements" / "step4c" / "runs"
+    clf = runs / "fixed-rule-classifier_metrics.json"
+    met = runs / "fixed-rule-metrics.json"
+    if not clf.exists():
+        return dict.fromkeys(
+            ("gate_passed", "gate_total", "gate_chosen", "gate_mean", "gate_em_misses"), "n/a"
+        )
+    g = json.loads(clf.read_text())
+    m = json.loads(met.read_text()) if met.exists() else {}
+    chosen = next(c for c in g["candidates"] if c["candidate"] == g["chosen"])
+    return {
+        "gate_passed": sum(bool(c.get("eligible")) for c in g["candidates"]),
+        "gate_total": len(g["candidates"]),
+        "gate_chosen": g["chosen"],
+        "gate_mean": f"{chosen['mean']:.3f}",
+        "gate_em_misses": sum(
+            bool(v.get("checks", {}).get("em", {}).get("misses")) for v in m.values()
+        ),
+    }
+
+
 def main() -> None:
     r = load("classifier_metrics.json")
     judge = load("judge_metrics.json")
@@ -393,6 +468,10 @@ def main() -> None:
         else "n/a",
         old_vs_new=old_vs_new(old, r),
         old_candidates=candidates_table(old["candidates"], old["chosen"]) if old else "n/a",
+        cap_table=cap_table(cal, test),
+        switch_table=switch_table(cal, test),
+        noise_err=noise_err(cal),
+        **gate_figures(),
         curve=curve_table(r["learning_curve"]),
         calibration=calibration_table(cal, test),
         results=results_table(test),
@@ -491,9 +570,12 @@ pairs differs by at most {parity_gap} (`scripts/check_embedding_parity.py`).
 
 Every candidate (L2 logistic regression at three strengths and two regularised
 gradient-boosting settings, on each feature set, with behaviour rules as a reference)
-was scored on the **training split only**: the training split drawn 3 times, each cut
-by the same 5 template folds.
+was fitted on the noisy labels and scored on the **training split only**: the training
+split drawn 3 times, each cut by the same 5 template folds.
 
+- **Against the true labels.** Each fold is scored against the true labels, the
+  audited labels the thresholds and the test split already use (see below for why not
+  the noisy ones). The noisy-label scores are kept beside them for the record.
 - **Per industry, then averaged.** In each fold, PR-AUC (wrong as the positive class)
   is computed for each industry separately, at that industry's expected wrong share,
   and the fold's score is the mean over industries. Deployment never ranks one
@@ -503,23 +585,19 @@ by the same 5 template folds.
   templates, so their scores are not independent: they are averaged within the fold,
   and differences are paired over the {folds} fold means, with the K-fold standard
   error sd / sqrt({folds}) (ESL section 7.10).
-- **A precision check that can fail, applied first.** For each fold, the calibrator
-  and thresholds are fitted, as training fits them, on the other folds' out-of-fold
-  scores, then applied to the fold. The automatic wrong calls, pooled over folds and
-  draws and weighted to the expected share, must reach each industry's minimum
-  precision in every industry. An industry with no automatic wrong calls passes. The
-  text-only guard is left out of this check, so it is, if anything, stricter than
-  deployment.
 
-Among the candidates that pass, the **one-standard-error rule** (Hastie, Tibshirani and
-Friedman, *The Elements of Statistical Learning*, section 7.10) takes the simplest
-whose paired difference from the best is within one standard error of that difference
-(a ratio of 1 or less). Simplest means feature set A before A+X, B, D and C; logistic
-regression before boosting; stronger regularisation, fewer leaves and fewer iterations
-first. A cross-encoder (A+X or D) must also beat the best candidate without one by more
-than one standard error, because it costs memory and time at scoring; here {cross_note}.
+The **one-standard-error rule** (Hastie, Tibshirani and Friedman, *The Elements of
+Statistical Learning*, section 7.10) runs over every candidate (behaviour rules are
+never chosen) and takes the simplest whose paired difference from the best is within
+one standard error of that difference (a ratio of 1 or less). Simplest means feature
+set A before A+X, B, D and C; logistic regression before boosting; stronger
+regularisation, fewer leaves and fewer iterations first. A cross-encoder (A+X or D)
+must also beat the best candidate without one by more than one standard error, because
+it costs memory and time at scoring; here {cross_note}.
 
-The best eligible candidate by mean is `{best}`, and the rule chose **{chosen}**.
+The best by mean is `{best}`, and the rule chose **{chosen}**. The nested precision
+columns are the check below, computed for every candidate for the record; it does not
+take part in the choice.
 
 {candidates}
 
@@ -530,6 +608,40 @@ a candidate fits the templates it has seen better than new ones.
 training templates):
 
 {curve}
+
+### Why against the true labels
+
+At an industry's wrong share π, symmetric label noise ρ caps PR-AUC against the noisy
+labels. Among the truly wrong replies a perfect ranker puts first, a share ρ carry a
+success label, and at a low share they outweigh the rest, so precision there is at most
+
+π(1 − ρ) / (π(1 − ρ) + (1 − π) ρ)
+
+and PR-AUC sits near that cap whatever the ranking does at the top. Precision at π
+depends on nothing else: under the cap the metric barely sees the false calls that
+decide it. The chosen model on the test split:
+
+{cap_table}
+
+Why not a noise-corrected estimate instead: correcting for noise means subtracting the
+expected number of flipped labels among the top-ranked replies, and that count has a
+standard error of about √(ρ × TP) false calls ({noise_err} at 150 right calls and the
+corpus's noise). At a 1.2% share, precision turns on single false calls, so the
+correction's own error is larger than the differences it would have to rank.
+
+### Automatic wrong calls, per industry
+
+Thresholds chosen on a pool do not always hold on wording the pool never saw. The
+**nested precision check** measures it: for each training fold, the calibrator and
+thresholds are fitted as training fits them on the other folds' out-of-fold scores,
+then applied to the fold, and the automatic wrong calls are pooled over the folds and
+the draws, weighted to the expected share. It is not part of the choice. For the chosen
+model it is the switch: where its nested precision is below the minimum, that industry
+makes **no automatic wrong calls** (every reply that leans wrong goes to the judge or a
+person) and lo is re-chosen for that, so it stays cost-optimal; where it passes, the
+thresholds chosen on the full pool stand. The text-only guard is left out of the check.
+
+{switch_table}
 
 ## The first Step 4c selection, and why the rule changed
 
@@ -546,8 +658,17 @@ The cause was the rule, not the candidate. It scored one PR-AUC over all industr
 examples together, which rewards ranking one industry's replies against another's,
 something deployment never does; it took the standard error over 15 draw-and-fold
 scores that share their held-out templates, which understates it; and its precision
-check could not fail. We fixed the rule (above) and accepted what it chose, rather
-than overriding the choice. The first selection, as it was scored then
+check could not fail. Scored against the noisy labels, it also could not see the
+difference at the top of the ranking (above). We fixed the rule and accepted what it
+chose, rather than overriding the choice.
+
+A first fix made the nested precision check a gate on the choice, with an industry
+without automatic wrong calls counting as a pass. Only {gate_passed} of
+{gate_total} candidates passed it, and the rule chose `{gate_chosen}` (PR-AUC
+{gate_mean} against the noisy labels), which passed by making no automatic wrong calls
+at all; on simulated traffic EM then missed the true share in {gate_em_misses} of 4
+industries (`runs/fixed-rule-*`). It was not adopted: the check became the per-industry
+switch instead. The first selection, as it was scored then
 (`docs/measurements/step4c/runs/C-chosen-classifier_metrics.json`):
 
 {old_candidates}

@@ -4,23 +4,26 @@ The order is the method's guarantee:
 1. Generate each text industry's corpus (`corpus.generate`), split by template. The
    training split is drawn three times (three seeds); calibration and test once.
 2. On the **training split only**, every candidate is scored by repeated
-   cross-validation: the 3 draws times the corpus's 5 template folds. In each fold
-   PR-AUC is computed **per industry**, at that industry's expected wrong share, and
-   the fold's score is their mean: deployment never ranks one industry's replies
-   against another's, since each has its own calibrator and thresholds. The draws
-   share each fold's held-out templates, so they are averaged within the fold and the
-   standard error is the K-fold one over the 5 fold means (sd / sqrt 5); the folds are
-   the same for every candidate, so differences are paired.
-   A **nested precision check** comes first: per fold, the calibrator and thresholds
-   are fitted on the other folds' out-of-fold scores and applied to the fold; the
-   automatic wrong calls, pooled over folds and draws at the expected share, must reach
-   `min_precision` in every industry (an industry with no automatic calls passes).
-   Among the candidates that pass, the **one-standard-error rule** (Hastie, Tibshirani
-   and Friedman, *The Elements of Statistical Learning*, section 7.10) takes the
-   simplest whose paired difference from the best is within one standard error of
-   that difference. A cross-encoder must beat the best candidate without one by more
-   than one standard error to be considered at all, because it costs memory and time
-   at scoring. (Sets AX and D carry it.)
+   cross-validation: the 3 draws times the corpus's 5 template folds. Candidates are
+   fitted on the noisy labels and **scored against the true labels** (the audited
+   labels thresholds and the test split use): at a low wrong share, label noise caps
+   PR-AUC against noisy labels (`noise_cap`) and hides the false calls at the top of the
+   ranking. In each fold PR-AUC is computed **per industry**, at that industry's
+   expected wrong share, and the fold's score is their mean: deployment never ranks
+   one industry's replies against another's. The draws share each fold's held-out
+   templates, so they are averaged within the fold and the standard error is the
+   K-fold one over the 5 fold means (sd / sqrt 5), paired across candidates. The
+   **one-standard-error rule** (Hastie, Tibshirani and Friedman, *The Elements of
+   Statistical Learning*, section 7.10) takes the simplest candidate whose paired
+   difference from the best is within one standard error of that difference. A
+   cross-encoder must beat the best candidate without one by more than one standard
+   error to be considered at all, because it costs memory and time at scoring. (Sets
+   AX and D carry it.)
+   A **nested precision check** is computed for every candidate but never chooses:
+   per fold, the calibrator and thresholds are fitted on the other folds' out-of-fold
+   scores and applied to the fold, and the automatic wrong calls are pooled over folds
+   and draws at the expected share. For the chosen model it is the per-industry switch
+   for automatic wrong calls (step 4).
 3. Fit the chosen model, and its text-only twin, on the first draw's training split.
 4. **Cross-fitted calibration**, per industry, on a pool of scores no model trained on
    the scored template produced: out-of-fold scores on the training split (the 5
@@ -31,6 +34,8 @@ The order is the method's guarantee:
    inside the likelihood gives the clean probability without clipping; shift to the
    expected wrong share, and choose the thresholds on the pool's out-of-fold scores
    against the true labels (the audited sample's part), weighted to the expected share.
+   Where the chosen model's nested precision falls below `min_precision`, that
+   industry makes no automatic wrong calls, and only lo is chosen.
 5. Score the **test split once**, at the end, against its true labels and at each
    industry's expected wrong share, with cluster-bootstrap intervals.
 """
