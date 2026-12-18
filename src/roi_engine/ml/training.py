@@ -734,7 +734,7 @@ def evaluate_test(
         if twin_p is not None:
             plain = decisions(p, None, t)
             guard_blocked = int(((plain >= 0) & (d == -1)).sum())
-        cas = cascade(y, d, cost, w)
+        cas = cascade(y, d, cost, w, lean=pred)
         tp, fp = int(((d == 1) & (y == 1)).sum()), int(((d == 1) & (y == 0)).sum())
         exact = precision_at_share(tp, int((y == 1).sum()), fp, int((y == 0).sum()), im.prior)
         classes = per_class(y, pred)

@@ -153,10 +153,16 @@ def leanings(p: Any, twin: Any | None, t: Thresholds, twin_prime: Any | None = N
     return out
 
 
-def cascade(y: Any, d: Any, costs: Costs, w: Any = None) -> dict[str, Any]:
+def cascade(y: Any, d: Any, costs: Costs, w: Any = None, lean: Any | None = None) -> dict[str, Any]:
     """What the automatic calls get right and wrong, and the money their mistakes
     misattribute (each mistake swaps a success's value for a penalty or back). With
-    weights `w`, every share and the money per 1,000 are at the weights' prior."""
+    weights `w`, every share and the money per 1,000 are at the weights' prior.
+
+    With `lean` (the outcome each reply is booked with, `leanings`), a second figure
+    also counts the band: a reply in the band is booked provisionally the way the
+    classifier leans until the judge or a person decides, so its leaning's mistakes
+    misattribute money in the meantime. Switching automatic calls off moves replies into
+    the band, which lowers the first figure but not necessarily the second."""
     import numpy as np
 
     y, d = np.asarray(y), np.asarray(d)
@@ -172,6 +178,14 @@ def cascade(y: Any, d: Any, costs: Costs, w: Any = None) -> dict[str, Any]:
     mistakes = auto & (d != y)
     misattributed = float((np.asarray(costs.false_wrong) * w)[mistakes].sum())
     n = len(y)
+    extra: dict[str, Any] = {}
+    if lean is not None:
+        booked_wrong = np.where(auto, d, np.asarray(lean)) != y
+        with_band = float((np.asarray(costs.false_wrong) * w)[booked_wrong].sum())
+        extra = {
+            "misattributed_with_band": with_band,
+            "misattributed_with_band_per_1000": with_band / total * 1000 if total else 0.0,
+        }
     return {
         "transactions": n,
         "automatic": float(w[auto].sum()) / total if total else 0.0,
@@ -181,6 +195,7 @@ def cascade(y: Any, d: Any, costs: Costs, w: Any = None) -> dict[str, Any]:
         "recall_wrong": share(called_wrong, y == 1),
         "misattributed": misattributed,
         "misattributed_per_1000": misattributed / total * 1000 if total else 0.0,
+        **extra,
     }
 
 

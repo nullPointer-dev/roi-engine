@@ -521,6 +521,16 @@ def test_cascade_counts_automatic_calls_and_the_money_mistakes_misattribute():
     assert c["automatic"] == pytest.approx(4 / 6) and c["band"] == pytest.approx(2 / 6)
     assert c["precision_wrong"] == 0.5 and c["recall_wrong"] == pytest.approx(1 / 3)
     assert c["misattributed"] == 30.0  # two mistakes, each swaps +10 for -5
+    assert "misattributed_with_band" not in c
+    # with the band's leanings: the wrong reply in the band leans success (a third
+    # mistake, booked until someone decides), the correct one leans success (right)
+    lean = np.array([1, 0, 1, 0, 0, 0])
+    b = cascade(y, d, costs_of([10.0] * 6, [-5.0] * 6, 1), lean=lean)
+    assert b["misattributed"] == 30.0 and b["misattributed_with_band"] == 45.0
+    assert b["misattributed_with_band_per_1000"] == pytest.approx(45.0 / 6 * 1000)
+    # every call off: nothing automatic misattributes, but the leanings still do
+    off = cascade(y, np.full(6, -1), costs_of([10.0] * 6, [-5.0] * 6, 1), lean=lean)
+    assert off["misattributed"] == 0.0 and off["misattributed_with_band"] == 45.0
 
 
 def test_decisions_need_the_text_only_twin_to_agree():

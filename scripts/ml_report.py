@@ -215,15 +215,17 @@ def confusion_table(test: dict[str, Any]) -> str:
 
 def money_table(test: dict[str, Any]) -> str:
     out = [
-        "| Industry | Misattributed by automatic mistakes, per 1,000 replies at the expected share | 95% interval |",
-        "|---|---|---|",
+        "| Industry | Misattributed by automatic mistakes, per 1,000 replies at the expected share | 95% interval | With the band's leanings too, per 1,000 |",
+        "|---|---|---|---|",
     ]
     for name, t in test.items():
         cur = t["currency"]
         lohi = t["intervals"]["misattributed_per_1000"]
+        band = t["cascade"].get("misattributed_with_band_per_1000")
         out.append(
             f"| {name} | {money(t['cascade']['misattributed_per_1000'], cur)} | "
-            f"{money(lohi[0], cur) + ' to ' + money(lohi[1], cur) if lohi else 'n/a'} |"
+            f"{money(lohi[0], cur) + ' to ' + money(lohi[1], cur) if lohi else 'n/a'} | "
+            f"{money(band, cur) if band is not None else 'n/a'} |"
         )
     return "\n".join(out)
 
@@ -751,7 +753,11 @@ test successes and none called wrong, the false-positive rate could still be abo
 which at a share of 1 to 7% wrong is a real loss of precision.
 
 **Money misattributed.** Each automatic mistake books a success's value as a penalty, or
-the reverse.
+the reverse. A reply in the band is booked provisionally the way the classifier leans
+until the judge or a person decides, so the last column also counts the leanings'
+mistakes: money booked wrong before anyone looks. Switching automatic calls off lowers
+the first figure but moves those replies into the band, where the second still counts
+them.
 
 {money}
 
