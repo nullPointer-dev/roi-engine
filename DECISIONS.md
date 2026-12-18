@@ -747,3 +747,31 @@ hospital_admin's band figure falls most, from 5,820 to 103. The Step 4b artefact
 - **Why:** chatbot's band stays large until the judge clears it. In November, all 266 of Orders' wrong outcomes are provisional leanings, which matches order_answers#13 leaning wrong in the band.
 
 **Speed.** On the deploy image (`docker run -m 512m --cpus 0.1`), `/roi/flows` answers warm in 0.6 s for chatbot and 0.8 s for ecommerce (`docs/measurements/deploy-step6.txt`). That is under Compare's 2.2 s, so nothing is precomputed.
+
+## Part B, step 7: Live mode
+
+**One shared simulator per industry, through the normal ingest path.** `GET /stream?industry=` is server-sent events.
+- **The simulator:** the first viewer starts the industry's simulator. It makes `LIVE_RATE` transactions a second from the industry's live config's `simulation` block, read from the database, so an industry published from YAML a minute ago streams too.
+- **Scoring:** each transaction goes through `scoring.ingest`, as an API client's would. History is kept, the judge answers from its committed cache only, and the uncertain band goes to review. Tests check all three.
+- **Sharing:** every viewer of an industry gets the same transactions. The simulator stops two minutes after the last viewer leaves, so a reload does not restart it.
+- **Scoring one at a time:** ingests are serialised by one lock. The demo's SQLite takes one writer, and one scoring at a time keeps a 0.1 CPU instance answering pages.
+- **No backlog:** if scoring falls behind the rate, the simulator does not queue up a backlog. It records how far behind it fell, and `/health` shows that.
+- **Trade-off:** live traffic is not reproducible, by design. Seeded data stays pinned.
+
+**What the browser gets.** A `hello` event, then per transaction its id, time, outcome, status, cost to serve, net return and ROI, and a heartbeat every 15 s. `retry: 3000` lets EventSource reconnect on its own.
+- **The toggle:** the top bar's Live toggle is a URL parameter, so it stays on across tabs.
+- **On Overview:** a strip shows this session's count, net return and ROI, and the latest five with receipt links. It refetches the page's figures at most every 5 s.
+- **Dates:** live transactions are dated now, so the strip says which month they count in, and offers that month when another one is shown.
+
+**The stream does not go through Render's rewrite.** The static site's `/api/*` rewrite could not be tested with a long-lived response before pushing, so the deploy does not rely on it.
+- **On the deploy:** the client opens the stream on the API's own URL, `VITE_STREAM_BASE` in `render.yaml`. CORS already allows the static site's origin, and a test checks it on `/stream`.
+- **Under docker compose:** it stays same-origin `/api/stream`, through an nginx location with buffering off and a one-hour read timeout. The API also sends `X-Accel-Buffering: no`. Checked: events arrive through nginx as they are made, about 1 s apart at compose's default rate of 1.0.
+
+**The deploy's rate, measured** (`docs/measurements/live-deploy.txt`, `scripts/measure_live.py`, the deploy image under `docker run -m 512m --cpus 0.1`, one viewer for each of the 7 industries, 4 minutes):
+
+| LIVE_RATE (per industry) | Delivered after warm-up | CPU mean (limit 10% of a core) | Memory peak | Warm November summary while live |
+|---|---|---|---|---|
+| 0.1 (chosen) | 0.700 a second, all 7 at 0.100 | 4.3% | 315 MiB | 2.30 s |
+| 0.2 | 1.417 a second | 9.1%, saturated | 332 MiB | 5.00 s |
+
+0.1 keeps up with CPU to spare and stays under the 450 MB ceiling. The Dockerfile's deploy stage sets it; docker compose keeps the default of 1.0.
