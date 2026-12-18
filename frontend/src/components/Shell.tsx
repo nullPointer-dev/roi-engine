@@ -17,6 +17,7 @@ import {
   type Bucket,
   type Global,
 } from "../lib/global";
+import { LiveContext, useLiveStream } from "../lib/live";
 import { TABS } from "../lib/tabs";
 import { SelectField } from "./controls";
 import { ResetNote } from "./ServerGate";
@@ -46,6 +47,7 @@ function useResolvedGlobal(): {
   const askedPeriod = params.get("period");
   const period =
     askedPeriod && months.includes(askedPeriod) ? askedPeriod : (billed.at(-1) ?? months.at(-1));
+  const live = params.get("live") === "1";
   const askedBucket = params.get("bucket") as Bucket | null;
   const bucket: Bucket = askedBucket && BUCKETS.includes(askedBucket) ? askedBucket : "day";
   const resolved = Boolean(config) && dims.isSuccess && (recon.isSuccess || recon.isError);
@@ -77,7 +79,12 @@ function useResolvedGlobal(): {
       full && lastDay && lastDay < full.to && lastDay >= full.from
         ? { from: full.from, to: lastDay }
         : full;
-    const keep = compact({ industry, period, bucket: bucket === "day" ? null : bucket });
+    const keep = compact({
+      industry,
+      period,
+      bucket: bucket === "day" ? null : bucket,
+      live: live ? "1" : null,
+    });
     return {
       industries,
       industry,
@@ -90,13 +97,14 @@ function useResolvedGlobal(): {
       range,
       lastDay,
       bucket,
+      live,
       linkTo: (path, extra = {}) => {
         const q = new URLSearchParams({ ...keep, ...compact(extra) }).toString();
         return q ? `${path}?${q}` : path;
       },
       scope: (extra = {}) => compact({ industry, ...(range ?? {}), ...extra }),
     };
-  }, [config, industry, resolved, period, industries, months, bucket, dims.data]);
+  }, [config, industry, resolved, period, industries, months, bucket, live, dims.data]);
 
   if (configs.isError)
     return { global, state: "error", error: configs.error, retry: () => void configs.refetch() };
@@ -125,9 +133,12 @@ function TopBar({ global }: { global: Global | null }) {
 
   const setGlobal = (key: (typeof GLOBAL_PARAMS)[number], value: string) =>
     setParams((prev) => {
-      // A new industry has its own journeys, teams and months: drop every other filter.
+      // A new industry has its own journeys, teams and months: drop every other filter
+      // (Live mode stays as it was).
       const next = key === "industry" ? new URLSearchParams() : new URLSearchParams(prev);
-      next.set(key, value);
+      if (key === "industry" && prev.get("live") === "1") next.set("live", "1");
+      if (value) next.set(key, value);
+      else next.delete(key);
       return next;
     });
 
@@ -177,12 +188,34 @@ function TopBar({ global }: { global: Global | null }) {
                 }
                 onChange={(v) => setGlobal("period", v)}
               />
+              <button
+                className="btn"
+                type="button"
+                aria-pressed={global.live}
+                onClick={() => setGlobal("live", global.live ? "" : "1")}
+              >
+                Live
+              </button>
             </>
           )}
         </div>
       </div>
     </header>
   );
+}
+
+/** The industry's live stream while Live is on, for every tab (Overview shows it). */
+function LiveStream({
+  industry,
+  on,
+  children,
+}: {
+  industry: string;
+  on: boolean;
+  children: React.ReactNode;
+}) {
+  const state = useLiveStream(industry, on);
+  return <LiveContext.Provider value={state}>{children}</LiveContext.Provider>;
 }
 
 export function Shell() {
@@ -193,7 +226,9 @@ export function Shell() {
       <ResetNote />
       {state === "ready" && global ? (
         <GlobalContext.Provider value={global}>
-          <Outlet />
+          <LiveStream industry={global.industry} on={global.live}>
+            <Outlet />
+          </LiveStream>
         </GlobalContext.Provider>
       ) : (
         <main className="page">

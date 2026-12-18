@@ -219,3 +219,8 @@
 /* The demo's reset note, under the top bar on a deploy that forgets its changes. */
 .page-note { max-width: var(--container); margin: var(--space-sm) auto 0; padding-inline: var(--space-xl); }
 @media (max-width: 60rem) { .page-note { padding-inline: var(--space-md); } }
+
+/* Live mode: the latest live transactions under the strip's stats */
+.live-list { list-style: none; margin: var(--space-md) 0 0; padding: 0; }
+.live-list li { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.live-list li a { display: inline-flex; align-items: center; gap: var(--space-xs); }

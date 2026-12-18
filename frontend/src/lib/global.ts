@@ -13,7 +13,7 @@ export type Bucket = "day" | "week" | "month";
 export const BUCKETS: Bucket[] = ["day", "week", "month"];
 
 /** Query parameters that belong to the whole app; everything else is a page's own. */
-export const GLOBAL_PARAMS = ["industry", "period", "bucket"] as const;
+export const GLOBAL_PARAMS = ["industry", "period", "bucket", "live"] as const;
 
 export type Global = {
   industries: S["ConfigSummary"][];
@@ -30,6 +30,8 @@ export type Global = {
   /** The latest day with transactions. */
   lastDay: string | null;
   bucket: Bucket;
+  /** Live mode is on (live=1 in the URL): the industry's simulator streams to this tab. */
+  live: boolean;
   /** A link to a page that keeps the global filters and adds `extra`. */
   linkTo: (path: string, extra?: Record<string, string | null | undefined>) => string;
   /** The API's filters for the industry and period, plus `extra`. */

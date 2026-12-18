@@ -22,6 +22,7 @@ import { Mix, Settled, StatRow, Swatch } from "../components/marks";
 import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { Statement } from "../components/Statement";
+import { LiveStrip } from "../components/LiveStrip";
 import { EmptyState, Region, SkeletonBlock } from "../components/states";
 import { UploadEvents } from "../components/UploadEvents";
 import {
@@ -102,6 +103,7 @@ function Overview({
         }
       />
       <div className="grid">
+        {g.live && <LiveStrip />}
         <StatementPanel month={month} before={before} />
         <FixesPanel month={month} />
         <TrendPanel month={month} key={params.get("bucket") ?? "day"} />

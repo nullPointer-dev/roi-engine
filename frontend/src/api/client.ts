@@ -8,6 +8,13 @@ export type S = components["schemas"];
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE ?? "/api";
 
+/**
+ * Where Live mode opens its event stream. On the deploy, the API's own URL
+ * (VITE_STREAM_BASE): the static site's /api rewrite is not relied on for a long-lived
+ * response. Behind nginx (docker compose), same-origin like every other call.
+ */
+export const STREAM_BASE: string = import.meta.env.VITE_STREAM_BASE ?? API_BASE;
+
 export type Params = Record<string, string | number | boolean | null | undefined>;
 
 export class ApiError extends Error {
