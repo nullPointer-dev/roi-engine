@@ -46,15 +46,31 @@ describe("review", () => {
     expect(within(who).getByText("4.9%")).toBeInTheDocument(); // 49 of 1,000
     expect(within(who).getByText("The judge’s own cost")).toBeInTheDocument();
     expect(within(who).getByText("₹1,870.00")).toBeInTheDocument();
+    // the headline is precision at the expected wrong share, with its interval
     const clf = screen.getByRole("region", {
-      name: "When the classifier calls a reply wrong on its own, it is right 91% of the time",
+      name: "With about 4.5% of replies wrong, as in normal traffic, the classifier’s own wrong calls are right 91% of the time (85% to 96%)",
     });
     const row = (name: string) =>
       within(clf).getByRole("rowheader", { name }).closest("tr")!.textContent!.replace(/\s+/g, " ");
-    expect(row("PR-AUC, wrong as the positive class")).toContain("0.890.82 to 0.95");
+    expect(row("PR-AUC at 4.5% wrong")).toContain("0.890.82 to 0.95");
+    expect(row("ROC-AUC, any share of wrong replies")).toContain("0.96");
+    expect(
+      within(clf).getByText(/On the corpus test split, weighted to 4.5% wrong/),
+    ).toBeInTheDocument();
+    // this month's replies against the assumption, flagged when over 2 points apart
+    expect(
+      within(clf).getByText(
+        /In November, the 1,200 replies it read suggest about 7.1% are wrong; the config assumes 4.5%. That is more than 2 points apart/,
+      ),
+    ).toBeInTheDocument();
     expect(row("Money its mistakes misattribute, per 1,000")).toContain("₹6,081.00");
     expect(within(clf).getByText(/19 reply templates it never saw/)).toBeInTheDocument();
     expect(within(clf).getByText(/below 0.15 and wrong from 0.72/)).toBeInTheDocument();
+    // the per-class table names its source and ranks only classes with enough examples
+    const cls = screen.getByRole("region", { name: /hardest outcome to catch/ });
+    expect(
+      within(cls).getByText(/On simulated traffic held out from training/),
+    ).toBeInTheDocument();
     expect(within(clf).getByText(/8% goes to review/)).toBeInTheDocument();
   });
 

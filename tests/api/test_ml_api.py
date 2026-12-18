@@ -136,3 +136,36 @@ def test_ml_metrics_serve_the_classifier_with_intervals_and_the_judge(
     assert c["judge"]["agreement_in_band"] == 0.71 and c["judge"]["review_share"] == 0.1
     assert body["judge_cost"] == pytest.approx(0.25)
     assert client.get("/ml/metrics", params={"industry": "chatbot"}).json()["classifier"] is None
+
+
+def test_the_monthly_wrong_share_is_estimated_and_compared_with_the_assumption(client, monkeypatch):
+    from roi_api.services import scoring
+    from roi_engine import Outcome, Prediction
+
+    class LowRisk:  # every reply looks fine: p' of 0.01 at the assumed share
+        def predict(self, text, ctx):
+            return Prediction(Outcome.SUCCESS, 0.99, "fine", decided=True, p_wrong=0.01)
+
+    monkeypatch.setattr(scoring, "classifier", lambda: LowRisk())
+    events = [
+        {
+            "event_id": f"p{i}",
+            "transaction_id": f"p{i}",
+            "industry": "chatbot",
+            "transaction_type": "order_tracking",
+            "channel": "web_chat",
+            "timestamp": "2026-11-03T10:00:00+00:00",
+            "signals": {
+                "status": "completed",
+                "ai_turns": 1,
+                "turns": [f"where is order {i}"],
+                "response_text": f"Order {i} arrives on Friday.",
+            },
+        }
+        for i in range(12)
+    ]
+    assert client.post("/transactions/batch", json=events).status_code == 202
+    (month,) = client.get("/ml/metrics", params={"industry": "chatbot"}).json()["prior"]
+    assert month["month"] == "2026-11" and month["replies"] == 12
+    assert month["assumed"] == pytest.approx(0.045)  # chatbot's expected_wrong_share
+    assert month["estimated"] < month["assumed"] - 0.02 and month["differs"] is True

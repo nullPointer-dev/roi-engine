@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from roi_api.db.tables import CostLineRow, LabelRow, ResultRow
 from roi_api.deps import SessionDep
 from roi_api.routers.transactions import FiltersDep
-from roi_api.schemas import ClassifierEval, Evaluation, MlMetricsOut
+from roi_api.schemas import ClassifierEval, Evaluation, MlMetricsOut, PriorMonth
 from roi_api.services import aggregates as agg
 from roi_api.services import ml
 
@@ -54,4 +54,5 @@ def ml_metrics(industry: str, session: SessionDep, f: FiltersDep) -> MlMetricsOu
         needs_review=int(needs_review or 0),
         labels=int(labels or 0),
         judge_cost=float(judge_cost or 0.0),
+        prior=[PriorMonth(**m) for m in ml.prior_by_month(session, industry)],
     )

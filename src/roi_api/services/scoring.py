@@ -204,6 +204,7 @@ def persist(session: Session, results: Sequence[Result], versions: Versions, tri
                 "config_version": r.config_version,
                 "config_hash": r.config_hash,
                 "model_version": r.model_version,
+                "p_wrong": r.p_wrong,
                 "model_hash": r.model_hash,
                 "missing_signals": r.missing_signals,
                 "unknown_type": r.unknown_type,

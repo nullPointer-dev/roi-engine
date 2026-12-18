@@ -188,6 +188,8 @@ class ResultRow(Base):
     model_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     """The trained model that scored it (when the classifier was asked), with its hash."""
     model_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    p_wrong: Mapped[float | None] = mapped_column(Float, nullable=True)
+    """The classifier's p' for the reply, when it read one (for monitoring the prior)."""
     missing_signals: Mapped[list[str]] = mapped_column(Json)
     unknown_type: Mapped[bool] = mapped_column(Boolean, default=False)
     unknown_channel: Mapped[bool] = mapped_column(Boolean, default=False)

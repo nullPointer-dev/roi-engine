@@ -424,6 +424,7 @@ def _result(s: _Scored) -> Result:
         cost_lines=s.lines,
         model_version=c.model.version if c.model else None,
         model_hash=c.model.hash if c.model else None,
+        p_wrong=c.p_wrong,
         signals=txn.signals,
         missing_signals=list(priced.missing),
         unknown_type=txn.unknown_type,

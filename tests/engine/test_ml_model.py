@@ -475,3 +475,20 @@ def test_editing_one_test_template_changes_only_the_examples_that_use_it(made_up
     changed = [a for a, b in zip(test, again, strict=True) if a.reply != b.reply]
     assert changed and all(e.reply_template == f"offtopic#{i}" for e in changed)
     assert len(changed) < len(test) // 4
+
+
+def test_em_recovers_the_wrong_share_from_scored_replies():
+    from roi_engine.ml.model import estimate_prior
+
+    rng = np.random.default_rng(4)
+    # a calibrated classifier at a balanced prior: scores drawn so that P(wrong | s) = s
+    # when wrong and success are equally common; then draw a population at 3% wrong
+    n = 20000
+    wrong = rng.uniform(size=n) < 0.03
+    s = np.where(wrong, rng.beta(5, 2, n), rng.beta(2, 5, n))
+    # the posterior at a balanced prior: f1 / (f1 + f0), with f1 ~ s^4 (1 - s) and
+    # f0 ~ s (1 - s)^4, is s^3 / (s^3 + (1 - s)^3)
+    posterior = s**3 / (s**3 + (1 - s) ** 3)
+    est = estimate_prior(posterior)
+    assert est == pytest.approx(0.03, abs=0.006)
+    assert estimate_prior(np.array([])) is None

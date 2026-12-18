@@ -401,6 +401,9 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
       automatic: { value: 0.71, low: 0.64, high: 0.78 },
       misattributed_per_1000: { value: 6081, low: 3900, high: 8800 },
       currency: "INR",
+      expected_wrong_share: 0.045,
+      roc_auc: { value: 0.96, low: 0.93, high: 0.98 },
+      automatic_wrong: true,
       judge: {
         model: "judge/model-a",
         f1_wrong: 0.93,
@@ -416,6 +419,10 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
     needs_review: 2,
     labels: 412,
     judge_cost: 1870,
+    prior: [
+      { month: "2026-10", replies: 900, assumed: 0.045, estimated: 0.047, differs: false },
+      { month: "2026-11", replies: 1200, assumed: 0.045, estimated: 0.071, differs: true },
+    ],
     ...over,
   };
 }

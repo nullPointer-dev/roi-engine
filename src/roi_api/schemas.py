@@ -583,6 +583,25 @@ class ClassifierEval(BaseModel):
     """Money the automatic mistakes misattribute, per 1,000 transactions, in `currency`."""
     currency: str
     judge: JudgeEval | None = None
+    expected_wrong_share: float | None = None
+    """The share of wrong replies the figures are stated at (the config's assumption)."""
+    roc_auc: Figure | None = None
+    automatic_wrong: bool = True
+    """False when no threshold reached the minimum precision: nothing is called wrong
+    automatically, and every reply that leans wrong goes to the judge or a person."""
+
+
+class PriorMonth(BaseModel):
+    """The month's wrong share as the scored replies themselves suggest it (EM), next to
+    the share the config assumes."""
+
+    month: str
+    replies: int
+    """Replies the classifier read."""
+    assumed: float | None
+    estimated: float | None
+    differs: bool
+    """The two are more than 2 points apart: the assumption may need a new version."""
 
 
 class MlMetricsOut(BaseModel):
@@ -597,6 +616,8 @@ class MlMetricsOut(BaseModel):
     """People's labels so far: each one re-scores ROI and joins the training set."""
     judge_cost: float = 0.0
     """The judge's own cost on the filtered transactions, in the reporting currency."""
+    prior: list[PriorMonth] = []
+    """Each month's estimated wrong share against the assumption, oldest first."""
 
 
 class ReviewItem(BaseModel):

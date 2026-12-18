@@ -693,6 +693,11 @@ export interface components {
          */
         ClassifierEval: {
             automatic: components["schemas"]["Figure"];
+            /**
+             * Automatic Wrong
+             * @default true
+             */
+            automatic_wrong: boolean;
             brier: components["schemas"]["Figure"];
             /** Calibration */
             calibration: string;
@@ -702,6 +707,8 @@ export interface components {
             currency: string;
             /** Examples */
             examples: number;
+            /** Expected Wrong Share */
+            expected_wrong_share?: number | null;
             /** Hi */
             hi: number;
             judge?: components["schemas"]["JudgeEval"] | null;
@@ -711,6 +718,7 @@ export interface components {
             pr_auc: components["schemas"]["Figure"];
             precision_wrong: components["schemas"]["Figure"];
             recall_wrong: components["schemas"]["Figure"];
+            roc_auc?: components["schemas"]["Figure"] | null;
             /** Templates */
             templates: number;
             /** Version */
@@ -1130,6 +1138,11 @@ export interface components {
             labels: number;
             /** Needs Review */
             needs_review: number;
+            /**
+             * Prior
+             * @default []
+             */
+            prior: components["schemas"]["PriorMonth"][];
         };
         /** NewConfig */
         NewConfig: {
@@ -1297,6 +1310,23 @@ export interface components {
             version: number | null;
             /** Versions As Booked */
             versions_as_booked: number[];
+        };
+        /**
+         * PriorMonth
+         * @description The month's wrong share as the scored replies themselves suggest it (EM), next to
+         *     the share the config assumes.
+         */
+        PriorMonth: {
+            /** Assumed */
+            assumed: number | null;
+            /** Differs */
+            differs: boolean;
+            /** Estimated */
+            estimated: number | null;
+            /** Month */
+            month: string;
+            /** Replies */
+            replies: number;
         };
         /** PublishRequest */
         PublishRequest: {

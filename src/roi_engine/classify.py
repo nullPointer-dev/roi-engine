@@ -137,6 +137,7 @@ def _from_prediction(
             rule_id=rule_id,
             reason=p.reason if confident else f"{p.reason} (confidence below {threshold:g})",
             model=p.model,
+            p_wrong=p.p_wrong,
         )
     if p.decided:
         return Classification(
@@ -149,6 +150,7 @@ def _from_prediction(
             rule_id=rule_id,
             reason=p.reason,
             model=p.model,
+            p_wrong=p.p_wrong,
         )
     verdict = judge(request_of(ctx, cc), text, ctx, cc) if judge is not None else None
     if verdict is None:
@@ -162,6 +164,7 @@ def _from_prediction(
             rule_id=rule_id,
             reason=f"{p.reason}; it is in the uncertain band and no judge was available",
             model=p.model,
+            p_wrong=p.p_wrong,
         )
     agree = verdict.outcome == p.outcome
     return Classification(
@@ -180,6 +183,7 @@ def _from_prediction(
         ),
         verdict=verdict,
         model=p.model,
+        p_wrong=p.p_wrong,
     )
 
 

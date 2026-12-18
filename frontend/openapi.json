@@ -173,6 +173,11 @@
           "automatic": {
             "$ref": "#/components/schemas/Figure"
           },
+          "automatic_wrong": {
+            "default": true,
+            "title": "Automatic Wrong",
+            "type": "boolean"
+          },
           "brier": {
             "$ref": "#/components/schemas/Figure"
           },
@@ -191,6 +196,17 @@
           "examples": {
             "title": "Examples",
             "type": "integer"
+          },
+          "expected_wrong_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Wrong Share"
           },
           "hi": {
             "title": "Hi",
@@ -221,6 +237,16 @@
           },
           "recall_wrong": {
             "$ref": "#/components/schemas/Figure"
+          },
+          "roc_auc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Figure"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "templates": {
             "title": "Templates",
@@ -1529,6 +1555,14 @@
           "needs_review": {
             "title": "Needs Review",
             "type": "integer"
+          },
+          "prior": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PriorMonth"
+            },
+            "title": "Prior",
+            "type": "array"
           }
         },
         "required": [
@@ -2078,6 +2112,54 @@
           "versions_as_booked"
         ],
         "title": "PreviousBasis",
+        "type": "object"
+      },
+      "PriorMonth": {
+        "description": "The month's wrong share as the scored replies themselves suggest it (EM), next to\nthe share the config assumes.",
+        "properties": {
+          "assumed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assumed"
+          },
+          "differs": {
+            "title": "Differs",
+            "type": "boolean"
+          },
+          "estimated": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "replies": {
+            "title": "Replies",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "replies",
+          "assumed",
+          "estimated",
+          "differs"
+        ],
+        "title": "PriorMonth",
         "type": "object"
       },
       "PublishRequest": {

@@ -14,6 +14,8 @@ import json
 from functools import lru_cache
 from typing import Any
 
+from sqlalchemy.orm import Session
+
 from roi_api.services.judge import CachedJudge, from_settings
 from roi_api.settings import get_settings
 from roi_engine.classify import AbstainingClassifier, Classifier
@@ -90,6 +92,9 @@ def classifier_eval(industry: str) -> dict[str, Any] | None:
             "misattributed_per_1000", cascade["misattributed_per_1000"]
         ),
         "currency": test["currency"],
+        "expected_wrong_share": test.get("expected_wrong_share"),
+        "roc_auc": figure("roc_auc", test["roc_auc"]) if "roc_auc" in test else None,
+        "automatic_wrong": cal.get("automatic_wrong", True),
     }
     judged = _read("judge_metrics.json").get("industries", {}).get(industry)
     if judged and "cascade" in judged:  # the judge and the classifier both evaluated
@@ -103,4 +108,54 @@ def classifier_eval(industry: str) -> dict[str, Any] | None:
             "cost_per_call": judged["cost"]["per_call"],
             "currency": judged["cost"]["currency"],
         }
+    return out
+
+
+DRIFT = 0.02
+"""Two points: an estimate further than this from the assumption is flagged."""
+
+
+def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
+    """Each month's wrong share, estimated by EM from the p' of every reply the
+    classifier read (each un-shifted with the prior its config version assumed), next
+    to the share the latest version that month assumes."""
+    from collections import defaultdict
+
+    from sqlalchemy import select
+
+    from roi_api.db.tables import ResultRow
+    from roi_api.services.configs import DbSource
+    from roi_engine.ml.model import estimate_prior, unshift
+
+    rows = session.execute(
+        select(ResultRow.month, ResultRow.config_version, ResultRow.p_wrong).where(
+            ResultRow.is_current,
+            ResultRow.industry == industry,
+            ResultRow.p_wrong.is_not(None),
+        )
+    ).all()
+    source = DbSource(session)
+    priors: dict[int, float | None] = {}
+    clean: dict[str, list[float]] = defaultdict(list)
+    latest: dict[str, int] = {}
+    for month, version, p in rows:
+        if version not in priors:
+            priors[version] = source.resolve(
+                industry, version
+            ).config.classification.ml.expected_wrong_share
+        clean[month].append(float(unshift(p, priors[version])))
+        latest[month] = max(latest.get(month, version), version)
+    out = []
+    for month in sorted(clean):
+        assumed = priors[latest[month]]
+        est = estimate_prior(clean[month], start=assumed or 0.5)
+        out.append(
+            {
+                "month": month,
+                "replies": len(clean[month]),
+                "assumed": assumed,
+                "estimated": est,
+                "differs": assumed is not None and est is not None and abs(est - assumed) > DRIFT,
+            }
+        )
     return out

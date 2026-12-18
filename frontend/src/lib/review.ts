@@ -2,13 +2,14 @@
 import type { S } from "../api/client";
 import { label, type Labels, OUTCOMES } from "./labels";
 
-/** The outcome with the lowest recall among those present: the hardest to catch. */
+/** Fewer held-out examples than this, and a class's figures are too noisy to rank. */
+export const MIN_SUPPORT = 30;
+
+/** The outcome with the lowest F1 among those with enough examples to judge. */
 export function hardest(e: S["Evaluation"]): string | null {
-  const present = OUTCOMES.filter((o) => (e.per_class[o]?.support ?? 0) > 0);
-  if (!present.length) return null;
-  return present.reduce((a, b) =>
-    (e.per_class[b]?.recall ?? 1) < (e.per_class[a]?.recall ?? 1) ? b : a,
-  );
+  const judged = OUTCOMES.filter((o) => (e.per_class[o]?.support ?? 0) >= MIN_SUPPORT);
+  if (!judged.length) return null;
+  return judged.reduce((a, b) => ((e.per_class[b]?.f1 ?? 1) < (e.per_class[a]?.f1 ?? 1) ? b : a));
 }
 
 /**

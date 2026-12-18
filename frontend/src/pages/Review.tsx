@@ -18,7 +18,14 @@ import { monthName } from "../lib/dates";
 import { count, money, NO_SCALE, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import { inline, label, outcomeMark, OUTCOMES } from "../lib/labels";
-import { cmShade, costliest, hardest, mistakeTitle, reviewChoices } from "../lib/review";
+import {
+  cmShade,
+  costliest,
+  hardest,
+  MIN_SUPPORT,
+  mistakeTitle,
+  reviewChoices,
+} from "../lib/review";
 
 const two = (v: number, locale: string) =>
   new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
@@ -115,6 +122,48 @@ function withInterval(
   return { value: show(f.value), interval };
 }
 
+/** "4.5%": the share of wrong replies the classifier's figures are stated at. */
+function prior(c: S["ClassifierEval"], loc: string): string {
+  return c.expected_wrong_share != null
+    ? percent(c.expected_wrong_share, loc, { digits: 1 })
+    : "an even share of";
+}
+
+function classifierTitle(c: S["ClassifierEval"], loc: string): string {
+  const at =
+    c.expected_wrong_share != null
+      ? `With about ${prior(c, loc)} of replies wrong, as in normal traffic, `
+      : "";
+  if (c.automatic_wrong === false) {
+    return `${at}no threshold is precise enough, so the classifier calls nothing wrong on its own`;
+  }
+  const p = c.precision_wrong;
+  if (p.value == null) return "The wrong classifier on held-out templates";
+  const range =
+    p.low != null && p.high != null
+      ? ` (${percent(p.low, loc, { digits: 0 })} to ${percent(p.high, loc, { digits: 0 })})`
+      : "";
+  return `${at}the classifier’s own wrong calls are right ${percent(p.value, loc, { digits: 0 })} of the time${range}`;
+}
+
+/** The month's wrong share as the scored replies suggest it, next to the assumption. */
+function PriorCheck({ months }: { months: S["PriorMonth"][] }) {
+  const g = useGlobal();
+  const loc = g.money.locale;
+  const m = months.find((x) => x.month === g.period) ?? months.at(-1);
+  if (!m || m.estimated == null || m.assumed == null) return null;
+  const est = percent(m.estimated, loc, { digits: 1 });
+  const assumed = percent(m.assumed, loc, { digits: 1 });
+  return (
+    <p className="note">
+      {`In ${monthName(m.month, loc)}, the ${count(m.replies, loc)} replies it read suggest about ${est} are wrong; the config assumes ${assumed}.`}
+      {m.differs
+        ? " That is more than 2 points apart, so the expected wrong share may need a new config version."
+        : ""}
+    </p>
+  );
+}
+
 function Classifier({ query }: { query: MetricsQuery }) {
   const g = useGlobal();
   const loc = g.money.locale;
@@ -126,14 +175,10 @@ function Classifier({ query }: { query: MetricsQuery }) {
   return (
     <Panel
       id="clf"
-      title={
-        c?.precision_wrong.value != null
-          ? `When the classifier calls a reply wrong on its own, it is right ${share(c.precision_wrong.value)} of the time`
-          : "The wrong classifier on held-out templates"
-      }
+      title={c ? classifierTitle(c, loc) : "The wrong classifier on held-out templates"}
       note={
         c
-          ? `${count(c.examples, loc)} held-out examples from ${count(c.templates, loc)} reply templates it never saw; 95% intervals resample the templates`
+          ? `On the corpus test split, weighted to ${prior(c, loc)} wrong: ${count(c.examples, loc)} held-out examples from ${count(c.templates, loc)} reply templates it never saw; 95% intervals resample the templates`
           : undefined
       }
     >
@@ -141,14 +186,17 @@ function Classifier({ query }: { query: MetricsQuery }) {
         {(m) => {
           const k = m.classifier;
           if (!k) return <NoModel />;
-          const rows: [string, S["Figure"], (v: number) => string][] = [
-            ["PR-AUC, wrong as the positive class", k.pr_auc, num],
+          type Row = [string, S["Figure"], (v: number) => string];
+          const rows: Row[] = [];
+          if (k.roc_auc) rows.push(["ROC-AUC, any share of wrong replies", k.roc_auc, num]);
+          rows.push(
+            [`PR-AUC at ${prior(k, loc)} wrong`, k.pr_auc, num],
             ["Precision of its automatic wrong calls", k.precision_wrong, num],
             ["Recall of wrong replies, on its own", k.recall_wrong, num],
             ["Decided without the judge or a person", k.automatic, share],
             ["Brier score, lower is better calibrated", k.brier, num],
             ["Money its mistakes misattribute, per 1,000", k.misattributed_per_1000, cash],
-          ];
+          );
           const j = k.judge;
           return (
             <>
@@ -180,11 +228,12 @@ function Classifier({ query }: { query: MetricsQuery }) {
                 </tbody>
               </table>
               <p className="note">
-                {`It calls a reply a success below ${num(k.lo)} and wrong from ${num(k.hi)} (${k.calibration === "platt" ? "Platt" : "isotonic"} calibration, thresholds set from this industry’s values and penalties); the band between goes to the judge.`}
+                {`It calls a reply a success below ${num(k.lo)} and ${k.automatic_wrong === false ? "never wrong on its own" : `wrong from ${num(k.hi)}`} (${k.calibration === "platt" ? "Platt" : "isotonic"} calibration, thresholds set from this industry’s values and penalties at ${prior(k, loc)} wrong); the band between goes to the judge.`}
                 {j
                   ? ` With ${j.model} judging the band, ${share(j.automatic_with_judge)} is decided without a person${j.accuracy_with_judge != null ? ` at ${share(j.accuracy_with_judge)} accuracy` : ""}, and ${share(j.review_share)} goes to review, where the judge and the classifier disagree.`
                   : " With no judge, the band goes to review."}
               </p>
+              <PriorCheck months={m.prior ?? []} />
             </>
           );
         }}
@@ -206,8 +255,8 @@ function PerClass({ query }: { query: MetricsQuery }) {
         worst ? `${label(worst, g.labels)} is the hardest outcome to catch` : "Per-class metrics"
       }
       note={
-        e && worst
-          ? `Recall ${two(e.per_class[worst]?.recall ?? 0, loc)} on the held-out set`
+        e
+          ? `On simulated traffic held out from training (${count(e.transactions, loc)} transactions)${worst ? `: F1 ${two(e.per_class[worst]?.f1 ?? 0, loc)} for ${label(worst, g.labels).toLowerCase()}` : ""}. Outcomes with fewer than ${MIN_SUPPORT} examples are too few to judge.`
           : undefined
       }
     >
@@ -242,21 +291,32 @@ function PerClass({ query }: { query: MetricsQuery }) {
               <tbody>
                 {OUTCOMES.map((o) => {
                   const c = m.evaluation?.per_class[o];
-                  if (!c) return null;
+                  if (!c || !c.support) return null; // no examples: nothing to show
+                  const few = c.support < MIN_SUPPORT;
                   return (
                     <tr key={o}>
                       <th scope="row">
                         <Swatch mark={outcomeMark(o)} />
                         {label(o, g.labels)}
                       </th>
-                      <td className="r fig">{two(c.precision, loc)}</td>
-                      <td className="r fig">
-                        {o === worst ? <strong>{two(c.recall, loc)}</strong> : two(c.recall, loc)}
-                      </td>
+                      <td className="r fig">{few ? "" : two(c.precision, loc)}</td>
+                      <td className="r fig">{few ? "" : two(c.recall, loc)}</td>
                       <td>
-                        <Bar thin share={c.f1} mark="m-main" />
+                        {few ? (
+                          <span className="note">Too few to judge</span>
+                        ) : (
+                          <Bar thin share={c.f1} mark="m-main" />
+                        )}
                       </td>
-                      <td className="r fig">{two(c.f1, loc)}</td>
+                      <td className="r fig">
+                        {few ? (
+                          ""
+                        ) : o === worst ? (
+                          <strong>{two(c.f1, loc)}</strong>
+                        ) : (
+                          two(c.f1, loc)
+                        )}
+                      </td>
                       <td className="r fig">{count(c.support, loc)}</td>
                     </tr>
                   );

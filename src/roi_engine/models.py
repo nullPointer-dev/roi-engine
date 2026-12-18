@@ -207,6 +207,8 @@ class Classification:
     verdict: Verdict | None = None
     """When the judge was asked: its answer and its cost, which becomes a cost line."""
     model: ModelStamp | None = None
+    p_wrong: float | None = None
+    """The classifier's chance the reply is wrong in traffic (p'), when it read one."""
 
 
 @dataclass(slots=True)
@@ -247,6 +249,8 @@ class Result:
     cost_lines: list[CostLine] = field(default_factory=list)
     model_version: str | None = None
     model_hash: str | None = None
+    p_wrong: float | None = None
+    """The classifier's p' when it read the reply: what monitoring the prior reads."""
     signals: dict[str, Any] = field(default_factory=dict)
     missing_signals: list[str] = field(default_factory=list)
     unknown_type: bool = False

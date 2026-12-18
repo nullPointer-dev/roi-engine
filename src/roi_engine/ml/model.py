@@ -392,6 +392,27 @@ def unshift(p: Any, prior: float | None) -> Any:
     return np.where(den > 0, num / np.where(den > 0, den, 1.0), 0.0)
 
 
+def estimate_prior(p_clean: Any, start: float = 0.5, iterations: int = 200) -> float | None:
+    """The share of wrong replies in a set of scored replies, by EM (Saerens, Latinne
+    and Decaestecker 2002; with a calibrated classifier, as Alexandari, Kundaje and
+    Shrikumar 2020 recommend). `p_clean` are probabilities at the balanced training
+    prior with the label noise undone. Each step re-weights them to the current
+    estimate and takes the mean, until it stops moving."""
+    import numpy as np
+
+    pc = np.clip(np.asarray(p_clean, dtype=float), 1e-6, 1 - 1e-6)
+    if not len(pc):
+        return None
+    prior = start
+    for _ in range(iterations):
+        q = prior * pc / (prior * pc + (1 - prior) * (1 - pc))
+        new = float(q.mean())
+        if abs(new - prior) < 1e-7:
+            return new
+        prior = new
+    return prior
+
+
 # ---------------------------------------------------------------- thresholds
 
 
