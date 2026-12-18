@@ -17,6 +17,8 @@ from roi_api.schemas import (
     DimensionsOut,
     DriverRow,
     DriversOut,
+    FlowRow,
+    FlowsOut,
     GroupRow,
     HandlingModeRow,
     HandlingModesOut,
@@ -106,6 +108,31 @@ def summary(
                 else None,
             )
             for key, t in ordered
+        ],
+    )
+
+
+@router.get("/roi/flows", response_model=FlowsOut)
+def flows(session: SessionDep, f: FiltersDep) -> FlowsOut:
+    """Channel to journey to outcome: totals for every combination (open transactions
+    under "open"), and how many of each are provisional, waiting for the judge or a
+    person. The Flows page draws its Sankey and its biggest leaks from these rows."""
+    cfg = _config(session, f.industry)
+    rows = agg.flows(session, f)
+    return FlowsOut(
+        industry=f.industry,
+        currency=cfg.currency if cfg else None,
+        total=totals_out(agg.totals(session, f)),
+        provisional=sum(w for _, _, w in rows),
+        rows=[
+            FlowRow(
+                channel=k[0],
+                journey=k[1],
+                outcome=str(k[2]),
+                totals=totals_out(t),
+                provisional=w,
+            )
+            for k, t, w in sorted(rows, key=lambda r: -r[1].cost)
         ],
     )
 

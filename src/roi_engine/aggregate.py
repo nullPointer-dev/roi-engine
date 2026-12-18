@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from roi_engine.models import Outcome, Result, State
+from roi_engine.models import Outcome, Result, State, Status
 from roi_engine.roi import roi as roi_of
 
 Period = Literal["day", "week", "month"]
@@ -145,6 +145,26 @@ def group(
     for r in results:
         out[tuple(k(r) for k in keys)].add(r)
     return dict(out)
+
+
+FLOW = ("channel", "journey", "outcome")
+"""The flow from the channel a customer used, through the journey, to how it ended."""
+
+
+def flows(
+    results: Iterable[Result],
+) -> tuple[dict[tuple[str | None, ...], Totals], dict[tuple[str | None, ...], int]]:
+    """Totals per channel, journey and outcome (open transactions under "open"), and how
+    many of each are still provisional: decided but waiting for the judge or a person
+    (status needs_review). Every outcome counts, provisional or not, as on every page."""
+    keys = [key_fn(b, "day", "UTC") for b in FLOW]
+    out: dict[tuple[str | None, ...], Totals] = defaultdict(Totals)
+    waiting: dict[tuple[str | None, ...], int] = defaultdict(int)
+    for r in results:
+        k = tuple(f(r) for f in keys)
+        out[k].add(r)
+        waiting[k] += r.status is Status.NEEDS_REVIEW
+    return dict(out), dict(waiting)
 
 
 @dataclass(slots=True)

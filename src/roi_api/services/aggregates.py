@@ -102,6 +102,18 @@ def group(
     return {tuple(row[: len(cols)]): to_totals(row[len(cols) :]) for row in session.execute(q)}
 
 
+WAITING = case((ResultRow.status == "needs_review", 1), else_=0)
+
+
+def flows(session: Session, f: Filters) -> list[tuple[Key, Totals, int]]:
+    """Totals per channel, journey and outcome (open under "open"), with how many are
+    provisional (waiting for the judge or a person): one GROUP BY over current results.
+    The engine's `aggregate.flows` is the reference."""
+    cols = [ResultRow.channel, ResultRow.journey, OUTCOME]
+    q = f.apply(select(*cols, *SUMS, func.coalesce(func.sum(WAITING), 0))).group_by(*cols)
+    return [(tuple(row[:3]), to_totals(row[3:-1]), int(row[-1])) for row in session.execute(q)]
+
+
 def team_group(
     session: Session,
     f: Filters,

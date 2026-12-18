@@ -451,6 +451,27 @@ class OpenOut(BaseModel):
     """Their cost so far; no value or penalty until they close."""
 
 
+class FlowRow(BaseModel):
+    channel: str | None
+    journey: str | None
+    outcome: str
+    """One of the five canonical outcomes, or "open" (no outcome yet)."""
+    totals: TotalsOut
+    provisional: int
+    """Of `totals.count`, how many are provisional: decided but waiting for the judge or a
+    person. They count like every other transaction, as on every page."""
+
+
+class FlowsOut(BaseModel):
+    """Channel to journey to outcome, one row per combination seen in the data."""
+
+    industry: str | None
+    currency: str | None
+    total: TotalsOut
+    provisional: int
+    rows: list[FlowRow]
+
+
 class OutcomesOut(BaseModel):
     industry: str | None
     currency: str | None

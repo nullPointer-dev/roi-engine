@@ -12,6 +12,7 @@ from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters
 from roi_api.services.scoring import load_events
 from roi_engine import Outcome, group, outcome_economics, team_totals
+from roi_engine.aggregate import flows
 from roi_engine.pipeline import score_batch
 from tests.conftest import latest_version
 
@@ -109,6 +110,32 @@ def test_sql_matches_engine(db: Session, data):
     for row in outcome_economics(results, Outcome.ERRORED):
         assert by_outcome[row.outcome].count == row.count
 
+
+
+def test_flows_sql_matches_engine(db: Session, data, client: TestClient):
+    results = engine_results(db)
+    ref, ref_waiting = flows(results)
+    sql = {k: (t, w) for k, t, w in agg.flows(db, Filters(industry="chatbot"))}
+    assert set(sql) == set(ref)
+    for key, t in ref.items():
+        s, w = sql[key]
+        assert (s.count, s.successes, s.open) == (t.count, t.successes, t.open)
+        assert s.cost == pytest.approx(t.cost) and s.net == pytest.approx(t.net)
+        assert s.penalties == pytest.approx(t.penalties)
+        assert w == ref_waiting[key]
+    assert sum(ref_waiting.values()) > 0  # the fallback leaves some waiting for review
+    # the endpoint: every row once, adding up to the total, provisional counted apart
+    body = client.get("/roi/flows", params={"industry": "chatbot"}).json()
+    assert body["currency"] == "INR"
+    rows = body["rows"]
+    assert len(rows) == len(ref)
+    assert sum(r["totals"]["count"] for r in rows) == body["total"]["count"]
+    assert sum(r["totals"]["net"] for r in rows) == pytest.approx(body["total"]["net"])
+    assert body["provisional"] == sum(ref_waiting.values()) == sum(r["provisional"] for r in rows)
+    costs = [r["totals"]["cost"] for r in rows]
+    assert costs == sorted(costs, reverse=True)
+    assert {r["channel"] for r in rows} >= {"web_chat", "voice", "fax"}
+    assert client.get("/roi/flows", params={"industry": "nobody"}).status_code == 404
 
 def test_summary_groups_and_previous_window(client: TestClient, data):
     s = client.get(
