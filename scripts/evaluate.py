@@ -27,7 +27,6 @@ from roi_engine.ml.text import held_out
 from roi_engine.models import State
 from roi_engine.pipeline import score_batch
 
-
 DRIFT = 0.02
 """Review warns when the assumed share is more than this outside EM's interval."""
 
@@ -118,7 +117,10 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
         if m["interval"]
     ]
     return {
-        "em": {"worst_gap": max(gaps) if gaps else None, "misses": bool(gaps) and max(gaps) > DRIFT},
+        "em": {
+            "worst_gap": max(gaps) if gaps else None,
+            "misses": bool(gaps) and max(gaps) > DRIFT,
+        },
         "automatic": {
             "calls": calls,
             "right": right,
