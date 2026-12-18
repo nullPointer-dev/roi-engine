@@ -7,7 +7,7 @@
  * are provisional.
  */
 import type { S } from "../api/client";
-import { count, money, type Money } from "./format";
+import { count, money, type Money, type Scale } from "./format";
 import { headlineMoney } from "./headlines";
 import { label, NOT_SET, type Labels } from "./labels";
 
@@ -117,9 +117,9 @@ export function flowTitle(links: FlowLink[], by: Size, m: Money, labels: Labels)
 }
 
 /** A link's figure in the current mode: net return carries its sign. */
-export function figure(a: Agg, by: Size, m: Money): string {
-  if (by === "cost") return money(a.cost, m);
-  if (by === "net") return money(a.net, m, { sign: true });
+export function figure(a: Agg, by: Size, m: Money, scale?: Scale): string {
+  if (by === "cost") return money(a.cost, m, { scale });
+  if (by === "net") return money(a.net, m, { sign: true, scale });
   return count(a.count, m.locale);
 }
 

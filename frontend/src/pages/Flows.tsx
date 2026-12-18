@@ -18,6 +18,8 @@ import { Panel } from "../components/Panel";
 import { EmptyState, Region, SkeletonBlock, SkeletonRows } from "../components/states";
 import { monthName } from "../lib/dates";
 import {
+  type Agg,
+  figure,
   type FlowLink,
   flowLinks,
   flowTitle,
@@ -32,7 +34,7 @@ import {
   sizeOf,
   tooltip,
 } from "../lib/flows";
-import { count, money, percent } from "../lib/format";
+import { count, money, percent, scaleFor } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import { label, outcomeMark } from "../lib/labels";
 import { token, viz } from "../lib/viz";
@@ -158,6 +160,34 @@ function FlowChart({
     nodeFilter.set(k, filter);
     order.push(k);
   };
+  // each node's own totals: a channel from its outgoing links, a journey from its
+  // outgoing (every outcome), an outcome from its incoming
+  const nodeAgg = new Map<string, Agg>();
+  const addTo = (k: string, a: Agg) => {
+    const t = nodeAgg.get(k) ?? { count: 0, cost: 0, net: 0, penalties: 0, provisional: 0 };
+    t.count += a.count;
+    t.cost += a.cost;
+    t.net += a.net;
+    t.penalties += a.penalties;
+    t.provisional += a.provisional;
+    nodeAgg.set(k, t);
+  };
+  for (const l of links) {
+    if (l.stage === 0) addTo(id(0, l.source), l.agg);
+    else {
+      addTo(id(1, l.source), l.agg);
+      addTo(id(2, l.target), l.agg);
+    }
+  }
+  // one unit for every node's figure, as the design labels them (₹2.51L)
+  const scale = scaleFor(
+    [...nodeAgg.values()].map((a) => (by === "net" ? a.net : a.cost)),
+    g.money.locale,
+  );
+  const nodeLabel = (k: string) => {
+    const a = nodeAgg.get(k);
+    return `${names.get(k) ?? k}${a ? `\n${figure(a, by, g.money, scale)}` : ""}`;
+  };
   for (const l of shown) {
     if (l.stage === 0) {
       addNode(0, l.source, nameOf(l.source, g.labels), l.source ? { channel: l.source } : {});
@@ -191,7 +221,7 @@ function FlowChart({
           const l = shown[q.dataIndex];
           return l ? tooltip(l, by, g.money, g.labels, outcomeName) : "";
         }
-        return names.get(q.name ?? "") ?? "";
+        return nodeLabel(q.name ?? "").replace("\n", ": ");
       },
     },
     series: [
@@ -202,14 +232,14 @@ function FlowChart({
         top: 8,
         bottom: 8,
         nodeWidth: 14,
-        nodeGap: 12,
+        nodeGap: 18,
         layoutIterations: 0,
         draggable: false,
         emphasis: { focus: "adjacency" },
         label: {
           color: v.ink,
           fontFamily: v.font,
-          formatter: (p: { name: string }) => names.get(p.name) ?? p.name,
+          formatter: (p: { name: string }) => nodeLabel(p.name),
         },
         data: order.map((k) => ({
           name: k,
@@ -236,7 +266,7 @@ function FlowChart({
       if (k) onOpen(nodeFilter.get(k) ?? {});
     }
   };
-  const height = Math.max(360, Math.min(640, new Set(rows.map((r) => keyOf(r.journey))).size * 56));
+  const height = Math.max(420, Math.min(680, new Set(rows.map((r) => keyOf(r.journey))).size * 64));
   return <Chart option={option} height={height} label={aria} onClick={onClick} />;
 }
 
@@ -286,6 +316,12 @@ function LeaksPanel({ query }: { query: FlowsQuery }) {
   const title = worst
     ? `${nameOf(worst.journey, g.labels)} ending as ${label(worst.outcome, g.labels).toLowerCase()} is the biggest leak, ${money(worst.agg.net, g.money)} net`
     : "Biggest leaks";
+  // one unit for the table's money, as the design's ₹0.78L
+  const scale = scaleFor(
+    top.flatMap((l) => [l.agg.cost, l.agg.penalties, l.agg.net]),
+    loc,
+  );
+  const cash = (v: number) => money(v, g.money, { scale });
   const to = (l: (typeof all)[number], extra: Record<string, string> = {}) =>
     g.linkTo("/transactions", {
       ...(l.journey ? { journey: l.journey } : {}),
@@ -358,8 +394,8 @@ function LeaksPanel({ query }: { query: FlowsQuery }) {
                         count(0, loc)
                       )}
                     </td>
-                    <td className="r fig">{money(l.agg.cost, g.money)}</td>
-                    <td className="r fig">{money(-l.agg.penalties, g.money)}</td>
+                    <td className="r fig">{cash(l.agg.cost)}</td>
+                    <td className="r fig">{cash(-l.agg.penalties)}</td>
                     <td>
                       <Bar
                         thin
@@ -367,7 +403,7 @@ function LeaksPanel({ query }: { query: FlowsQuery }) {
                         mark={l.outcome === "looped" ? "m-hi" : "m-r1"}
                       />
                     </td>
-                    <td className="r fig">{money(l.agg.net, g.money)}</td>
+                    <td className="r fig">{cash(l.agg.net)}</td>
                   </tr>
                 ))}
               </tbody>
