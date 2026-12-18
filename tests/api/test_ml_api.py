@@ -147,6 +147,13 @@ def test_the_monthly_wrong_share_is_estimated_and_compared_with_the_assumption(c
             return Prediction(Outcome.SUCCESS, 0.99, "fine", decided=True, p_wrong=0.01)
 
     monkeypatch.setattr(scoring, "classifier", lambda: LowRisk())
+    # the prior the model shifted with, as its report records it
+    from roi_api.services import ml as ml_service
+
+    report = {"calibration": {"chatbot": {"expected_wrong_share": 0.045}}}
+    monkeypatch.setattr(
+        ml_service, "_read", lambda name: report if name == "classifier_metrics.json" else {}
+    )
     events = [
         {
             "event_id": f"p{i}",

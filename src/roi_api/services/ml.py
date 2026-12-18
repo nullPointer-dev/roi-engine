@@ -131,37 +131,31 @@ DRIFT = 0.02
 
 def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
     """Each month's wrong share, estimated by EM from the p' of every reply the
-    classifier read (each un-shifted with the prior its config version assumed), next
-    to the share the latest version that month assumes."""
+    classifier read, next to the share the model assumes. Every p' was shifted with the
+    model's own prior (the training config's expected_wrong_share, recorded in its
+    report), whatever config version priced the transaction, so that is the prior
+    undone here and the one shown as assumed."""
     from collections import defaultdict
 
     from sqlalchemy import select
 
     from roi_api.db.tables import ResultRow
-    from roi_api.services.configs import DbSource
     from roi_engine.ml.model import estimate_prior, prior_interval, unshift
 
+    cal = _read("classifier_metrics.json").get("calibration", {}).get(industry, {})
+    assumed = cal.get("expected_wrong_share")
     rows = session.execute(
-        select(ResultRow.month, ResultRow.config_version, ResultRow.p_wrong).where(
+        select(ResultRow.month, ResultRow.p_wrong).where(
             ResultRow.is_current,
             ResultRow.industry == industry,
             ResultRow.p_wrong.is_not(None),
         )
     ).all()
-    source = DbSource(session)
-    priors: dict[int, float | None] = {}
     clean: dict[str, list[float]] = defaultdict(list)
-    latest: dict[str, int] = {}
-    for month, version, p in rows:
-        if version not in priors:
-            priors[version] = source.resolve(
-                industry, version
-            ).config.classification.ml.expected_wrong_share
-        clean[month].append(float(unshift(p, priors[version])))
-        latest[month] = max(latest.get(month, version), version)
+    for month, p in rows:
+        clean[month].append(float(unshift(p, assumed)))
     out = []
     for month in sorted(clean):
-        assumed = priors[latest[month]]
         est = estimate_prior(clean[month], start=assumed or 0.5)
         iv = prior_interval(clean[month], est) if est is not None else None
         # flagged only when the estimate's whole interval is more than 2 points away
