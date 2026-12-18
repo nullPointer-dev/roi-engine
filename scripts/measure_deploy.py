@@ -1,6 +1,7 @@
 """Time every API call the pages make, first and warm, against a running server.
 
     python scripts/measure_deploy.py http://localhost:10000 chatbot ecommerce
+    python scripts/measure_deploy.py --ingest http://localhost:10000 chatbot 50
 
 Used to measure the deploy image under Render's free limits
 (`docker run -m 512m --cpus 0.1`); the numbers go in DECISIONS.md. The calls are
@@ -62,8 +63,59 @@ def calls(base: str, industry: str) -> list[tuple[str, str, dict[str, Any]]]:
     ]
 
 
+def post(base: str, path: str, body: Any) -> float:
+    req = urllib.request.Request(  # noqa: S310 (a URL we were given)
+        base.rstrip("/") + path,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    started = time.perf_counter()
+    with urllib.request.urlopen(req, timeout=900) as resp:  # noqa: S310 (a URL we were given)
+        resp.read()
+    return time.perf_counter() - started
+
+
+def fresh_events(industry: str, n: int, seed: int) -> list[list[dict[str, Any]]]:
+    """`n` new transactions with text, from the industry's own simulation under another
+    seed and ids, so their texts are new to every cache: the path that loads the
+    embedding model and the classifier."""
+    from datetime import datetime
+
+    from roi_engine import load_dir, resolve
+    from roi_engine.simulate import simulate
+
+    src = load_dir("configs")
+    cfg = resolve(industry, max(src.versions(industry)), src).config
+    end = datetime.fromisoformat("2026-12-15T12:00:00+00:00")
+    g = simulate(industry, cfg, end=end, days=3, scale=1.0, seed=seed)
+    by_txn: dict[str, list[dict[str, Any]]] = {}
+    for e in g.events:
+        e = {
+            **e,
+            "event_id": f"m{seed}-{e['event_id']}",
+            "transaction_id": f"m{seed}-{e['transaction_id']}",
+        }
+        by_txn.setdefault(e["transaction_id"], []).append(e)
+    texty = [evs for evs in by_txn.values() if any("response_text" in e["signals"] for e in evs)]
+    return texty[:n]
+
+
+def ingest(base: str, industry: str, n: int) -> None:
+    """Time scoring new text: the first batch loads the models, the second is warm."""
+    for seed, label in ((901, "first"), (902, "warm")):
+        batch = [e for evs in fresh_events(industry, n, seed) for e in evs]
+        took = post(base, "/transactions/batch", batch)
+        print(f"ingest {industry} {n} new transactions with text ({label}): {took:.2f}s")
+
+
 def main() -> None:
-    base, industries = sys.argv[1], sys.argv[2:]
+    args = sys.argv[1:]
+    if args and args[0] == "--ingest":
+        base, industry, n = args[1], args[2], int(args[3])
+        ingest(base, industry, n)
+        return
+    base, industries = args[0], args[1:]
     t, _ = get(base, "/health")
     print(f"/health {t:.2f}s")
     for industry in industries:

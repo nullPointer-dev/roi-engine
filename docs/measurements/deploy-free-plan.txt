@@ -53,3 +53,8 @@ config       /configs/ecommerce/diff           a=6,b=7                    first 
 config       /configs/ecommerce/value-rules                               first   0.10s  warm   0.19s
 review       /ml/metrics                                                  first   0.10s  warm   0.10s
 review       /review                                                      first   0.20s  warm   0.20s
+
+# --ingest: scoring new text (models loaded), same limits, 2026-12-18
+ingest chatbot 50 new transactions with text (first): 19.88s
+ingest chatbot 50 new transactions with text (warm): 5.21s
+memory idle before: 71.55MiB; peak while scoring (docker stats each second): 330.7MiB; OOMKilled=false

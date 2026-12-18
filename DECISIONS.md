@@ -551,3 +551,17 @@ Fix: chatbot v10, ecommerce v7, hospital_admin v5 and voice_agent v4 audit every
 **The static site and the waking server.** The web app is a free static site, which never sleeps, with `/api/*` rewritten to the API, so the app calls it on its own origin. Render documents rewrites to an external URL but not whether they keep the query string; render.yaml says how to switch to a direct `VITE_API_BASE` if they do not, with CORS already limited to the site's origin. The app waits for `/api/health` before it shows anything: after 3 s it says "The demo server sleeps when nobody is using it. Waking it takes about a minute.", and it retries with backoff, never showing an error page while the server wakes. Trade-off: a reviewer's first visit after a quiet spell waits about a minute.
 
 **History checked before the repo goes public.** `.env` was never committed, and the only `sk-or-` strings in 106 commits are the two fake keys in the tests.
+
+**Step 3's budget, per page and for new text** (`docs/measurements/deploy-free-plan.txt`, `docker run -m 512m --cpus 0.1`, the deploy image). Every call each page makes, for November, first and warm; the slowest of each page:
+
+| Page | Calls | Slowest warm call: chatbot | ecommerce | Slowest first call: chatbot | ecommerce |
+|---|---|---|---|---|---|
+| shell | 4 | 1.7 s | 0.2 s | 2.1 s | 0.2 s |
+| overview | 6 | 1.6 s | 0.3 s | 4.0 s | 0.9 s |
+| compare | 4 | 2.2 s | 1.1 s | 2.3 s | 0.4 s |
+| transactions | 2 | 0.2 s | 0.1 s | 0.2 s | 0.1 s |
+| costs | 2 | 0.7 s | 0.2 s | 0.8 s | 0.1 s |
+| config | 4 | 0.3 s | 0.2 s | 0.3 s | 0.1 s |
+| review | 2 | 1.0 s | 0.2 s | 0.7 s | 0.2 s |
+
+The shell's calls load on every page. Serving stored results never loads a model, so those runs peaked at 142 MiB. Scoring new text does: ingesting 50 new chatbot transactions with replies (`--ingest`) loaded the embedding model and the classifier, took 19.88 s the first time and 5.21 s warm, and peaked at 330.7 MiB, from 72 MiB idle, without an out-of-memory kill. That is the number a cross-encoder must fit beside, against the 450 MB target: about 120 MiB of headroom.
