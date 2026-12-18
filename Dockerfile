@@ -55,8 +55,12 @@ ENV DATABASE_URL=sqlite:////app/data/demo.db \
     DEMO_END_DATE=2026-12-15 \
     HF_HUB_OFFLINE=1 \
     WARM_MODELS=0 \
+    LIVE_RATE=0.1 \
     OMP_NUM_THREADS=1 \
     MALLOC_ARENA_MAX=2
+# LIVE_RATE: Live mode's transactions per second per industry, measured on this image
+# under the free limits (docs/measurements/live-deploy.txt): 0.1 keeps up with one viewer
+# per industry with CPU to spare; 0.2 saturates the 0.1 CPU.
 RUN roi db upgrade && roi seed && roi precompute
 # One worker: a 512 MB instance holds one copy of everything. PORT is Render's (10000).
 CMD ["sh", "-c", "exec uvicorn roi_api.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]

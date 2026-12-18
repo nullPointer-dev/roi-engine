@@ -87,17 +87,16 @@ def main() -> None:
     for t in threads:
         t.start()
     samples: list[tuple[float, float, float]] = []
-    health: list[float] = []
-    summary: list[float] = []
+    health: list[tuple[float, float]] = []
+    summary: list[tuple[float, float]] = []
     while time.monotonic() - started < args.seconds:
         now = time.monotonic() - started
         cpu, mib = stats(args.container)
         samples.append((now, cpu, mib))
         if int(now) % 15 == 0:
-            health.append(get(args.base, "/health")[0])
-            summary.append(
-                get(args.base, "/roi/summary?industry=chatbot&from=2026-11-01&to=2026-11-30")[0]
-            )
+            health.append((now, get(args.base, "/health")[0]))
+            q = "/roi/summary?industry=chatbot&from=2026-11-01&to=2026-11-30"
+            summary.append((now, get(args.base, q)[0]))
         time.sleep(1)
     _, h = get(args.base, "/health")
     stop.set()
@@ -126,8 +125,9 @@ def main() -> None:
     )
     print(f"memory peak: {max(m for _, _, m in samples):.1f} MiB (whole run, warm-up included)")
     print(
-        f"/health while live: max {max(health):.2f} s; "
-        f"warm chatbot summary: max {max(summary):.2f} s"
+        f"after warm-up: /health max {max(t for w, t in health if w >= args.warm):.2f} s; "
+        f"chatbot November summary max {max(t for w, t in summary if w >= args.warm):.2f} s "
+        f"(first call, cold: {summary[0][1]:.2f} s)"
     )
 
 

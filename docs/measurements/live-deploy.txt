@@ -1,0 +1,32 @@
+# scripts/measure_live.py on the deploy image (Step 7), docker run -m 512m --cpus 0.1, one viewer per industry, 2026-12-19
+# chosen: LIVE_RATE=0.1 (scoring keeps up, CPU mean 43% of the 0.1 CPU limit, memory peak 315 MiB, under the 450 MB ceiling)
+
+## LIVE_RATE=0.1 (chosen)
+viewers: one per industry, 7 industries (chatbot, ecommerce, hospital_admin, insurance_claims, professional_services, supply_chain, voice_agent)
+measured for 240 s; rates over the last 180 s (after 60 s warm-up)
+  chatbot: 23 received, 0.100/s after warm-up; simulator made 23, 9.0 s behind its rate
+  ecommerce: 23 received, 0.100/s after warm-up; simulator made 23, 9.0 s behind its rate
+  hospital_admin: 23 received, 0.100/s after warm-up; simulator made 23, 9.7 s behind its rate
+  insurance_claims: 23 received, 0.100/s after warm-up; simulator made 23, 12.5 s behind its rate
+  professional_services: 23 received, 0.100/s after warm-up; simulator made 23, 11.5 s behind its rate
+  supply_chain: 23 received, 0.100/s after warm-up; simulator made 23, 11.8 s behind its rate
+  voice_agent: 23 received, 0.100/s after warm-up; simulator made 23, 11.9 s behind its rate
+all industries: 0.700 transactions/s after warm-up
+CPU (% of one core; the limit is the container's --cpus): mean 4.3, max 10.4 after warm-up
+memory peak: 315.1 MiB (whole run, warm-up included)
+after warm-up: /health max 0.08 s; chatbot November summary max 2.30 s (first call, cold: 15.00 s)
+
+## LIVE_RATE=0.2 (keeps up, but the CPU is saturated: mean 9.1% of a 10% limit, summaries up to 5 s)
+viewers: one per industry, 7 industries (chatbot, ecommerce, hospital_admin, insurance_claims, professional_services, supply_chain, voice_agent)
+measured for 240 s; rates over the last 180 s (after 60 s warm-up)
+  chatbot: 44 received, 0.206/s after warm-up; simulator made 44, 17.1 s behind its rate
+  ecommerce: 44 received, 0.200/s after warm-up; simulator made 44, 17.5 s behind its rate
+  hospital_admin: 44 received, 0.200/s after warm-up; simulator made 44, 15.7 s behind its rate
+  insurance_claims: 44 received, 0.206/s after warm-up; simulator made 44, 16.9 s behind its rate
+  professional_services: 44 received, 0.206/s after warm-up; simulator made 44, 16.6 s behind its rate
+  supply_chain: 44 received, 0.200/s after warm-up; simulator made 44, 15.7 s behind its rate
+  voice_agent: 44 received, 0.200/s after warm-up; simulator made 44, 16.1 s behind its rate
+all industries: 1.417 transactions/s after warm-up
+CPU (% of one core; the limit is the container's --cpus): mean 9.1, max 10.5 after warm-up
+memory peak: 331.9 MiB (whole run, warm-up included)
+after warm-up: /health max 0.95 s; chatbot November summary max 5.00 s (first call, cold: 9.60 s)
