@@ -1,5 +1,5 @@
 # Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
-.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down
+.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down llm-status
 
 FRONTEND := $(wildcard frontend/package.json)
 
@@ -58,3 +58,7 @@ up:
 
 down:
 	docker compose down
+
+# The only targets that load .env: the network LLM scripts. ARGS passes options through.
+llm-status:
+	uv run --env-file .env python scripts/llm_status.py $(ARGS)
