@@ -7,6 +7,7 @@ import { AppError } from "./pages/AppError";
 import { ComparePage } from "./pages/Compare";
 import { ConfigPage } from "./pages/Config";
 import { CostsPage } from "./pages/Costs";
+import { FlowsPage } from "./pages/Flows";
 import { NotFoundPage } from "./pages/NotFound";
 import { OverviewPage } from "./pages/Overview";
 import { ReviewPage } from "./pages/Review";
@@ -22,6 +23,7 @@ export const routes: RouteObject[] = [
     errorElement: <AppError />,
     children: [
       { index: true, element: <OverviewPage /> },
+      { path: "flows", element: <FlowsPage /> },
       { path: "compare", element: <ComparePage /> },
       { path: "transactions", element: <TransactionsPage /> },
       { path: "costs", element: <CostsPage /> },

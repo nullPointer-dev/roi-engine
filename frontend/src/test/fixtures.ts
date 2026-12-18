@@ -523,3 +523,94 @@ export function insights(): S["InsightsOut"] {
     ],
   };
 }
+
+/** A flow row: one channel, journey and outcome, with how many are provisional. */
+export function flowRow(
+  channel: string | null,
+  journey: string | null,
+  outcome: string,
+  t: Partial<S["TotalsOut"]>,
+  provisional = 0,
+): S["FlowRow"] {
+  return { channel, journey, outcome, totals: totals(t), provisional };
+}
+
+export function flows(over: Partial<S["FlowsOut"]> = {}): S["FlowsOut"] {
+  const rows = [
+    // journey A loops on the web: the biggest leak, with some provisional
+    flowRow(
+      "web",
+      "journey_a",
+      "looped",
+      {
+        count: 40,
+        infra: 2000,
+        labour: 6000,
+        value: -12000,
+        gains: 0,
+        penalties: -12000,
+        successes: 0,
+      },
+      6,
+    ),
+    flowRow(
+      "web",
+      "journey_a",
+      "success",
+      {
+        count: 120,
+        infra: 3000,
+        labour: 3000,
+        value: 30000,
+        gains: 30000,
+        penalties: 0,
+        successes: 120,
+      },
+      9,
+    ),
+    flowRow("phone", "journey_a", "wrong", {
+      count: 10,
+      infra: 500,
+      labour: 1500,
+      value: -1500,
+      gains: 0,
+      penalties: -1500,
+      successes: 0,
+    }),
+    flowRow("phone", "journey_b", "success", {
+      count: 50,
+      infra: 1000,
+      labour: 1000,
+      value: 9000,
+      gains: 9000,
+      penalties: 0,
+      successes: 50,
+    }),
+    flowRow("phone", "journey_b", "no_answer", {
+      count: 5,
+      infra: 100,
+      labour: 100,
+      value: -500,
+      gains: 0,
+      penalties: -500,
+      successes: 0,
+    }),
+  ];
+  const sum = (k: keyof S["TotalsOut"]) => rows.reduce((s, r) => s + (r.totals[k] as number), 0);
+  return {
+    industry: "alpha_ops",
+    currency: "INR",
+    total: totals({
+      count: sum("count"),
+      infra: sum("infra"),
+      labour: sum("labour"),
+      value: sum("value"),
+      gains: sum("gains"),
+      penalties: sum("penalties"),
+      successes: sum("successes"),
+    }),
+    provisional: rows.reduce((s, r) => s + r.provisional, 0),
+    rows,
+    ...over,
+  };
+}

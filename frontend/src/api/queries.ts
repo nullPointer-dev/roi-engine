@@ -55,6 +55,14 @@ export function useOutcomes(params: Params) {
   });
 }
 
+export function useFlows(params: Params) {
+  return useQuery({
+    queryKey: ["flows", params],
+    queryFn: ({ signal }) => get<S["FlowsOut"]>("/roi/flows", params, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useHandlingModes(params: Params) {
   return useQuery({
     queryKey: ["handling-modes", params],

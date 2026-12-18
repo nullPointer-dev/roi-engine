@@ -418,6 +418,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/roi/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Flows
+         * @description Channel to journey to outcome: totals for every combination (open transactions
+         *     under "open"), and how many of each are provisional, waiting for the judge or a
+         *     person. The Flows page draws its Sankey and its biggest leaks from these rows.
+         */
+        get: operations["flows_roi_flows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roi/handling-modes": {
         parameters: {
             query?: never;
@@ -1013,6 +1035,33 @@ export interface components {
             low?: number | null;
             /** Value */
             value: number | null;
+        };
+        /** FlowRow */
+        FlowRow: {
+            /** Channel */
+            channel: string | null;
+            /** Journey */
+            journey: string | null;
+            /** Outcome */
+            outcome: string;
+            /** Provisional */
+            provisional: number;
+            totals: components["schemas"]["TotalsOut"];
+        };
+        /**
+         * FlowsOut
+         * @description Channel to journey to outcome, one row per combination seen in the data.
+         */
+        FlowsOut: {
+            /** Currency */
+            currency: string | null;
+            /** Industry */
+            industry: string | null;
+            /** Provisional */
+            provisional: number;
+            /** Rows */
+            rows: components["schemas"]["FlowRow"][];
+            total: components["schemas"]["TotalsOut"];
         };
         /** GroupRow */
         GroupRow: {
@@ -2736,6 +2785,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriversOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flows_roi_flows_get: {
+        parameters: {
+            query?: {
+                industry?: string | null;
+                journey?: string | null;
+                channel?: string | null;
+                /** @description Has a cost line owned by this team. */
+                team?: string | null;
+                primary_team?: string | null;
+                transaction_type?: string | null;
+                outcome?: string | null;
+                custom_label?: string | null;
+                status?: string | null;
+                method?: string | null;
+                handling_mode?: string | null;
+                modality?: string | null;
+                /** @description The Monday a week starts on. */
+                week?: string | null;
+                /** @description YYYY-MM */
+                month?: string | null;
+                from?: string | null;
+                to?: string | null;
+                /** @description Transaction id prefix. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowsOut"];
                 };
             };
             /** @description Validation Error */

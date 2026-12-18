@@ -145,11 +145,15 @@ export function TransactionsPage() {
       EXTRA.filter((k) => k !== "status" || !(status in STATUS_CHOICES)).forEach((k) =>
         next.delete(k),
       );
+      if (status in STATUS_CHOICES) next.delete("outcome");
       next.delete("txn");
       return next;
     });
 
   const extras = EXTRA.filter((k) => get(k) && !(k === "status" && status in STATUS_CHOICES));
+  // A drill-down can ask for both, e.g. Flows' provisional count: the select shows the
+  // status, so the outcome is stated with the other filters.
+  const hiddenOutcome = status in STATUS_CHOICES ? outcome : "";
   const d = dims.data;
   const opts = (values: string[] | undefined, any: string) => [
     { value: "", label: any },
@@ -208,19 +212,20 @@ export function TransactionsPage() {
               onChange={(v) => set("outcome", v)}
             />
           </div>
-          {extras.length > 0 && (
+          {(extras.length > 0 || hiddenOutcome) && (
             <p className="note">
               Also filtered by{" "}
-              {extras
-                .map((k) => {
+              {[
+                ...(hiddenOutcome ? [`ended as ${label(hiddenOutcome, g.labels)}`] : []),
+                ...extras.map((k) => {
                   const v = get(k);
                   const shown =
                     k === "week" || k === "from" || k === "to"
                       ? dayLabel(v, g.money.locale)
                       : label(v, g.labels);
                   return `${EXTRA_NAMES[k]} ${shown}`;
-                })
-                .join(", ")}
+                }),
+              ].join(", ")}
               .{" "}
               <button className="rowbtn" type="button" onClick={clearExtra}>
                 Clear these

@@ -1,5 +1,5 @@
 /** ECharts, tree-shaken to the chart types the pages use. */
-import { BarChart, LineChart } from "echarts/charts";
+import { BarChart, LineChart, SankeyChart } from "echarts/charts";
 import {
   GridComponent,
   MarkLineComponent,
@@ -14,6 +14,7 @@ import type { EChartsOption } from "echarts";
 echarts.use([
   LineChart,
   BarChart,
+  SankeyChart,
   GridComponent,
   TooltipComponent,
   MarkLineComponent,
@@ -21,8 +22,11 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-/** What ECharts reports on a click: a mark point's dataIndex counts within the mark's own data. */
-export type ChartClick = { componentType?: string; dataIndex: number };
+/**
+ * What ECharts reports on a click: a mark point's dataIndex counts within the mark's own
+ * data. A Sankey says whether a node or an edge was clicked (`dataType`).
+ */
+export type ChartClick = { componentType?: string; dataIndex: number; dataType?: string };
 
 export function Chart({
   option,

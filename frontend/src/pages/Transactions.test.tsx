@@ -119,6 +119,19 @@ describe("transactions", () => {
     ).toBeInTheDocument();
   });
 
+  it("states the outcome when a drill-down asks for provisional ones of it", async () => {
+    const seen: URLSearchParams[] = [];
+    serve(seen);
+    renderApp(
+      "/transactions?industry=alpha_ops&period=2026-11&journey=journey_a&outcome=looped&status=needs_review",
+    );
+    expect(await screen.findByText(/Also filtered by ended as Looped/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Ended as" })).toHaveValue("needs_review");
+    await waitFor(() => expect(seen.length).toBeGreaterThan(0));
+    const last = seen.at(-1)!;
+    expect([last.get("outcome"), last.get("status")]).toEqual(["looped", "needs_review"]);
+  });
+
   it("pages forward and back", async () => {
     serve();
     renderApp("/transactions?industry=alpha_ops&period=2026-11");
