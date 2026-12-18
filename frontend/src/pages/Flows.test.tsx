@@ -30,7 +30,9 @@ describe("flows", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/15 of them \(6.7%\) are provisional, waiting for the judge or a person/),
+      screen.getByText(
+        /15 of November’s 225 transactions \(6.7%\) are provisional, waiting for the judge or a person/,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("img", { name: /Sankey of November’s cost to serve/ }),
@@ -48,6 +50,10 @@ describe("flows", () => {
       await screen.findByRole("heading", { name: "Journey A ending in loops loses ₹20K net" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Loses money")).toBeInTheDocument();
+    // the same sentence in every mode
+    expect(
+      screen.getByText(/15 of November’s 225 transactions \(6.7%\) are provisional/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Net return" })).toHaveAttribute(
       "aria-pressed",
       "true",

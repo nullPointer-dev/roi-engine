@@ -96,7 +96,7 @@ function FlowPanel({ query, by, month }: { query: FlowsQuery; by: Size; month: s
   const note = t
     ? `${by === "net" ? `${money(t.net, g.money, { sign: true })} net return` : by === "cost" ? `${money(t.cost, g.money)} cost to serve` : `${count(t.count, g.money.locale)} transactions`} in ${month}. ${
         waiting > 0
-          ? `${count(waiting, g.money.locale)} of them (${percent(t.count ? waiting / t.count : 0, g.money.locale, { digits: 1 })}) are provisional, waiting for the judge or a person; they count here as on every page. `
+          ? `${count(waiting, g.money.locale)} of ${month}’s ${count(t.count, g.money.locale)} transactions (${percent(t.count ? waiting / t.count : 0, g.money.locale, { digits: 1 })}) are provisional, waiting for the judge or a person; they count here as on every page. `
           : ""
       }Hover a band for its exact value; choose one to see its transactions.`
     : undefined;
