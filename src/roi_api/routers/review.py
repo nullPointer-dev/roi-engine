@@ -11,6 +11,7 @@ from roi_api.routers.transactions import FiltersDep, _cursor, _offset, _receipt
 from roi_api.schemas import Receipt, ReviewItem, ReviewLabel, ReviewQueue
 from roi_api.services import review
 from roi_api.services.configs import DbSource, live_version
+from roi_engine.classify import exchange_of
 
 router = APIRouter(tags=["review"])
 
@@ -41,7 +42,7 @@ def review_queue(
     items = []
     for result, txn in rows[:limit]:
         cfg = source.resolve(result.config_name, result.config_version).config
-        said, reply = review.texts(cfg, dict(txn.signals))
+        seen = exchange_of(dict(txn.signals), cfg)
         items.append(
             ReviewItem(
                 transaction_id=result.transaction_id,
@@ -55,8 +56,9 @@ def review_queue(
                 method=result.method,
                 confidence=result.confidence,
                 reason=result.reason,
-                said=said,
-                reply=reply,
+                request=seen.request,
+                context=seen.context,
+                reply=seen.reply,
             )
         )
     live = live_version(source.published(f.industry)) if f.industry else None

@@ -316,6 +316,17 @@ def rescore_cmd(
         )
 
 
+@app.command("precompute")
+def precompute_cmd() -> None:
+    """Store what pages would otherwise compute on first load: the like-for-like
+    re-pricing of every month's previous window. Run after seeding the deploy image."""
+    from roi_api.services.like_for_like import precompute
+
+    with _session() as session:
+        for line in precompute(session):
+            typer.echo(line)
+
+
 @app.command("seed")
 def seed_cmd(
     root: Annotated[Path, typer.Option(help="Config folder.")] = Path("configs"),

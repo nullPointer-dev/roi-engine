@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from roi_engine import Method, Outcome, Prediction, Status, score
-from tests.conftest import T0, config_from_yaml, event
+from tests.conftest import BASIC, T0, config_from_yaml, event
 
 CFG = """
 version: 1
@@ -121,3 +121,23 @@ def test_unmatched_text_takes_the_fallback_until_the_classifier_exists(text):
         classifier=Fixed(Outcome.SUCCESS, 0.8),
     )[0]
     assert (r.outcome, r.method, r.rule_id) == (Outcome.SUCCESS, Method.ML, None)
+
+
+def test_one_function_gives_the_request_the_reply_answers():
+    from roi_engine.classify import exchange_of, request_of
+    from roi_engine.compiled import compile_config
+
+    rc = config_from_yaml(
+        BASIC.replace(
+            "  merge: {status: last}", "  merge: {status: last}\n  ml_text: reply"
+        ).replace("classification:\n", "classification:\n  ml: {features: {request: turns}}\n", 1),
+        "alpha",
+    )
+    signals = {"turns": ["book with doctor a tomorrow", "or a video call"], "reply": "Booked."}
+    ex = exchange_of(signals, rc.config)
+    assert (ex.request, ex.reply, ex.context) == (
+        "book with doctor a tomorrow",
+        "Booked.",
+        ["or a video call"],
+    )
+    assert ex.request == request_of(signals, compile_config(rc))  # what the classifier reads

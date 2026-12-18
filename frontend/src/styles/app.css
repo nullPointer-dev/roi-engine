@@ -213,3 +213,7 @@
   .grid > * { grid-column: 1 / -1; }
   .topbar__in, .page { padding-inline: var(--space-md); }
 }
+
+/* The demo's reset note, under the top bar on a deploy that forgets its changes. */
+.page-note { max-width: var(--container); margin: var(--space-sm) auto 0; padding-inline: var(--space-xl); }
+@media (max-width: 60rem) { .page-note { padding-inline: var(--space-md); } }

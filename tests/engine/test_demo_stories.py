@@ -22,7 +22,7 @@ from roi_engine.ml.model import load as load_model
 from roi_engine.models import Result, Status
 from roi_engine.pipeline import score_batch
 from roi_engine.simulate import completed_periods, day_end, plan_actuals, simulate
-from tests.conftest import ROOT
+from tests.conftest import ROOT, latest_version
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -154,5 +154,5 @@ def test_ecommerce_uses_the_statements_numbers():
     assert {r.outcome_value for r in nov if r.outcome is Outcome.WRONG} == {-5.0}
     assert {r.outcome_value for r in nov if r.outcome is Outcome.LOOPED} <= {-10.0, -15.0}
     assert all(
-        r.config_version == 6 for r in nov
-    )  # v6 re-prices the earlier versions' transactions
+        r.config_version == latest_version("ecommerce") for r in nov
+    )  # the latest version re-prices the earlier versions' transactions

@@ -2623,6 +2623,14 @@
             "title": "Confidence",
             "type": "number"
           },
+          "context": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Context",
+            "type": "array"
+          },
           "custom_label": {
             "anyOf": [
               {
@@ -2668,7 +2676,7 @@
             ],
             "title": "Reply"
           },
-          "said": {
+          "request": {
             "anyOf": [
               {
                 "type": "string"
@@ -2677,7 +2685,7 @@
                 "type": "null"
               }
             ],
-            "title": "Said"
+            "title": "Request"
           },
           "tenant": {
             "title": "Tenant",
@@ -2709,7 +2717,7 @@
           "method",
           "confidence",
           "reason",
-          "said",
+          "request",
           "reply"
         ],
         "title": "ReviewItem",

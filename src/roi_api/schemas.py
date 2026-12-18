@@ -612,8 +612,11 @@ class ReviewItem(BaseModel):
     method: str
     confidence: float
     reason: str
-    said: str | None
-    """What the customer last said, from the field the config names for loop detection."""
+    request: str | None
+    """The message the reply answers, as the classifier and the judge read it: the first
+    item of `classification.ml.features.request`."""
+    context: list[str] = []
+    """The person's other messages, in order, for context."""
     reply: str | None
     """What came back, from `signals.ml_text`."""
 

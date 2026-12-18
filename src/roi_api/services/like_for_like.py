@@ -8,20 +8,25 @@ change is read from that. The as-booked figures are kept alongside for the detai
 
 The previous window's transactions are chosen by the filters as booked, then
 re-priced: the same transactions, at today's prices. Allocation rates and human
-labels are the stored ones, as in the impact preview. Re-scored results are cached
-until any result in that window changes or a new version prices the current one.
+labels are the stored ones, as in the impact preview. The whole window is re-priced
+once and stored (`repriced`, filled at image build by `roi precompute`); any filter on
+it reads from that. A stored window goes stale when any result in it changes.
 """
 
 from __future__ import annotations
 
+import gzip
+import pickle
 from collections import OrderedDict, defaultdict
 from collections.abc import Sequence
-from dataclasses import astuple, dataclass
+from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from roi_api.db.tables import ResultRow
+from roi_api.db.tables import RepricedRow, ResultRow
 from roi_api.services.aggregates import Key, group, totals
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters
@@ -49,7 +54,7 @@ class Previous:
     repriced: bool
 
 
-_CACHE: OrderedDict[tuple[object, ...], list[Result]] = OrderedDict()
+_CACHE: OrderedDict[str, dict[tuple[str, str], Result]] = OrderedDict()
 _CACHE_SIZE = 4
 
 
@@ -89,27 +94,68 @@ def previous(
 
 
 def _rescored(session: Session, prev_f: Filters, version: int) -> list[Result]:
-    industry = str(prev_f.industry)
-    stamp = session.execute(
-        prev_f.apply(select(func.count(ResultRow.id), func.max(ResultRow.id)))
+    """The filtered previous window at `version`'s prices: its transactions are chosen
+    by the filters as booked, then read from the whole window's re-pricing."""
+    if prev_f.industry is None or prev_f.date_from is None or prev_f.date_to is None:
+        raise ValueError("a like-for-like window needs an industry and dates")
+    window = repriced_window(session, prev_f.industry, prev_f.date_from, prev_f.date_to, version)
+    keys = session.execute(prev_f.apply(select(ResultRow.tenant, ResultRow.transaction_id)))
+    return [window[(t, x)] for t, x in keys if (t, x) in window]
+
+
+def repriced_window(
+    session: Session, industry: str, date_from: date, date_to: date, version: int
+) -> dict[tuple[str, str], Result]:
+    """Every transaction of the window, re-priced at `version`: from memory, else from
+    the `repriced` table, else scored now and stored there. One scoring of the whole
+    window serves every filter on it, which is what lets a small server answer any
+    page without re-scoring a month."""
+    base = Filters(industry=industry, date_from=date_from, date_to=date_to)
+    count, last = session.execute(
+        base.apply(select(func.count(ResultRow.id), func.max(ResultRow.id)))
     ).one()
-    key = (astuple(prev_f), version, tuple(stamp))
+    key = f"{industry}|{date_from}|{date_to}|v{version}|{count}|{last}"
     hit = _CACHE.get(key)
     if hit is not None:
         _CACHE.move_to_end(key)
         return hit
-    keys = [
-        (t, x)
-        for t, x in session.execute(
-            prev_f.apply(select(ResultRow.tenant, ResultRow.transaction_id))
-        )
-    ]
-    config = DbSource(session).resolve(industry, version)
-    batch = _score(session, industry, keys, config)
-    _CACHE[key] = batch
+    row = session.get(RepricedRow, key)
+    if row is not None:
+        # Written by this application into its own database (roi precompute, or a
+        # first use below): not data from outside.
+        window: dict[tuple[str, str], Result] = pickle.loads(gzip.decompress(row.data))  # noqa: S301
+    else:
+        keys = [
+            (t, x)
+            for t, x in session.execute(
+                base.apply(select(ResultRow.tenant, ResultRow.transaction_id))
+            )
+        ]
+        config = DbSource(session).resolve(industry, version)
+        window = {
+            (r.tenant, r.transaction_id): _slim(r) for r in _score(session, industry, keys, config)
+        }
+        try:
+            session.add(
+                RepricedRow(
+                    key=key,
+                    industry=industry,
+                    data=gzip.compress(pickle.dumps(window, protocol=pickle.HIGHEST_PROTOCOL)),
+                )
+            )
+            session.commit()
+        except SQLAlchemyError:  # another request stored it first, or a read-only store
+            session.rollback()
+    _CACHE[key] = window
     while len(_CACHE) > _CACHE_SIZE:
         _CACHE.popitem(last=False)
-    return batch
+    return window
+
+
+def _slim(r: Result) -> Result:
+    """What the comparison reads: everything but the raw signals."""
+    r.signals = {}
+    return r
 
 
 def _score(
@@ -158,3 +204,33 @@ def _team_rows(
             t.penalties += min(r.outcome_value, 0.0) * share
             t.waste += r.waste * share
     return dict(out)
+
+
+def precompute(session: Session) -> list[str]:
+    """Store the re-pricing behind every month a page can ask for: each industry's
+    months, the last one to its last day of data, as the period select offers them.
+    Run at image build, so the deployed server never re-scores a month on a page load."""
+    from calendar import monthrange
+
+    from roi_api.services.aggregates import dimensions
+
+    done = []
+    for (industry,) in session.execute(select(ResultRow.industry).distinct()):
+        dims = dimensions(session, Filters(industry=industry))
+        months = sorted(
+            m
+            for (m,) in session.execute(
+                select(ResultRow.month).where(ResultRow.industry == industry).distinct()
+            )
+        )
+        for m in months:
+            y, mo = (int(x) for x in m.split("-"))
+            start = date(y, mo, 1)
+            end = date(y, mo, monthrange(y, mo)[1])
+            last = date.fromisoformat(dims.last_day) if dims.last_day else None
+            if last is not None and last < end:
+                end = last
+            prev = previous(session, Filters(industry=industry, date_from=start, date_to=end))
+            if prev is not None and prev.repriced:
+                done.append(f"{industry} {m}: previous window at v{prev.version}")
+    return done

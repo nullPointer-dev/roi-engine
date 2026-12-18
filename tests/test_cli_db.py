@@ -9,7 +9,10 @@ from typer.testing import CliRunner
 
 from roi_api.settings import get_settings
 from roi_cli.main import app
-from tests.conftest import ROOT
+from tests.conftest import ROOT, latest_version
+
+ECO = latest_version("ecommerce")
+"""The live ecommerce version, from the registry: a new version needs no test edit."""
 
 runner = CliRunner()
 
@@ -33,12 +36,14 @@ def test_cli_publish_rollback_and_rescore(database: Path):
     files = len(list((ROOT / "configs").rglob("v*.yaml")))
     assert f"loaded {files} config versions" in run("config", "load", str(ROOT / "configs"))
     assert "loaded 0 config versions" in run("config", "load", str(ROOT / "configs"))
-    v7 = database / "v7.yaml"
-    v7.write_text(
-        (ROOT / "configs" / "ecommerce" / "v6.yaml").read_text().replace("version: 6", "version: 7")
+    nxt = database / f"v{ECO + 1}.yaml"
+    nxt.write_text(
+        (ROOT / "configs" / "ecommerce" / f"v{ECO}.yaml")
+        .read_text()
+        .replace(f"version: {ECO}", f"version: {ECO + 1}")
     )
-    assert "published ecommerce v7" in run(
-        "config", "publish", "ecommerce", "--file", str(v7), "--note", "same as v6"
+    assert f"published ecommerce v{ECO + 1}" in run(
+        "config", "publish", "ecommerce", "--file", str(nxt), "--note", "same as the live one"
     )
     assert "re-scored 0 ecommerce" in run(
         "config", "rollback", "ecommerce", "--to", "1", "--rescore"
@@ -57,7 +62,7 @@ def test_cli_errors(database: Path):
         runner.invoke(app, ["config", "publish", "ecommerce", "2"]).exit_code == 1
     )  # already published
     assert (
-        runner.invoke(app, ["config", "rollback", "ecommerce", "--to", "6"]).exit_code == 1
+        runner.invoke(app, ["config", "rollback", "ecommerce", "--to", str(ECO)]).exit_code == 1
     )  # the live version
     bad = database / "bad.yaml"
     bad.write_text("version: 9\n")
@@ -84,3 +89,18 @@ def test_cli_seed(database: Path):
     )
     assert "seeded" in out and "voice_agent" in out
     assert "already exist" in run("seed", "--if-empty", "--labelled", str(database / "l.jsonl"))
+
+
+def test_cli_precompute_stores_each_months_repricing(database: Path):
+    from sqlalchemy import create_engine, func, select
+
+    from roi_api.db.tables import RepricedRow
+
+    run("db", "upgrade")
+    run("seed", "--scale", "0.02", "--days", "40", "--industry", "ecommerce", "--end", "2026-11-20")
+    out = run("precompute")
+    assert "ecommerce 2026-11: previous window at v" in out
+    engine = create_engine(f"sqlite:///{database / 'cli.db'}")
+    with engine.connect() as conn:
+        assert conn.scalar(select(func.count()).select_from(RepricedRow)) >= 1
+    assert run("precompute") == out  # stored: the second run reads, and stores nothing new

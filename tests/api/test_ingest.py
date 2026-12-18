@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from roi_api.db.tables import EventRow, IngestCounterRow, ResultRow, TransactionRow
 from roi_api.services.scoring import sweep_idle
+from tests.conftest import latest_version
 
 NOW = datetime.now(UTC)
 
@@ -57,7 +58,11 @@ def test_single_event_is_scored(client: TestClient, db: Session):
     ).json()
     assert (body["accepted"], body["duplicates"], body["transactions"]) == (1, 0, 1)
     (r,) = body["results"]
-    assert (r["outcome"], r["status"], r["config_version"]) == ("success", "provisional", 6)
+    assert (r["outcome"], r["status"], r["config_version"]) == (
+        "success",
+        "provisional",
+        latest_version("ecommerce"),
+    )
     assert r["outcome_value"] == 1.5
     (row,) = results(db, "t1")
     local_month = (NOW - timedelta(days=30)).astimezone(ZoneInfo("Asia/Kolkata")).strftime("%Y-%m")

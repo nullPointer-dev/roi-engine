@@ -77,6 +77,9 @@ describe("review", () => {
       ),
     ).toBeInTheDocument();
     expect(within(queue).getByText(/412 labels so far/)).toBeInTheDocument();
+    // the message the reply answers, then the person's later messages as context
+    expect(within(queue).getAllByText("“It says delivered but I do not have it”")).toHaveLength(2);
+    expect(within(queue).getAllByText("Then said: “Still nothing today”")).toHaveLength(2);
     await userEvent.click(within(queue).getAllByRole("button", { name: "Mark success" })[0]!);
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]?.url).toContain("/review/r-1");

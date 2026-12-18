@@ -73,7 +73,9 @@ def light(text: str, rng: random.Random) -> str:
 @dataclass(slots=True)
 class _Texts:
     """Template filling for one transaction (or one corpus example): a placeholder keeps
-    the value it first got, so the reply names the order the person asked about."""
+    the value it first got, so the reply names the order the person asked about. A
+    placeholder `new_X` (say `{new_day}`) always differs from `X`, so "move my Friday
+    slot" is never answered with Friday."""
 
     pools: Mapping[str, Sequence[str]]
     fills: Mapping[str, Sequence[str]]
@@ -91,7 +93,11 @@ class _Texts:
                 return self.memo[name]
             values = self.fills.get(name)
             if values:
-                value = self.rng.choice(values)
+                # `new_X` is never the value X already has (a move goes to another day),
+                # and X is never the value new_X already has.
+                pair = name[4:] if name.startswith("new_") else f"new_{name}"
+                taken = self.memo.get(pair)
+                value = self.rng.choice([v for v in values if v != taken] or list(values))
             elif name == "days":
                 value = str(self.rng.randint(2, 9))
             elif name in ("n", "amount", "id"):

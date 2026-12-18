@@ -21,6 +21,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     String,
     Table,
@@ -288,6 +289,21 @@ class MetaRow(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[dict[str, Any]] = mapped_column(Json)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class RepricedRow(Base):
+    """A previous window re-priced at a later version, for like-for-like comparison:
+    one row per industry, window and version, for every transaction in the window.
+    Written at image build (`roi precompute`) or on first use, so a small server never
+    re-scores a month on a page load. `stamp` is the window's result count and latest
+    result id: any re-score in the window makes the row stale."""
+
+    __tablename__ = "repriced"
+
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    industry: Mapped[str] = mapped_column(String(200))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
 def table(model: type[Base]) -> Table:

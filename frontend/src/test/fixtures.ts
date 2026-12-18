@@ -437,7 +437,8 @@ export function reviewQueue(): S["ReviewQueue"] {
     method: "ml",
     confidence,
     reason: "the classifier reads the reply as wrong (0.54)",
-    said: "It says delivered but I do not have it",
+    request: "It says delivered but I do not have it",
+    context: ["Still nothing today"],
     reply: "Your order was delivered on 28 Nov.",
   });
   return {

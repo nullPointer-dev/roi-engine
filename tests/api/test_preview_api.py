@@ -5,7 +5,10 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.conftest import ROOT
+from tests.conftest import ROOT, latest_version
+
+ECO = latest_version("ecommerce")
+"""The live ecommerce version, from the registry: a new version needs no test edit."""
 
 
 def ev(txn: str, day: int, **signals) -> dict:
@@ -37,9 +40,9 @@ def seeded(client: TestClient) -> None:
 
 
 def draft(penalty: int) -> str:
-    """The live ecommerce config (v6) as a v7 draft with a new loop penalty."""
-    text = (ROOT / "configs" / "ecommerce" / "v6.yaml").read_text()
-    return text.replace("version: 6", "version: 7").replace(
+    """The live ecommerce config as the next version's draft, with a new loop penalty."""
+    text = (ROOT / "configs" / "ecommerce" / f"v{ECO}.yaml").read_text()
+    return text.replace(f"version: {ECO}", f"version: {ECO + 1}").replace(
         "{id: loop, outcome: looped, value: -10}",
         f"{{id: loop, outcome: looped, value: {penalty}}}",
     )
@@ -47,20 +50,15 @@ def draft(penalty: int) -> str:
 
 def test_preview_from_yaml_saves_nothing(client: TestClient, seeded):
     impact = client.post("/configs/ecommerce/preview", json={"yaml": draft(-30)}).json()
-    assert (impact["draft_version"], impact["changed"]) == (7, 2)
+    assert (impact["draft_version"], impact["changed"]) == (ECO + 1, 2)
     assert (impact["date_from"], impact["date_to"]) == ("2026-10-11", "2026-11-09")
     assert impact["draft"]["value"] == pytest.approx(impact["current"]["value"] - 40)
     looped = next(o for o in impact["by_outcome"] if o["outcome"] == "looped")
     assert (looped["current"]["value"], looped["draft"]["value"]) == (-20, -60)
     assert client.get("/transactions/loop1").json()["outcome_value"] == -10  # unchanged
-    assert [v["version"] for v in client.get("/configs/ecommerce/versions").json()] == [
-        6,
-        5,
-        4,
-        3,
-        2,
-        1,
-    ]
+    assert [v["version"] for v in client.get("/configs/ecommerce/versions").json()] == list(
+        range(ECO, 0, -1)
+    )
 
 
 def test_preview_a_saved_draft_then_publish_with_rescore(client: TestClient, seeded):
@@ -68,16 +66,17 @@ def test_preview_a_saved_draft_then_publish_with_rescore(client: TestClient, see
         client.post("/configs", json={"name": "ecommerce", "yaml": draft(-30)}).status_code == 201
     )
     impact = client.post(
-        "/configs/ecommerce/preview", json={"version": 7, "from": "2026-11-01", "to": "2026-11-05"}
+        "/configs/ecommerce/preview",
+        json={"version": ECO + 1, "from": "2026-11-01", "to": "2026-11-05"},
     ).json()
     assert impact["changed"] == 1  # only loop1 falls in the window
     published = client.post(
-        "/configs/ecommerce/publish", json={"version": 7, "rescore": True}
+        "/configs/ecommerce/publish", json={"version": ECO + 1, "rescore": True}
     ).json()
     assert published["rescored"] == 4
     loop = client.get("/transactions/loop1").json()
     assert (loop["config_version"], loop["outcome_value"], loop["history"][0]["trigger"]) == (
-        7,
+        ECO + 1,
         -30,
         "publish",
     )
@@ -85,17 +84,17 @@ def test_preview_a_saved_draft_then_publish_with_rescore(client: TestClient, see
 
 def test_rollback_with_rescore(client: TestClient, seeded):
     client.post("/configs", json={"name": "ecommerce", "yaml": draft(-30)})
-    client.post("/configs/ecommerce/publish", json={"version": 7, "rescore": True})
+    client.post("/configs/ecommerce/publish", json={"version": ECO + 1, "rescore": True})
     back = client.post(
         "/configs/ecommerce/rollback", params={"to": 3}, json={"rescore": True}
     ).json()
-    assert (back["version"], back["rescored"]) == (8, 4)
+    assert (back["version"], back["rescored"]) == (ECO + 2, 4)
     assert client.get("/transactions/loop1").json()["outcome_value"] == -10
 
 
 def test_preview_errors(client: TestClient, seeded):
     assert client.post("/configs/ecommerce/preview", json={}).status_code == 422
-    assert client.post("/configs/ecommerce/preview", json={"version": 9}).status_code == 404
+    assert client.post("/configs/ecommerce/preview", json={"version": ECO + 5}).status_code == 404
     bad = client.post(
         "/configs/ecommerce/preview",
         json={"yaml": draft(-30).replace("currency: USD", "currency: x")},

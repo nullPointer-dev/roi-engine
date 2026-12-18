@@ -1,0 +1,55 @@
+# scripts/measure_deploy.py against the deploy image, docker run -m 512m --cpus 0.1, 2026-12-18
+start to /health: 12.972863528 s
+peak memory (docker stats, sampled each second): 141.6MiB
+image size: 1.25GB
+/health 0.00s
+== chatbot
+shell        /configs                                                     first   1.20s  warm   0.20s
+shell        /dimensions                                                  first   2.10s  warm   1.71s
+shell        /reconciliation                                              first   1.19s  warm   1.10s
+shell        /data-quality                                                first   1.20s  warm   1.10s
+overview     /roi/summary                                                 first   4.00s  warm   1.19s
+overview     /roi/summary                      group_by=outcome           first   1.70s  warm   1.61s
+overview     /roi/timeseries                   period=day                 first   0.50s  warm   0.50s
+overview     /roi/outcomes                     baseline=errored           first   0.30s  warm   0.30s
+overview     /roi/drivers                                                 first   0.41s  warm   0.49s
+overview     /insights                                                    first   3.50s  warm   1.10s
+compare      /roi/summary                      group_by=journey,channel   first   2.30s  warm   1.80s
+compare      /roi/summary                      group_by=journey           first   1.60s  warm   1.70s
+compare      /roi/summary                      group_by=channel           first   1.79s  warm   2.20s
+compare      /roi/handling-modes                                          first   0.30s  warm   0.30s
+transactions /transactions                     limit=50                   first   0.20s  warm   0.20s
+transactions /transactions/cha-7-0028514                                  first   0.10s  warm   0.10s
+costs        /roi/teams                                                   first   0.79s  warm   0.70s
+costs        /reconciliation                   period=2026-11             first   0.60s  warm   0.50s
+config       /configs/chatbot/versions                                    first   0.10s  warm   0.19s
+config       /configs/chatbot/10                                          first   0.10s  warm   0.11s
+config       /configs/chatbot/diff             a=9,b=10                   first   0.10s  warm   0.10s
+config       /configs/chatbot/value-rules                                 first   0.30s  warm   0.30s
+review       /ml/metrics                                                  first   0.70s  warm   0.60s
+review       /review                                                      first   0.60s  warm   1.00s
+== ecommerce
+shell        /configs                                                     first   0.20s  warm   0.20s
+shell        /dimensions                                                  first   0.20s  warm   0.21s
+shell        /reconciliation                                              first   0.20s  warm   0.10s
+shell        /data-quality                                                first   0.20s  warm   0.20s
+overview     /roi/summary                                                 first   0.40s  warm   0.20s
+overview     /roi/summary                      group_by=outcome           first   0.90s  warm   0.30s
+overview     /roi/timeseries                   period=day                 first   0.20s  warm   0.10s
+overview     /roi/outcomes                     baseline=errored           first   0.20s  warm   0.10s
+overview     /roi/drivers                                                 first   0.10s  warm   0.19s
+overview     /insights                                                    first   0.21s  warm   0.20s
+compare      /roi/summary                      group_by=journey,channel   first   0.40s  warm   0.30s
+compare      /roi/summary                      group_by=journey           first   0.40s  warm   1.10s
+compare      /roi/summary                      group_by=channel           first   0.30s  warm   0.40s
+compare      /roi/handling-modes                                          first   0.10s  warm   0.10s
+transactions /transactions                     limit=50                   first   0.10s  warm   0.10s
+transactions /transactions/eco-7-0003299                                  first   0.10s  warm   0.10s
+costs        /roi/teams                                                   first   0.11s  warm   0.20s
+costs        /reconciliation                   period=2026-11             first   0.10s  warm   0.20s
+config       /configs/ecommerce/versions                                  first   0.10s  warm   0.10s
+config       /configs/ecommerce/7                                         first   0.10s  warm   0.10s
+config       /configs/ecommerce/diff           a=6,b=7                    first   0.10s  warm   0.10s
+config       /configs/ecommerce/value-rules                               first   0.10s  warm   0.19s
+review       /ml/metrics                                                  first   0.10s  warm   0.10s
+review       /review                                                      first   0.20s  warm   0.20s

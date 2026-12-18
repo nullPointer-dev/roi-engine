@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { RouteObject } from "react-router";
 
+import { ServerGate } from "./components/ServerGate";
 import { Shell } from "./components/Shell";
 import { AppError } from "./pages/AppError";
 import { ComparePage } from "./pages/Compare";
@@ -13,7 +14,11 @@ import { TransactionsPage } from "./pages/Transactions";
 
 export const routes: RouteObject[] = [
   {
-    element: <Shell />,
+    element: (
+      <ServerGate>
+        <Shell />
+      </ServerGate>
+    ),
     errorElement: <AppError />,
     children: [
       { index: true, element: <OverviewPage /> },

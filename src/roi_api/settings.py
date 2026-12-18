@@ -24,7 +24,15 @@ class Settings:
     """The trained classifier (wrong_model.joblib), its evaluation, and the judge's
     committed answers (judge_cache.jsonl)."""
     judge_cache: Path
-    """Where the judge appends answers it fetches at run time."""
+    """An extra file of judge answers to read, besides the committed cache."""
+    cors_origins: tuple[str, ...]
+    """Origins allowed to call the API from a browser (CORS_ORIGINS, comma-separated):
+    the deployed static site, whose Live mode opens its event stream on the API's own
+    URL. Empty: same-origin only, as behind nginx."""
+    warm_models: bool
+    """Load the embedding model and the classifier at start-up (WARM_MODELS=1, the
+    default). The deploy sets 0: they load only when new text must be scored, so a
+    small server that only serves stored results never holds them in memory."""
 
 
 @lru_cache
@@ -37,4 +45,8 @@ def get_settings() -> Settings:
         demo_end_date=date.fromisoformat(os.environ.get("DEMO_END_DATE", DEFAULT_DEMO_END_DATE)),
         models_dir=Path(os.environ.get("MODELS_DIR", "models")),
         judge_cache=Path(os.environ.get("JUDGE_CACHE_WRITE", "data/judge_cache.jsonl")),
+        warm_models=os.environ.get("WARM_MODELS", "1") != "0",
+        cors_origins=tuple(
+            o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()
+        ),
     )

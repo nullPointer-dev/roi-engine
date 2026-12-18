@@ -182,3 +182,19 @@ def test_bad_simulation_blocks_fail_loudly():
     plain = config_from_yaml(CFG[: CFG.index("simulation:")])
     with pytest.raises(ValueError, match="no simulation block"):
         simulate("x", plain.config, end=END)
+
+
+def test_a_new_placeholder_never_repeats_the_value_it_moves_from():
+    import random
+
+    from roi_engine.simulate import _Texts
+
+    days = ["Monday", "Tuesday"]
+    for seed in range(40):
+        t = _Texts(
+            {"q": ["move my {day} slot"], "a": ["moved to {new_day}"]},
+            {"day": days, "new_day": days},
+            random.Random(seed),
+        )
+        q, a = t.fill("q", 0)[0], t.fill("a", 0)[0]
+        assert q.split()[2] not in a  # never "moved to" the same day

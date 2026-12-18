@@ -31,9 +31,10 @@ the same kind of stable hash (an answer takes its question's fold), and a traini
 example draws its request and its reply from one fold. Cross-validation uses these
 folds, so no request or reply template is on both sides of a fold.
 
-**Frozen splits.** Each split, and each training fold, has a fixed number of examples
-and its own random stream, so a change to how training examples are drawn never
-changes the calibration or test split. `fingerprint(test examples)` hashes the test
+**Frozen splits.** Each split, and each training fold, has a fixed number of examples,
+and every example has its own random stream, so a change to how training examples are
+drawn never changes the calibration or test split, and a change to one template changes
+only the examples that use it. `fingerprint(test examples)` hashes the test
 split; the committed `models/test_split.json` records it, and a test fails if it moves,
 because the judge's cached answers and every reported figure are tied to that split.
 """
@@ -201,18 +202,19 @@ def _draw(
     count: int,
     stream: str,
 ) -> list[Example]:
-    """`count` examples, alternating success and wrong, from the templates in `where`."""
+    """`count` examples, alternating success and wrong, from the templates in `where`,
+    each from its own random stream."""
     sim = cfg.simulation
     assert sim is not None
     spec = cfg.classification.ml.corpus
     features = cfg.classification.ml.features
     shares = {t: s.share for t, s in sim.types.items()}
-    rng = random.Random(stream)  # noqa: S311  (a reproducible corpus)
     out: list[Example] = []
-    attempts = 0
-    while len(out) < count and attempts < count * 50:
-        attempts += 1
-        want_wrong = len(out) % 2 == 1
+    for k in range(count):
+        # Each example draws from its own stream, so editing one template changes only
+        # the examples that use it, never the ones after it.
+        rng = random.Random(f"{stream}:{k}")  # noqa: S311  (a reproducible corpus)
+        want_wrong = k % 2 == 1
         candidates = [
             p
             for p in options
@@ -234,7 +236,10 @@ def _draw(
         ri = qi if pair.label == "success" and paired else rng.choice(where[pair.reply_pool])
         texts = _Texts(sim.texts, sim.fills, rng)  # one order or product per example
         request = light(texts.fill(pair.request_pool, qi)[0], rng)
-        reply = paraphrase(texts.fill(pair.reply_pool, ri)[0], rng)
+        # A reply written for another type gets its own values: "your cancelled order
+        # #A3105 is refunded" would read as an answer to "when will #A3105 arrive".
+        own = _Texts(sim.texts, sim.fills, rng) if pair.label == "wrong:other" else texts
+        reply = paraphrase(own.fill(pair.reply_pool, ri)[0], rng)
         # The reply is drawn above, from this split's templates. A text signal sampled
         # here would draw from the whole pool, and its random draws would tie this
         # split to templates in the others.

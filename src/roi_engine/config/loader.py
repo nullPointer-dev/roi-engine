@@ -12,6 +12,8 @@ folders exist. In the API the database is the source of truth and offers the sam
 
 from __future__ import annotations
 
+import copy
+import functools
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -92,13 +94,30 @@ class MemorySource:
         return [n for n in self.names() if not is_library(n)]
 
 
+_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+"""libyaml's C parser when PyYAML has it (about ten times faster), else the Python one."""
+
+
+@functools.lru_cache(maxsize=512)
+def _parse_cached(text: str) -> Any:
+    return yaml.load(text, Loader=_Loader)  # noqa: S506  (a safe loader)
+
+
+def _parsed(text: str) -> Any:
+    """The YAML of a config, parsed once per text per process. Every request that
+    resolves configs reads every stored version, and a published version never
+    changes, so its text is the cache key. A copy is returned, because resolving
+    merges into the data."""
+    return copy.deepcopy(_parse_cached(text))
+
+
 def parse_document(
     name: str, text: str, *, version: int | None = None, path: str | None = None
 ) -> ConfigDocument:
     """Parse YAML text into a document. `version` in the file must match the file name."""
     where = path or name
     try:
-        data = yaml.safe_load(text)
+        data = _parsed(text)
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         at = f" (line {mark.line + 1}, column {mark.column + 1})" if mark else ""

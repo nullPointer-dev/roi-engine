@@ -1461,6 +1461,11 @@ export interface components {
             channel: string | null;
             /** Confidence */
             confidence: number;
+            /**
+             * Context
+             * @default []
+             */
+            context: string[];
             /** Custom Label */
             custom_label: string | null;
             /** Journey */
@@ -1473,8 +1478,8 @@ export interface components {
             reason: string;
             /** Reply */
             reply: string | null;
-            /** Said */
-            said: string | null;
+            /** Request */
+            request: string | null;
             /** Tenant */
             tenant: string;
             /** Transaction Id */

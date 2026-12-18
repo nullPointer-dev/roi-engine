@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from dataclasses import dataclass
+from collections import OrderedDict, defaultdict
+from dataclasses import astuple, dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from roi_api.db.tables import ResultRow, TransactionRow
@@ -22,19 +22,29 @@ DIRECTIONS = {"net": "low", "loop_rate": "high", "cost_per_transaction": "high"}
 
 def records(session: Session, f: Filters) -> list[Record]:
     """Closed transactions in the filters, with their signals and dimensions."""
+    cols = [getattr(ResultRow, d) for d in DIMS]
     q = f.apply(
-        select(ResultRow, TransactionRow.signals).join(
+        select(
+            *cols,
+            ResultRow.outcome,
+            ResultRow.custom_label,
+            ResultRow.net_value,
+            ResultRow.cost_to_serve,
+            TransactionRow.signals,
+        ).join(
             TransactionRow,
             (TransactionRow.tenant == ResultRow.tenant)
             & (TransactionRow.transaction_id == ResultRow.transaction_id),
         )
     ).where(ResultRow.status != "open")
     out = []
-    for r, signals in session.execute(q):
+    n = len(DIMS)
+    for row in session.execute(q):
+        outcome, custom, net, cost, signals = row[n:]
         ctx: dict[str, Any] = dict(signals or {})
-        ctx.update({d: getattr(r, d) for d in DIMS})
-        ctx.update(outcome=r.outcome, custom_label=r.custom_label)
-        out.append(Record(ctx=ctx, net=r.net_value, cost=r.cost_to_serve, outcome=r.outcome))
+        ctx.update(zip(DIMS, row[:n], strict=True))
+        ctx.update(outcome=outcome, custom_label=custom)
+        out.append(Record(ctx=ctx, net=net, cost=cost, outcome=outcome))
     return out
 
 
@@ -50,12 +60,29 @@ def segment_filters(cond: Condition) -> dict[str, str] | None:
     return out
 
 
+_SCENARIOS: OrderedDict[tuple[object, ...], list[ScenarioResult]] = OrderedDict()
+
+
 def scenarios(session: Session, f: Filters, cfg: IndustryConfig) -> list[ScenarioResult]:
+    """Each scenario's saving. Kept per filters, config and the results' stamp (count and
+    latest id), because re-reading a month of signals is the slowest page call on a
+    small server, and the answer only changes when a result does."""
     if not cfg.insights.scenarios:
         return []
+    stamp = tuple(
+        session.execute(f.apply(select(func.count(ResultRow.id), func.max(ResultRow.id)))).one()
+    )
+    key = (astuple(f), cfg.model_dump_json(include={"insights"}), stamp)
+    hit = _SCENARIOS.get(key)
+    if hit is not None:
+        _SCENARIOS.move_to_end(key)
+        return hit
     rows = records(session, f)
-    results = [scenario(rows, s) for s in cfg.insights.scenarios]
-    return sorted(results, key=lambda r: -r.saving)
+    results = sorted((scenario(rows, s) for s in cfg.insights.scenarios), key=lambda r: -r.saving)
+    _SCENARIOS[key] = results
+    while len(_SCENARIOS) > 16:
+        _SCENARIOS.popitem(last=False)
+    return results
 
 
 @dataclass(slots=True)

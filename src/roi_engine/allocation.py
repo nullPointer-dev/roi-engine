@@ -90,8 +90,9 @@ def allocate(
     attributed = float(sum(shares.values()))
     trued_up = False
     if true_up and attributed > 0 and attributed != actual:
-        scale = actual / attributed
-        shares = {k: v * scale for k, v in shares.items()}
+        # each line's share of what was attributed, times the bill: the same as scaling
+        # by actual / attributed, without overflowing when attributed is tiny
+        shares = {k: actual * (v / attributed) for k, v in shares.items()}
         attributed = float(sum(shares.values()))
         trued_up = True
     return AllocationRun(

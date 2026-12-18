@@ -18,3 +18,21 @@ def test_health_reports_the_seed_fingerprint(client: TestClient, db):
     body = client.get("/health").json()
     assert body["model_version"] == "gbm-1234"
     assert body["seed"]["configs"] == "abc"
+
+
+def test_cors_allows_only_the_configured_origin(db, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from roi_api.main import create_app
+    from roi_api.settings import get_settings
+
+    monkeypatch.setenv("CORS_ORIGINS", "https://demo.example")
+    get_settings.cache_clear()
+    try:
+        c = TestClient(create_app(db.info["factory"], sweep_seconds=0))
+        ok = c.get("/health", headers={"Origin": "https://demo.example"})
+        assert ok.headers.get("access-control-allow-origin") == "https://demo.example"
+        other = c.get("/health", headers={"Origin": "https://elsewhere.example"})
+        assert "access-control-allow-origin" not in other.headers
+    finally:
+        get_settings.cache_clear()

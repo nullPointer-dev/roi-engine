@@ -45,13 +45,20 @@ def test_the_sample_is_full_batches_of_one_journey_from_the_frozen_split():
 def test_cached_items_are_never_asked_again(models: Path):
     from judge_day import evaluation_batches
 
-    before = evaluation_batches(ROOT / "configs", models, set())
+    before = evaluation_batches(ROOT / "configs", models, {})
     assert sum(len(b.items) for b in before) == 480 and all(len(b.items) == 10 for b in before)
     assert all(len({b.policy}) == 1 for b in before)
-    done = {it.key for it in before[0].items} | {before[5].items[0].key}
-    after = evaluation_batches(ROOT / "configs", models, done)
+    listed = before[0].models[0]
+
+    def by(model: str) -> Answer:
+        return Answer("wrong", 0.9, "r", model, 1, 1, 0, 10, "2026-12-18")
+
+    done = {it.key: by(listed) for it in before[0].items} | {before[5].items[0].key: by(listed)}
+    unlisted = {before[7].items[0].key: by("some/router-pick:free")}  # asked again
+    after = evaluation_batches(ROOT / "configs", models, done | unlisted)
     assert sum(len(b.items) for b in after) == 480 - 11
-    assert not {it.key for b in after for it in b.items} & done
+    keys = {it.key for b in after for it in b.items}
+    assert not keys & set(done) and set(unlisted) <= keys
 
 
 def test_a_dry_run_needs_no_key_and_calls_nothing(
@@ -80,12 +87,13 @@ def test_the_evaluation_runs_from_the_cache_alone(models: Path, monkeypatch: pyt
             if n % 10
             else ("success" if row["true_label"] == "wrong" else "wrong")
         )
-        answers[key] = Answer(label, 0.9, "r", "vendor/m:free", 100, 30, 10, 10, "2026-12-18")
+        model = split.judge.models[0]
+        answers[key] = Answer(label, 0.9, "r", model, 100, 30, 10, 10, "2026-12-18")
     write_cache(models / "judge_cache.jsonl", answers)
     run("evaluate_judge.py", "--models", str(models), "--no-classifier", monkeypatch=monkeypatch)
     report = json.loads((models / "judge_metrics.json").read_text())["industries"]
     eco = report["ecommerce"]
     assert (eco["answered"], eco["judge"]["accuracy"]) == (20, 0.9)  # two of 20 flipped
-    assert eco["by_model"] == {"vendor/m:free": {"items": 20, "accuracy": 0.9}}
+    assert eco["by_model"] == {split.judge.models[0]: {"items": 20, "accuracy": 0.9}}
     assert eco["tokens_per_item"] == {"in": 100.0, "out": 30.0, "reasoning": 10.0}
     assert report["chatbot"]["answered"] == 0 and "judge" not in report["chatbot"]
