@@ -19,6 +19,7 @@ import {
 } from "../lib/global";
 import { TABS } from "../lib/tabs";
 import { SelectField } from "./controls";
+import { ResetNote } from "./ServerGate";
 import { EmptyState, ErrorState, SkeletonBlock } from "./states";
 
 function useResolvedGlobal(): {
@@ -189,6 +190,7 @@ export function Shell() {
   return (
     <div className="app t-coral">
       <TopBar global={global} />
+      <ResetNote />
       {state === "ready" && global ? (
         <GlobalContext.Provider value={global}>
           <Outlet />
