@@ -65,18 +65,43 @@ def setting(c: dict[str, Any]) -> str:
     return name[name.index("(") + 1 : -1] if "(" in name else "none"
 
 
+def check_cell(c: dict[str, Any]) -> str:
+    """The nested precision check for one industry: precision at the share and the
+    right calls out of all, or the recall when nothing was called wrong."""
+    if c["precision"] is None:
+        return "no calls (passes)"
+    mark = "" if c["precision"] >= c["min_precision"] else " **fails**"
+    return f"{c['precision']:.2f} ({c['right_calls']}/{c['calls']}){mark}"
+
+
 def candidates_table(rows: list[dict[str, Any]], chosen: str) -> str:
-    out = [
-        "| Learner | Features | Setting | PR-AUC, mean ± SE | Behind the best ± SE | Training PR-AUC (gap) | Seconds |",
-        "|---|---|---|---|---|---|---|",
-    ]
+    """The selection: mean over the 5 fold means, the K-fold SE, the paired difference
+    from the best eligible and its SE, their ratio (within one SE when 1 or less), and
+    the nested precision check per industry. Older reports (before the check) have no
+    check columns."""
+    checked = all("precision_check" in r for r in rows)
+    names = sorted(rows[0]["precision_check"]) if checked and rows else []
+    head = "| Learner | Features | Setting | PR-AUC, mean ± SE | Behind the best ± SE | Ratio |"
+    rule = "|---|---|---|---|---|---|"
+    if checked:
+        head += "".join(f" {n} precision |" for n in names) + " Eligible |"
+        rule += "---|" * (len(names) + 1)
+    head += " Training PR-AUC (gap) | Seconds |"
+    rule += "---|---|"
+    out = [head, rule]
     for r in sorted(rows, key=lambda r: -r["mean"]):
         mark = " **(chosen)**" if r["candidate"] == chosen else ""
-        out.append(
+        ratio = r["diff_from_best"] / r["diff_se"] if r["diff_se"] > 0 else 0.0
+        line = (
             f"| {kind_name(r['kind'])}{mark} | {r['features'] or 'behaviour'} | {setting(r)} | "
             f"{r['mean']:.4f} ± {r['se']:.4f} | {r['diff_from_best']:.4f} ± {r['diff_se']:.4f} | "
-            f"{f3(r['train_pr_auc'])} ({r['gap']:+.3f}) | {r['seconds']:.0f} |"
+            f"{ratio:.2f} |"
         )
+        if checked:
+            line += "".join(f" {check_cell(r['precision_check'][n])} |" for n in names)
+            line += f" {'yes' if r['eligible'] else 'no'} |"
+        line += f" {f3(r['train_pr_auc'])} ({r['gap']:+.3f}) | {r['seconds']:.0f} |"
+        out.append(line)
     return "\n".join(out)
 
 
@@ -291,12 +316,48 @@ def prior_table(chain: dict[str, Any]) -> str:
     return "\n".join(out)
 
 
+def old_cal_precision(old: dict[str, Any]) -> str:
+    """The first selection's in-sample precision on automatic wrong calls: one value
+    if every industry had the same, else the range."""
+    vals = sorted(
+        {
+            round(c["precision_wrong"], 2)
+            for c in old.get("calibration", {}).values()
+            if c.get("precision_wrong") is not None
+        }
+    )
+    if not vals:
+        return "n/a"
+    return f"{vals[0]:.2f}" if len(vals) == 1 else f"{vals[0]:.2f} to {vals[-1]:.2f}"
+
+
+def old_vs_new(old: dict[str, Any], new: dict[str, Any]) -> str:
+    if not old:
+        return "(the first selection's report is missing)"
+    out = [
+        f"| Industry | `{old['chosen']}` PR-AUC | its precision on wrong calls | "
+        f"`{new['chosen']}` PR-AUC | its precision on wrong calls |",
+        "|---|---|---|---|---|",
+    ]
+    for name in sorted(new["test"]):
+        o, n = old["test"].get(name, {}), new["test"][name]
+        out.append(
+            f"| {name} | {f3(o.get('pr_auc'))} | {f2(o.get('cascade', {}).get('precision_wrong'))} | "
+            f"{f3(n['pr_auc'])} | {f2(n['cascade']['precision_wrong'])} |"
+        )
+    return "\n".join(out)
+
+
 def main() -> None:
     r = load("classifier_metrics.json")
     judge = load("judge_metrics.json")
     chain = load("metrics.json")
     parity = load("embedding_parity.json")
     hard = load("hard_templates.json")
+    old_path = (
+        ROOT / "docs" / "measurements" / "step4c" / "runs" / "C-chosen-classifier_metrics.json"
+    )
+    old = json.loads(old_path.read_text()) if old_path.exists() else {}
     test, cal = r["test"], r["calibration"]
     corpus = r["corpus"]
     total = {s: sum(c[s] for c in corpus.values()) for s in ("train", "calibration", "test")}
@@ -319,6 +380,15 @@ def main() -> None:
         tmin=min(t["templates"] for t in test.values()),
         tmax=max(t["templates"] for t in test.values()),
         candidates=candidates_table(r["candidates"], r["chosen"]),
+        old_chosen=old["chosen"] if old else "n/a",
+        old_cal_precision=old_cal_precision(old),
+        old_hospital_precision=f2(
+            old["test"].get("hospital_admin", {}).get("cascade", {}).get("precision_wrong")
+        )
+        if old
+        else "n/a",
+        old_vs_new=old_vs_new(old, r),
+        old_candidates=candidates_table(old["candidates"], old["chosen"]) if old else "n/a",
         curve=curve_table(r["learning_curve"]),
         calibration=calibration_table(cal, test),
         results=results_table(test),
@@ -417,20 +487,35 @@ pairs differs by at most {parity_gap} (`scripts/check_embedding_parity.py`).
 
 Every candidate (L2 logistic regression at three strengths and two regularised
 gradient-boosting settings, on each feature set, with behaviour rules as a reference)
-was scored on the **training split only**, by PR-AUC with wrong as the positive class
-at each industry's expected wrong share (every example weighted as the test weights
-it), over {folds} folds: the training split drawn 3 times, each cut by the 5 template
-folds. The folds are the same for every candidate, so differences are paired.
+was scored on the **training split only**: the training split drawn 3 times, each cut
+by the same 5 template folds.
 
-The **one-standard-error rule** (Hastie, Tibshirani and Friedman, *The Elements of
-Statistical Learning*, section 7.10) takes the simplest candidate whose paired
-difference from the best is within one standard error of that difference. Simplest
-means feature set A before A+X, B, D and C; logistic regression before boosting; stronger
-regularisation, fewer leaves and fewer iterations first. A cross-encoder (A+X or D) must
-also beat the best candidate without one by more than one standard error, because it
-costs memory and time at scoring; here {cross_note}.
+- **Per industry, then averaged.** In each fold, PR-AUC (wrong as the positive class)
+  is computed for each industry separately, at that industry's expected wrong share,
+  and the fold's score is the mean over industries. Deployment never ranks one
+  industry's replies against another's: each industry has its own calibrator and
+  thresholds.
+- **Standard error over the 5 folds.** The 3 draws share each fold's held-out
+  templates, so their scores are not independent: they are averaged within the fold,
+  and differences are paired over the {folds} fold means, with the K-fold standard
+  error sd / sqrt({folds}) (ESL section 7.10).
+- **A precision check that can fail, applied first.** For each fold, the calibrator
+  and thresholds are fitted, as training fits them, on the other folds' out-of-fold
+  scores, then applied to the fold. The automatic wrong calls, pooled over folds and
+  draws and weighted to the expected share, must reach each industry's minimum
+  precision in every industry. An industry with no automatic wrong calls passes. The
+  text-only guard is left out of this check, so it is, if anything, stricter than
+  deployment.
 
-The best by mean is `{best}`, and the rule chose **{chosen}**.
+Among the candidates that pass, the **one-standard-error rule** (Hastie, Tibshirani and
+Friedman, *The Elements of Statistical Learning*, section 7.10) takes the simplest
+whose paired difference from the best is within one standard error of that difference
+(a ratio of 1 or less). Simplest means feature set A before A+X, B, D and C; logistic
+regression before boosting; stronger regularisation, fewer leaves and fewer iterations
+first. A cross-encoder (A+X or D) must also beat the best candidate without one by more
+than one standard error, because it costs memory and time at scoring; here {cross_note}.
+
+The best eligible candidate by mean is `{best}`, and the rule chose **{chosen}**.
 
 {candidates}
 
@@ -441,6 +526,27 @@ a candidate fits the templates it has seen better than new ones.
 training templates):
 
 {curve}
+
+## The first Step 4c selection, and why the rule changed
+
+The first Step 4c selection picked `{old_chosen}`. Its own checks passed: thresholds
+are chosen to reach the 0.8 minimum precision on the same scores they are checked on,
+so precision on automatic wrong calls read {old_cal_precision} in every industry for
+every candidate, and could not fail. The held-out test split then showed it failing
+hospital_admin: precision on automatic wrong calls {old_hospital_precision}. On the
+test split, PR-AUC at the expected share, per industry:
+
+{old_vs_new}
+
+The cause was the rule, not the candidate. It scored one PR-AUC over all industries'
+examples together, which rewards ranking one industry's replies against another's,
+something deployment never does; it took the standard error over 15 draw-and-fold
+scores that share their held-out templates, which understates it; and its precision
+check could not fail. We fixed the rule (above) and accepted what it chose, rather
+than overriding the choice. The first selection, as it was scored then
+(`docs/measurements/step4c/runs/C-chosen-classifier_metrics.json`):
+
+{old_candidates}
 
 ## Calibration, the prior and thresholds
 
