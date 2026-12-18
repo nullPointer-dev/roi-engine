@@ -384,6 +384,12 @@ def old_cal_precision(old: dict[str, Any]) -> str:
     return f"{vals[0]:.2f}" if len(vals) == 1 else f"{vals[0]:.2f} to {vals[-1]:.2f}"
 
 
+def calls_cell(t: dict[str, Any]) -> str:
+    """Precision on automatic wrong calls, or "off" where none are made."""
+    prec = t.get("cascade", {}).get("precision_wrong")
+    return "off (no automatic wrong calls)" if prec is None else f2(prec)
+
+
 def old_vs_new(old: dict[str, Any], new: dict[str, Any]) -> str:
     if not old:
         return "(the first selection's report is missing)"
@@ -395,8 +401,8 @@ def old_vs_new(old: dict[str, Any], new: dict[str, Any]) -> str:
     for name in sorted(new["test"]):
         o, n = old["test"].get(name, {}), new["test"][name]
         out.append(
-            f"| {name} | {f3(o.get('pr_auc'))} | {f2(o.get('cascade', {}).get('precision_wrong'))} | "
-            f"{f3(n['pr_auc'])} | {f2(n['cascade']['precision_wrong'])} |"
+            f"| {name} | {f3(o.get('pr_auc'))} | {calls_cell(o)} | "
+            f"{f3(n['pr_auc'])} | {calls_cell(n)} |"
         )
     return "\n".join(out)
 
@@ -450,10 +456,14 @@ def deploy_figures() -> dict[str, str | None]:
         for line in mem.read_text().splitlines():
             if line.startswith("peak while scoring"):
                 peak = line.split("):", 1)[1].strip().split(";")[0]
+
+    def secs(v: str | None) -> str | None:
+        return f"{float(v.rstrip('s')):.0f} s" if v else None
+
     return {
-        "peak": peak,
-        "first_cross": _figure(mem, "ingest chatbot 50 new transactions with text (first):"),
-        "first_plain": _figure(plan, "ingest chatbot 50 new transactions with text (first):"),
+        "peak": peak.replace("MiB", " MiB") if peak else None,
+        "first_cross": secs(_figure(mem, "ingest chatbot 50 new transactions with text (first):")),
+        "first_plain": secs(_figure(plan, "ingest chatbot 50 new transactions with text (first):")),
     }
 
 
@@ -710,9 +720,10 @@ success label, and at a low share they outweigh the rest, so precision there is 
 
 π(1 − ρ) / (π(1 − ρ) + (1 − π) ρ)
 
-and PR-AUC sits near that cap whatever the ranking does at the top. Precision at π
-depends on nothing else: under the cap the metric barely sees the false calls that
-decide it. The chosen model on the test split:
+and PR-AUC sits near that cap whatever the ranking does at the top (the cap moves with a
+sample's own flip rate, which varies around ρ: a test split with fewer flipped wrong
+replies lifts it). Precision at π depends on the false calls at the top, and under the
+cap the metric barely sees them. The chosen model on the test split:
 
 {cap_table}
 
