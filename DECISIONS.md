@@ -729,3 +729,21 @@ hospital_admin's band figure falls most, from 5,820 to 103. The Step 4b artefact
 - **Automatic calls hold where they are on.** In ecommerce and hospital_admin, the traffic precision is inside the test split's exact interval.
 - **EM is within its 2-point check in every month and industry.** The worst gap is chatbot's, 1.2 points beyond its interval on all traffic. Review shows each estimate, and warns only where the check says EM is reliable.
 - **The stop lines held:** calls are off in 2 of 4 industries.
+
+## Part B, step 6: Flows
+
+**What it is.** The seventh tab, second in the design's order. It shows a Sankey from the channel a customer used, through the journey, to how it ended.
+- **Sizing:** by cost to serve, net return (width |net|, losses in the signal colour, tooltips signed) or transactions, kept in the URL.
+- **The leaks table:** below it, the biggest leaks: journey and outcome segments that lose money, ranked by net loss, with share bars.
+- **Drill-down:** every link, node and row opens Transactions with the same filters.
+
+**One query, shaped in the browser.** `GET /roi/flows` returns one SQL GROUP BY over current results: channel × journey × outcome, with each combination's totals and how many are provisional. The page sums the two stages and the leaks from those rows, at most a few hundred.
+- **Checked:** `test_flows_sql_matches_engine` compares the SQL with the engine's new reference `aggregate.flows` on the same data.
+- **Trade-off:** the two stages are summed in the browser rather than by SQL. That keeps one endpoint and one round trip, and the rows are few.
+
+**Provisional outcomes count, and say so.** As on every page, a transaction decided but waiting for the judge or a person counts at its provisional outcome.
+- **On the chart:** each link's tooltip and the chart's note say how many are provisional.
+- **In the leaks table:** a column counts them and opens Transactions filtered to them (status needs_review). Transactions now states the outcome too when a drill-down asks for both.
+- **Why:** chatbot's band stays large until the judge clears it. In November, all 266 of Orders' wrong outcomes are provisional leanings, which matches order_answers#13 leaning wrong in the band.
+
+**Speed.** On the deploy image (`docker run -m 512m --cpus 0.1`), `/roi/flows` answers warm in 0.6 s for chatbot and 0.8 s for ecommerce (`docs/measurements/deploy-step6.txt`). That is under Compare's 2.2 s, so nothing is precomputed.
