@@ -111,7 +111,6 @@ def test_sql_matches_engine(db: Session, data):
         assert by_outcome[row.outcome].count == row.count
 
 
-
 def test_flows_sql_matches_engine(db: Session, data, client: TestClient):
     results = engine_results(db)
     ref, ref_waiting = flows(results)
@@ -136,6 +135,7 @@ def test_flows_sql_matches_engine(db: Session, data, client: TestClient):
     assert costs == sorted(costs, reverse=True)
     assert {r["channel"] for r in rows} >= {"web_chat", "voice", "fax"}
     assert client.get("/roi/flows", params={"industry": "nobody"}).status_code == 404
+
 
 def test_summary_groups_and_previous_window(client: TestClient, data):
     s = client.get(
