@@ -173,6 +173,7 @@ def evaluate(
     with_judge = d.copy()
     with_judge[band & agree] = jy[band & agree]
     out["expected_wrong_share"] = pi
+    out["currency"] = split.cfg.currency
     out["cascade_without_judge"] = weighted_cascade(y, d, w, swing)
     out["cascade"] = weighted_cascade(y, with_judge, w, swing)
     out["cascade"]["accuracy"] = out["cascade"]["accuracy_automatic"]

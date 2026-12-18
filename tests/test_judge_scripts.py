@@ -1,0 +1,91 @@
+"""scripts/judge_day.py and scripts/evaluate_judge.py, with no network and no key."""
+
+from __future__ import annotations
+
+import json
+import runpy
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+from roi_api.services.judge import Answer, write_cache
+from tests.conftest import ROOT
+
+sys.path.insert(0, str(ROOT / "scripts"))
+
+
+@pytest.fixture
+def models(tmp_path: Path) -> Path:
+    """The committed sample, without the committed answers."""
+    out = tmp_path / "models"
+    out.mkdir()
+    shutil.copy(ROOT / "models" / "judge_sample.json", out / "judge_sample.json")
+    return out
+
+
+def run(script: str, *args: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", [script, *args])
+    runpy.run_path(str(ROOT / "scripts" / script), run_name="__main__")
+
+
+def test_the_sample_is_full_batches_of_one_journey_from_the_frozen_split():
+    sample = json.loads((ROOT / "models" / "judge_sample.json").read_text())
+    frozen = json.loads((ROOT / "models" / "test_split.json").read_text())
+    for name, s in sample.items():
+        assert len(s["items"]) == 120 and s["fingerprint"] == frozen[name]["fingerprint"]
+        per_journey: dict[str, int] = {}
+        for row in s["items"]:
+            per_journey[row["journey"]] = per_journey.get(row["journey"], 0) + 1
+        assert all(n % s["batch_size"] == 0 for n in per_journey.values())
+        assert sum(r["true_label"] == "wrong" for r in s["items"]) == 60
+
+
+def test_cached_items_are_never_asked_again(models: Path):
+    from judge_day import evaluation_batches
+
+    before = evaluation_batches(ROOT / "configs", models, set())
+    assert sum(len(b.items) for b in before) == 480 and all(len(b.items) == 10 for b in before)
+    assert all(len({b.policy}) == 1 for b in before)
+    done = {it.key for it in before[0].items} | {before[5].items[0].key}
+    after = evaluation_batches(ROOT / "configs", models, done)
+    assert sum(len(b.items) for b in after) == 480 - 11
+    assert not {it.key for b in after for it in b.items} & done
+
+
+def test_a_dry_run_needs_no_key_and_calls_nothing(
+    models: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    import roi_api.services.llm as llm
+
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr(llm.LLMClient, "_request", lambda *a, **k: pytest.fail("network"))
+    run("judge_day.py", "--models", str(models), "--dry-run", monkeypatch=monkeypatch)
+    assert "480 evaluation items in 48 batches" in capsys.readouterr().out
+
+
+def test_the_evaluation_runs_from_the_cache_alone(models: Path, monkeypatch: pytest.MonkeyPatch):
+    from judge_data import load_sample, test_splits
+
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    splits = test_splits(ROOT / "configs")
+    sample = load_sample(models, splits)
+    split = splits["ecommerce"]
+    answers = {}
+    for n, row in enumerate(sample["ecommerce"]["items"][:20]):
+        key = split.item(split.examples[row["index"]])[1].key
+        label = (
+            row["true_label"]
+            if n % 10
+            else ("success" if row["true_label"] == "wrong" else "wrong")
+        )
+        answers[key] = Answer(label, 0.9, "r", "vendor/m:free", 100, 30, 10, 10, "2026-12-18")
+    write_cache(models / "judge_cache.jsonl", answers)
+    run("evaluate_judge.py", "--models", str(models), "--no-classifier", monkeypatch=monkeypatch)
+    report = json.loads((models / "judge_metrics.json").read_text())["industries"]
+    eco = report["ecommerce"]
+    assert (eco["answered"], eco["judge"]["accuracy"]) == (20, 0.9)  # two of 20 flipped
+    assert eco["by_model"] == {"vendor/m:free": {"items": 20, "accuracy": 0.9}}
+    assert eco["tokens_per_item"] == {"in": 100.0, "out": 30.0, "reasoning": 10.0}
+    assert report["chatbot"]["answered"] == 0 and "judge" not in report["chatbot"]

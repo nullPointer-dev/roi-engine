@@ -164,27 +164,63 @@ def reliability_table(rows: list[dict[str, Any]]) -> str:
     return "\n".join(out)
 
 
+def _ci(v: float | None, lohi: list[float] | None, fmt: Any = None) -> str:
+    fmt = fmt or f2
+    return f"{fmt(v)} ({fmt(lohi[0])} to {fmt(lohi[1])})" if lohi else fmt(v)
+
+
 def judge_section(judge: dict[str, Any]) -> str:
-    rows = judge.get("industries", {})
+    rows = {n: r for n, r in judge.get("industries", {}).items() if "judge" in r}
     if not rows:
         return (
-            "_The judge's evaluation on the held-out split has not been run yet: it needs "
-            "`OPENROUTER_API_KEY` (scripts/evaluate_judge.py). Until then the band goes to review._"
+            "_The judge has not answered any of its evaluation sample yet "
+            "(`make judge-day`, then `make evaluate-judge`). Until then the band goes to review._"
         )
     out = [
-        "| Industry | Judge alone: wrong P / R / F1 | Judge PR-AUC | Agrees with the classifier in the band | Decided without a person, with the judge | Accuracy of those | To review | Cost per call |",
-        "|---|---|---|---|---|---|---|---|",
+        "**The judge alone**, against the true labels of its sample, with 95% cluster-bootstrap "
+        "intervals over reply templates:",
+        "",
+        "| Industry | Judged (of the sample) | Accuracy | Wrong: precision | Wrong: recall | Wrong: F1 | Answered by |",
+        "|---|---|---|---|---|---|---|",
     ]
     for name, r in rows.items():
-        w = r["judge"]["wrong"]
-        c = r["cascade"]
-        cost = r["cost"]
+        j, w = r["judge"], r["judge"]["wrong"]
+        by = ", ".join(f"{m} {v['items']}" for m, v in r["by_model"].items())
         out.append(
-            f"| {name} | {f2(w['precision'])} / {f2(w['recall'])} / {f2(w['f1'])} | {f2(r['judge_pr_auc'])} | "
-            f"{pct(r['agreement_in_band'])} | {pct(c['automatic'])} (classifier alone {pct(c['classifier_only_automatic'])}) | "
-            f"{f3(c['accuracy'])} (classifier alone {f3(c['classifier_only_accuracy'])}) | {pct(c['review'])} | "
-            f"${cost['per_call']:.5f} ({cost['tokens_per_call']:.0f} tokens) |"
+            f"| {name} | {r['answered']} ({r['sample']}) | "
+            f"{_ci(j['accuracy'], j['accuracy_interval'], f3)} | "
+            f"{_ci(w['precision'], w['intervals']['precision'])} | "
+            f"{_ci(w['recall'], w['intervals']['recall'])} | {_ci(w['f1'], w['intervals']['f1'])} | {by} |"
         )
+    cascades = {n: r for n, r in rows.items() if "cascade" in r}
+    if cascades:
+        out += [
+            "",
+            "**The cascade at each industry's expected wrong share**, with and without the "
+            "judge (the sample weighted to the test split's mix, then to the prior). The "
+            "classifier's side is provisional until it is retrained on this corpus.",
+            "",
+            "| Industry | Expected wrong share | Agrees with the classifier in the band | Automatic: without, with the judge | Precision of wrong calls: without, with | Misattributed per 1,000: without, with | To review: without, with |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for name, r in cascades.items():
+            a, b = r["cascade_without_judge"], r["cascade"]
+            out.append(
+                f"| {name} | {r['expected_wrong_share']:.1%} | {pct(r['agreement_in_band'])} | "
+                f"{pct(a['automatic'])}, {pct(b['automatic'])} | "
+                f"{f2(a['precision_wrong'])}, {f2(b['precision_wrong'])} | "
+                f"{money(a['misattributed_per_1000'], r['currency'])}, "
+                f"{money(b['misattributed_per_1000'], r['currency'])} | "
+                f"{pct(a['review'])}, {pct(b['review'])} |"
+            )
+    out += [
+        "",
+        "| Industry | Tokens per item: in | out | of which reasoning |",
+        "|---|---|---|---|",
+    ]
+    for name, r in rows.items():
+        t = r["tokens_per_item"]
+        out.append(f"| {name} | {t['in']:.0f} | {t['out']:.0f} | {t['reasoning']:.0f} |")
     return "\n".join(out)
 
 
@@ -405,7 +441,8 @@ The judge (`roi_api/services/judge.py`) works as follows:
 - **Cost:** the free models cost nothing; each judged transaction still carries the
   judge's tokens as its own cost line, so a paid model would show its price there.
 
-On the same held-out test split:
+On its sample of the frozen test split (`models/judge_sample.json`: 120 items per
+industry, stratified by journey and true label):
 
 {judge}
 
@@ -447,7 +484,8 @@ the new version and hash.
 ```
 uv run python scripts/train.py              # corpus, model choice, calibration, thresholds, test
 uv run python scripts/evaluate.py           # the whole chain on held-out demo data
-uv run python scripts/evaluate_judge.py     # the judge on the held-out split (key or cache)
+make judge-day                              # once a day: free-tier verdicts into the cache
+uv run python scripts/evaluate_judge.py     # the judge on its sample, from the cache (no key)
 uv run python scripts/ml_report.py          # this page
 ```
 
