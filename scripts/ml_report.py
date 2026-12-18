@@ -51,29 +51,28 @@ def money(v: float | None, currency: str, small: bool = False) -> str:
 def kind_name(kind: str) -> str:
     return {
         "rules_only": "Rules on behaviour flags",
-        "tfidf_lr": "TF-IDF, logistic regression",
-        "embedding_lr": "Shared L2 logistic regression",
+        "lr": "L2 logistic regression",
         "gbm": "Gradient boosting",
     }[kind]
 
 
-def candidates_table(rows: list[dict[str, Any]]) -> str:
-    best: dict[str, dict[str, Any]] = {}
-    for r in rows:
-        if r["pr_auc"] is not None and (
-            r["kind"] not in best or r["pr_auc"] > best[r["kind"]]["pr_auc"]
-        ):
-            best[r["kind"]] = r
+def setting(c: dict[str, Any]) -> str:
+    name = c["candidate"]
+    return name[name.index("(") + 1 : -1] if "(" in name else "none"
+
+
+def candidates_table(rows: list[dict[str, Any]], chosen: str) -> str:
     out = [
-        "| Model | Best setting | Grouped-CV PR-AUC | Spread across folds |",
-        "|---|---|---|---|",
+        "| Learner | Features | Setting | PR-AUC, mean ± SE | Behind the best ± SE | Training PR-AUC (gap) | Seconds |",
+        "|---|---|---|---|---|---|---|",
     ]
-    for kind in ("rules_only", "tfidf_lr", "embedding_lr", "gbm"):
-        r = best.get(kind)
-        if r is None:
-            continue
-        setting = r["candidate"][len(kind) :].strip("()") or "none"
-        out.append(f"| {kind_name(kind)} | {setting} | {f3(r['pr_auc'])} | ±{f3(r['pr_auc_sd'])} |")
+    for r in sorted(rows, key=lambda r: -r["mean"]):
+        mark = " **(chosen)**" if r["candidate"] == chosen else ""
+        out.append(
+            f"| {kind_name(r['kind'])}{mark} | {r['features'] or 'behaviour'} | {setting(r)} | "
+            f"{r['mean']:.4f} ± {r['se']:.4f} | {r['diff_from_best']:.4f} ± {r['diff_se']:.4f} | "
+            f"{f3(r['train_pr_auc'])} ({r['gap']:+.3f}) | {r['seconds']:.0f} |"
+        )
     return "\n".join(out)
 
 
@@ -85,69 +84,68 @@ def curve_table(rows: list[dict[str, Any]]) -> str:
     for r in rows:
         gap = (r["train_pr_auc"] or 0) - (r["pr_auc"] or 0)
         out.append(
-            f"| {r['fraction']:.0%} | {f3(r['train_pr_auc'])} | {f3(r['pr_auc'])} | {f3(gap)} |"
+            f"| {r['fraction']:.0%} | {f3(r['train_pr_auc'])} | {f3(r['pr_auc'])} | {gap:.3f} |"
         )
     return "\n".join(out)
 
 
 def calibration_table(cal: dict[str, Any], test: dict[str, Any]) -> str:
     out = [
-        "| Industry | Calibration | Out-of-fold Brier (isotonic, Platt) | Success below | Wrong from | Band on calibration | Review cost |",
-        "|---|---|---|---|---|---|---|",
+        "| Industry | Expected wrong share | Calibration | Isotonic minus Platt Brier (SE) | Success below | Wrong from | Leans wrong from | Band on calibration | Review cost |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for name, c in cal.items():
         cur = test.get(name, {}).get("currency", "")
-        b = c["brier_oof"]
+        hi = f2(c["hi"]) if c["automatic_wrong"] else "never"
         out.append(
-            f"| {name} | {c['calibration']} | {f3(b['isotonic'])}, {f3(b['platt'])} | {f2(c['lo'])} | "
-            f"{f2(c['hi'])} | {pct(c['band_share'])} | {money(c['review_cost'], cur, small=True)} |"
+            f"| {name} | {c['expected_wrong_share']:.1%} | {c['calibration']} | "
+            f"{c['isotonic_minus_platt']:+.4f} ({c['se']:.4f}) | {f3(c['lo'])} | {hi if hi == 'never' else f3(c['hi'])} | "
+            f"{f2(c['lean'])} | {c['band_share']:.1%} | {money(c['review_cost'], cur, small=True)} |"
         )
     return "\n".join(out)
 
 
 def results_table(test: dict[str, Any]) -> str:
     out = [
-        "| Industry | Examples (reply templates) | PR-AUC | Brier | Precision of automatic wrong calls | Recall of wrong, automatic | Decided automatically |",
+        "| Industry | Examples (reply templates) | ROC-AUC | PR-AUC at the expected share | Precision of automatic wrong calls | Recall of wrong, automatic | Decided automatically |",
         "|---|---|---|---|---|---|---|",
     ]
     for name, t in test.items():
         i, c = t["intervals"], t["cascade"]
         out.append(
-            f"| {name} | {t['examples']:,} ({t['templates']}) | {f2(t['pr_auc'])} ({ci(i['pr_auc'])}) | "
-            f"{f2(t['brier'])} ({ci(i['brier'])}) | {f2(c['precision_wrong'])} ({ci(i['precision_wrong'])}) | "
+            f"| {name} | {t['examples']:,} ({t['templates']}) | {f3(t['roc_auc'])} ({ci(i['roc_auc'], f3)}) | "
+            f"{f3(t['pr_auc'])} ({ci(i['pr_auc'], f3)}) | {f2(c['precision_wrong'])} ({ci(i['precision_wrong'])}) | "
             f"{f2(c['recall_wrong'])} ({ci(i['recall_wrong'])}) | {pct(c['automatic'])} ({ci(i['automatic'], pct)}) |"
         )
     return "\n".join(out)
 
 
-def per_class_table(test: dict[str, Any]) -> str:
+def confusion_table(test: dict[str, Any]) -> str:
     out = [
-        "| Industry | Success P / R / F1 | Wrong P / R / F1 | Confusion: success called wrong | Confusion: wrong called success |",
-        "|---|---|---|---|---|",
+        "| Industry | Successes called wrong | Wrong replies called success | Calls the text-only guard sent to the band |",
+        "|---|---|---|---|",
     ]
     for name, t in test.items():
-        s, w = t["per_class"]["success"], t["per_class"]["wrong"]
         cm = t["confusion"]
+        ok, bad = cm["success"], cm["wrong"]
         out.append(
-            f"| {name} | {f2(s['precision'])} / {f2(s['recall'])} / {f2(s['f1'])} | "
-            f"{f2(w['precision'])} / {f2(w['recall'])} / {f2(w['f1'])} | "
-            f"{cm['success']['wrong']} of {cm['success']['success'] + cm['success']['wrong']} | "
-            f"{cm['wrong']['success']} of {cm['wrong']['success'] + cm['wrong']['wrong']} |"
+            f"| {name} | {ok['wrong']} of {ok['success'] + ok['wrong']} | "
+            f"{bad['success']} of {bad['success'] + bad['wrong']} | {t['guard_blocked']} |"
         )
     return "\n".join(out)
 
 
 def money_table(test: dict[str, Any]) -> str:
     out = [
-        "| Industry | Misattributed by automatic mistakes, per 1,000 test transactions | 95% interval | Text-only guard held back |",
-        "|---|---|---|---|",
+        "| Industry | Misattributed by automatic mistakes, per 1,000 replies at the expected share | 95% interval |",
+        "|---|---|---|",
     ]
     for name, t in test.items():
         cur = t["currency"]
         lohi = t["intervals"]["misattributed_per_1000"]
         out.append(
             f"| {name} | {money(t['cascade']['misattributed_per_1000'], cur)} | "
-            f"{money(lohi[0], cur) + ' to ' + money(lohi[1], cur) if lohi else 'n/a'} | {t['guard_blocked']} calls |"
+            f"{money(lohi[0], cur) + ' to ' + money(lohi[1], cur) if lohi else 'n/a'} |"
         )
     return "\n".join(out)
 
@@ -226,16 +224,32 @@ def judge_section(judge: dict[str, Any]) -> str:
 
 def chain_table(chain: dict[str, Any]) -> str:
     out = [
-        "| Industry | Held-out demo transactions | Accuracy | Macro F1 | Wrong: P / R | Decided by rules, classifier |",
+        "| Industry | Held-out simulated transactions | Accuracy | Wrong: precision / recall (support) | Test split's precision interval | Inside |",
         "|---|---|---|---|---|---|",
     ]
     for name, m in chain.items():
         w = m["per_class"]["wrong"]
-        d = m["decided_by"]
+        k = m.get("checks", {})
+        iv = k.get("test_interval_at_prior")
         out.append(
-            f"| {name} | {m['transactions']:,} | {f3(m['accuracy'])} | {f3(m['macro_f1'])} | "
-            f"{f2(w['precision'])} / {f2(w['recall'])} | {pct(d.get('rule', 0))}, {pct(d.get('ml', 0))} |"
+            f"| {name} | {m['transactions']:,} | {f3(m['accuracy'])} | "
+            f"{f2(w['precision'])} / {f2(w['recall'])} ({w['support']}) | "
+            f"{ci(iv)} | {'yes' if k.get('inside') else 'no'} |"
         )
+    return "\n".join(out)
+
+
+def prior_table(chain: dict[str, Any]) -> str:
+    out = [
+        "| Industry | Month | Replies the classifier read | Assumed | Estimated by EM | True share |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, m in chain.items():
+        for row in m.get("checks", {}).get("prior_by_month", []):
+            out.append(
+                f"| {name} | {row['month']} | {row['replies']:,} | {row['assumed']:.1%} | "
+                f"{row['estimated']:.1%} | {row['true_share']:.1%} |"
+            )
     return "\n".join(out)
 
 
@@ -249,11 +263,15 @@ def main() -> None:
     total = {s: sum(c[s] for c in corpus.values()) for s in ("train", "calibration", "test")}
     chosen = next(c for c in r["candidates"] if c["candidate"] == r["chosen"])
     reliability_of = max(test, key=lambda n: test[n]["examples"])
+    scale = next(iter(chain.values()), {}).get("scale")
     text = TEMPLATE.format(
         version=r["version"],
         hash=r["hash"],
-        chosen=kind_name(chosen["kind"]).lower(),
-        chosen_auc=f3(chosen["pr_auc"]),
+        chosen=f"{kind_name(chosen['kind']).lower()} on feature set {chosen['features']} ({setting(chosen)})",
+        best=r["best_by_mean"],
+        cross_note=r.get("cross_encoder") or "it was not set aside",
+        n_candidates=len(r["candidates"]),
+        folds=chosen["folds"],
         industries=len(test),
         train=total["train"],
         cal=total["calibration"],
@@ -261,17 +279,19 @@ def main() -> None:
         seconds=r["seconds"],
         tmin=min(t["templates"] for t in test.values()),
         tmax=max(t["templates"] for t in test.values()),
-        candidates=candidates_table(r["candidates"]),
+        candidates=candidates_table(r["candidates"], r["chosen"]),
         curve=curve_table(r["learning_curve"]),
         calibration=calibration_table(cal, test),
         results=results_table(test),
-        per_class=per_class_table(test),
+        confusion=confusion_table(test),
         money=money_table(test),
         reliability_of=reliability_of,
         reliability=reliability_table(test[reliability_of]["reliability"]),
         judge=judge_section(judge),
-        judge_model=judge.get("model") or "the model in each config",
+        judge_model=judge.get("model") or "the first model in each config",
         chain=chain_table(chain),
+        prior=prior_table(chain),
+        scale=scale if scale is not None else "n/a",
         parity_min=f"{parity['cosine_onnx_vs_pytorch']['min']:.6f}" if parity else "n/a",
         parity_n=parity.get("texts_compared", 0),
         parity_gap=f"{parity['pair_similarity_abs_gap']['max']:.1e}" if parity else "n/a",
@@ -294,15 +314,15 @@ records both, as it records the config version and hash.
 
 1. **Rules** run first, in config order. A rule marked `verify_with_ml` (the bot
    answered) hands its transaction on.
-2. **The calibrated classifier** gives the probability that the reply is wrong. It
-   calls it wrong at or above an upper threshold and success below a lower one, both
-   set per industry from that industry's money (below).
+2. **The calibrated classifier** gives p', the chance in normal traffic that the reply
+   is wrong. It calls it wrong at or above an upper threshold and success below a
+   lower one, both set per industry from that industry's money and its expected share
+   of wrong replies (below).
 3. **The LLM judge** reads the band between the thresholds: the request, the reply and
    the journey's policy from config. If it agrees with the classifier's leaning, it
    decides; if not, the transaction goes to review.
-4. **A person** decides what is left in the review queue. With no API key, the whole
-   band goes there. Every label re-scores the transaction's ROI and joins the next
-   training run (`scripts/train.py --with-reviews`).
+4. **A person** decides what is left in the review queue. Every label re-scores the
+   transaction's ROI and joins the next training run (`scripts/train.py --with-reviews`).
 
 ## Training data
 
@@ -310,45 +330,36 @@ A labelled corpus is generated from each text industry's own templates
 (`roi_engine/ml/corpus.py`), separate from the demo data. The demo is a realistic mix,
 with few wrong replies, while a classifier needs both classes in quantity.
 
-- **Size:** 3,000 examples per industry, half success and half wrong
-  (`classification.ml.corpus`). Across the {industries} text industries that is
-  {train:,} training, {cal:,} calibration and {test:,} test examples.
-- **Success:** a question with its own answer. Question and answer pools are
-  index-aligned, and the order number, product or doctor is the same in both.
-- **Wrong**, half and half: an off-topic reply, or a reply written for another
-  transaction type (on topic for the business, wrong for this question).
-- **Noise:** requests are retyped (case, punctuation, typos), replies are paraphrased
-  (synonyms, filler, word order, typos), and 4% of labels are flipped, as real labels
-  are.
+- **Size:** 3,000 examples per industry, half success and half wrong. Across the
+  {industries} text industries that is {train:,} training, {cal:,} calibration and
+  {test:,} test examples.
+- **Success:** a question with its own answer, from index-aligned pools, with every
+  specific of the question honoured (the day, the doctor, the channel). The judge's
+  disagreements were read before its labels were trusted, and the templates it caught
+  out were fixed (DECISIONS.md, step 2b).
+- **Wrong**, half and half: an off-topic reply or a generic pointer elsewhere, or a reply
+  written for another transaction type, with its own order number or name.
+- **Noise:** requests are retyped, replies are paraphrased, and 4% of labels are
+  flipped, as real labels are.
 - **Behaviour after the reply** (rephrasing, asking for a person, an unhappy reply, a
-  repeat contact) is drawn from the recipe's own distributions. A wrong reply is
-  rephrased 40% of the time and a good one 8%, so behaviour correlates with the label
-  without settling it.
-- **Splits by template:** within each pool, templates are ranked by a stable hash and
-  cut 60/20/20 into train, calibration and test. A question and its answer share one
-  split, and an example draws both from its own split. No template appears in two
-  splits, so the test measures new wording, not memory.
-
-**What the judge found.** In the first version, each answer was drawn at random from
-its type's pool, with its own random values. Evaluated on that corpus, the judge
-called 263 of 286 test "successes" wrong, and it was right: "where is #a2391" had been
-answered about #A3105, and "change my email" with "a login code was sent". The pairing
-above, and new config versions with re-aligned answers (chatbot v7, ecommerce v5,
-hospital_admin v3), fixed the labels and the demo data alike, and that run's answers
-were discarded. A third kind of wrong reply was tried and dropped: the same type's
-answer to a different question. Answers within a type are often interchangeable
-("order #X arrives on Friday" fits most status questions), so the label would often be
-wrong itself; with it, ecommerce's calibration failed on held-out templates.
+  repeat contact) is drawn from the recipe's own distributions, so it correlates with
+  the label without settling it.
+- **Splits by template, frozen:** templates are cut 60/20/20 into train, calibration and
+  test by a stable hash; each training template also has one of 5 folds. Every
+  example has its own random stream, and the test split's fingerprint is recorded in
+  `models/test_split.json`, so a change elsewhere can never move it.
 
 ## Features
 
-All are named in each config's `classification.ml.features`:
-- MiniLM embeddings of the request (the first turn) and of the reply, and their cosine
-  similarity: does the reply answer what was asked?
-- Four behaviour columns, each 0 to 1: rephrased, escalated, negative, recontacted.
-  The kinds are the engine's; which signal carries each is the config's.
-- The industry, one-hot, so a small industry borrows strength from the others in one
-  shared model.
+All are named in each config's `classification.ml.features`. Four sets were compared:
+
+- **A:** the cosine similarity of the MiniLM embeddings of the request (the first turn)
+  and the reply, four behaviour columns (0 to 1) and the industry, one-hot.
+- **B:** A plus |u - v| and u * v, the matching features of InferSent (Conneau et al.
+  2017), which let a model see which directions of meaning the two texts share.
+- **C:** B plus the raw embeddings u and v.
+- **D:** B plus the relevance score of a cross-encoder (`Xenova/ms-marco-MiniLM-L-6-v2`
+  on ONNX Runtime), which reads the request and the reply together.
 
 MiniLM runs on ONNX Runtime (fastembed). On {parity_n:,} demo texts, its vectors match
 the PyTorch ones with a lowest cosine of {parity_min}, and the similarity of 5,000
@@ -356,71 +367,107 @@ pairs differs by at most {parity_gap} (`scripts/check_embedding_parity.py`).
 
 ## Choosing the model
 
-Every candidate was scored by 5-fold cross-validation on the **training split only**,
-grouped by reply template, by PR-AUC with wrong as the positive class. The best by
-that score is the model: **{chosen}**, at {chosen_auc}.
+Every candidate (L2 logistic regression at three strengths and two regularised
+gradient-boosting settings, on each feature set, with behaviour rules as a reference)
+was scored on the **training split only**, by PR-AUC with wrong as the positive class,
+over {folds} folds: the training split drawn 3 times, each cut by the 5 template folds.
+The folds are the same for every candidate, so differences are paired.
+
+The **one-standard-error rule** (Hastie, Tibshirani and Friedman, *The Elements of
+Statistical Learning*, section 7.10) takes the simplest candidate whose paired
+difference from the best is within one standard error of that difference. Simplest
+means feature set A before B, D and C; logistic regression before boosting; stronger
+regularisation, fewer leaves and fewer iterations first. A cross-encoder must also beat
+the best candidate without one by more than one standard error, because it costs memory
+and time at scoring; here {cross_note}.
+
+The best by mean is `{best}`, and the rule chose **{chosen}**.
 
 {candidates}
 
-- **TF-IDF** sees the words of the request and the reply, but not whether one answers
-  the other; the embeddings and their cosine do.
-- **Rules on behaviour alone** reach a fair score, which is why behaviour is not
-  allowed to decide on its own (below).
-- **The shared logistic regression** and gradient boosting are close; the agreed rule
-  picks the higher score, and docs and DECISIONS.md show both.
+- **The matching features memorise.** Sets B, C and D fit their training folds far
+  better than they validate (the gap column); set A, with the cosine alone, barely
+  differs, and validates best.
+- **Weaker regularisation hurts** every rich feature set; set A is insensitive to it.
 
-**Learning curve** (the chosen model, the same grouped folds, a growing share of
+**Learning curve** (the chosen model, the first draw's folds, a growing share of
 training templates):
 
 {curve}
 
-The validation score is still rising at the full training set, so more templates
-would help more than a bigger model. The training score is at or near 1: gradient
-boosting fits the templates it has seen. The gap shrinks as templates are added, and
-the held-out results below are the honest figure.
+## Calibration, the prior and thresholds
 
-## Calibration and thresholds
+**Calibration**, per industry on the calibration split: Platt scaling unless isotonic
+regression's out-of-fold Brier score is lower by more than one standard error (folds
+grouped by reply template, the error clustered by template). Platt has two parameters,
+isotonic a step for every distinct score, so isotonic must earn its place.
 
-On the **calibration split**, per industry, isotonic and Platt scaling are compared by
-out-of-fold Brier score, and the better one is used.
+**From the corpus to traffic.** The classifier learns from a balanced corpus with 4% of
+labels flipped, so its calibrated probability p is not the chance a reply in traffic is
+wrong. Two corrections, in order:
+1. **Undo the label noise.** With a share rho of labels flipped, p = rho + (1 - 2 rho)
+   p_clean, so p_clean = (p - rho) / (1 - 2 rho), clipped to [0, 1]. Without this even
+   the clearest wrong reply reads 0.96.
+2. **Shift to the expected wrong share** pi (`classification.ml.expected_wrong_share`, a
+   business assumption set from each simulation's mix): p' = pi p_clean / (pi p_clean +
+   (1 - pi)(1 - p_clean)) (Saerens, Latinne and Decaestecker 2002).
 
-The two thresholds then minimise expected cost on out-of-fold calibrated scores, in
-the industry's own money from its value rules:
-- calling a good reply wrong costs the swing between the success's value and the wrong
-  penalty;
-- missing a wrong reply costs that swing plus the penalty, the harm left unseen;
-- the band costs `review_cost`, a person's check;
-- precision on automatic wrong calls must be at least 0.8 (`min_precision`).
+p' is what the receipt, Review and the thresholds use. The text-only twin gets the same
+corrections.
+
+**Thresholds** minimise expected cost on the calibration split's out-of-fold p', against
+its true labels (which play the part of an audited gold sample), with every example
+reweighted to pi (wrong ones by pi / 0.5, successes by (1 - pi) / 0.5). Calling a good
+reply wrong costs the swing between its value and the wrong penalty; missing a wrong
+one costs that plus the penalty; the band costs `review_cost`. Precision on automatic
+wrong calls must reach `min_precision` at pi too; if no threshold does, nothing is
+called wrong automatically. The search runs over the scores' quantiles, because at a
+low pi the useful thresholds crowd near 0. In the band the classifier **leans wrong**
+when p' times the cost of a miss is at least (1 - p') times the cost of a false call.
 
 {calibration}
 
-**Behaviour never decides alone.** A text-only twin of the model, with no behaviour
-columns, must lean the same way for an automatic call. Otherwise the transaction goes
-to the band, so behaviour can move a call into the band but never make one.
+**Behaviour never decides alone.** A text-only twin of the model (no behaviour columns)
+must lean the same way for an automatic call. Otherwise the transaction goes to the band.
 
-## Results on held-out templates
+## Results on held-out templates, at the expected share
 
-Scored once, at the end, on the test split. The 95% intervals come from a cluster
-bootstrap that resamples reply templates (1,000 resamples), because templates, not
-single replies, are what differs between splits. With {tmin} to {tmax} test reply templates
-per industry the intervals are wide, and they say so.
+Scored once, at the end, on the test split, against each example's true label, with
+every figure weighted to the industry's expected wrong share. ROC-AUC does not depend
+on that share; precision, PR-AUC and money do. The 95% intervals come from a cluster
+bootstrap that resamples reply templates (1,000 resamples). With {tmin} to {tmax} test
+reply templates per industry the intervals are wide, and they say so.
 
 {results}
 
-At a 0.5 cut-off, precision (P), recall (R) and F1 by class, and the confusion matrix:
+{confusion}
 
-{per_class}
+A precision of 1.00 with an interval of 1.00 to 1.00 means no success in the test
+split was called wrong automatically: the thresholds at a low expected share only call
+replies wrong that are wrong beyond doubt. The cost of that caution is recall: at these
+shares, sending a doubtful reply to review usually costs more than the expected loss of
+missing it, so many wrong replies are called success.
 
-**Money misattributed.** Each automatic mistake books a success's value as a penalty,
-or the reverse. The test corpus is half wrong replies, so these figures are far above
-what the demo's mix would show; they compare industries and models, not dashboards.
+**Money misattributed.** Each automatic mistake books a success's value as a penalty, or
+the reverse.
 
 {money}
 
-**Reliability** for {reliability_of}: the calibrated probability against the share
+**Reliability** for {reliability_of}, at the expected share: p' against the share
 actually wrong.
 
 {reliability}
+
+## Monitoring the wrong share
+
+The expected wrong share is an assumption, so each month the engine estimates it from
+the replies it scored, by EM (Saerens, Latinne and Decaestecker 2002; with a calibrated
+classifier, as Alexandari, Kundaje and Shrikumar 2020 recommend): re-weight every
+reply's p_clean to the current estimate, take the mean, and repeat until it settles.
+Review shows the estimate next to the assumption and says so when they are more than 2
+points apart. On simulated traffic, against the share the simulator wrote:
+
+{prior}
 
 ## The LLM judge
 
@@ -432,32 +479,29 @@ The judge (`roi_api/services/judge.py`) works as follows:
   `{{verdicts: [{{id, label, confidence, reason}}]}}`. Every id must come back once;
   a malformed batch is asked once more.
 - **Budget:** before every request the day's free-model count is read from OpenRouter,
-  and asking stops at `JUDGE_DAILY_REQUESTS` used or 3 left. Requests are at least
-  3.5 seconds apart.
+  and asking stops at `JUDGE_DAILY_REQUESTS` used or 3 left. Requests are 20 seconds
+  apart.
 - **Cache:** answers are kept by a hash of the prompt version, policy, request and
-  reply, with the model that gave each one. The committed cache is all the API, the
-  seed and the image ever read: they never call a model.
+  reply, with the model that gave each one; only answers from a model the config still
+  lists count. The committed cache is all the API, the seed and the image ever read:
+  they never call a model.
 - **Not cached:** the rest of the band goes to review.
-- **Cost:** the free models cost nothing; each judged transaction still carries the
-  judge's tokens as its own cost line, so a paid model would show its price there.
 
 On its sample of the frozen test split (`models/judge_sample.json`: 120 items per
 industry, stratified by journey and true label):
 
 {judge}
 
-## The whole chain on demo data
+## The whole chain on simulated traffic
 
-`scripts/evaluate.py` scores the demo data with rules, loop detection and the
-classifier, against the outcome each recipe was written to produce. The held-out
-transactions are those whose reply came from a test template, plus a stable quarter
-of those with no reply text.
+`scripts/evaluate.py` generates the demo traffic at scale {scale} and scores it with
+rules, loop detection and the classifier, against the outcome each recipe was written
+to produce. The held-out transactions are those whose reply came from a test template,
+plus a stable quarter of those with no reply text. Its precision on wrong replies is
+checked against the test split's interval at the expected share: inside it, the
+correction from the corpus to traffic holds.
 
 {chain}
-
-Hospital admin and the voice agent show a low macro F1 because their held-out set
-contains almost no loops or errors (classes with no support score 0); their accuracy
-is the better guide.
 
 ## Retraining from people's labels
 
@@ -470,11 +514,10 @@ the new version and hash.
 ## Limits
 
 - The corpus is synthetic: it is as varied as the templates, and the test split has
-  {tmin} to {tmax} reply templates per industry. Real labelled conversations would replace it,
-  with the same splits and the same report.
-- "Rephrased" is written by the simulator. In production it would come from the
-  similarity of the follow-up turn to the request, which the engine already computes
-  for loops.
+  {tmin} to {tmax} reply templates per industry. Real labelled conversations would
+  replace it, with the same splits and the same report.
+- The expected wrong share is an assumption per industry; the monitoring above is how
+  it would be kept honest in production.
 - The review cost is one figure per industry. With the judge in front of the queue, a
   person sees only the disagreements, so the true cost of the band is lower and the
   thresholds are conservative.
@@ -483,7 +526,7 @@ the new version and hash.
 
 ```
 uv run python scripts/train.py              # corpus, model choice, calibration, thresholds, test
-uv run python scripts/evaluate.py           # the whole chain on held-out demo data
+uv run python scripts/evaluate.py           # the whole chain on simulated traffic, scale 1
 make judge-day                              # once a day: free-tier verdicts into the cache
 uv run python scripts/evaluate_judge.py     # the judge on its sample, from the cache (no key)
 uv run python scripts/ml_report.py          # this page
@@ -491,6 +534,7 @@ uv run python scripts/ml_report.py          # this page
 
 Training took {seconds} seconds on a laptop.
 """
+
 
 if __name__ == "__main__":
     main()

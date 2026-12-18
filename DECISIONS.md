@@ -565,3 +565,28 @@ Fix: chatbot v10, ecommerce v7, hospital_admin v5 and voice_agent v4 audit every
 | review | 2 | 1.0 s | 0.2 s | 0.7 s | 0.2 s |
 
 The shell's calls load on every page. Serving stored results never loads a model, so those runs peaked at 142 MiB. Scoring new text does: ingesting 50 new chatbot transactions with replies (`--ingest`) loaded the embedding model and the classifier, took 19.88 s the first time and 5.21 s warm, and peaked at 330.7 MiB, from 72 MiB idle, without an out-of-memory kill. That is the number a cross-encoder must fit beside, against the 450 MB target: about 120 MiB of headroom.
+
+## Part B, step 4: an honest classifier at the traffic's wrong share
+
+**The method** (`roi_engine/ml/model.py`, `training.py`; docs/ml.md has the detail and citations):
+- **From the corpus to traffic.** The calibrated probability is corrected for the corpus's 4% label noise, then shifted from the balanced training prior to each industry's `expected_wrong_share` (Saerens, Latinne and Decaestecker 2002). That p' is what the receipt, Review and the thresholds use.
+- **Thresholds at the expected share,** on the calibration split's out-of-fold p' against its true labels, every example reweighted to the share; a quantile grid, not 101 even steps; and if no threshold reaches the minimum precision, no automatic wrong calls. In the band the classifier leans by expected cost.
+- **Calibration:** Platt unless isotonic is better by more than one standard error, on folds grouped by template. Chatbot chose isotonic; the other three Platt (`models/classifier_metrics.json`).
+- **Model choice:** feature sets A (cosine, behaviour, industry), B (plus |u - v| and u * v), C (plus u and v) and D (B plus a cross-encoder), logistic regression and boosting, 21 candidates over 3 draws x 5 template folds, and the one-standard-error rule (Hastie, Tibshirani and Friedman, ESL 7.10). The best by mean was `lr[A](C=0.01)`, and the rule chose `lr[A](C=0.01)`. The cross-encoder fell short: the cross-encoder's best (lr[D](C=0.01)) beats the best without it (lr[A](C=0.01)) by -0.0087, within one standard error (0.0029). So it was never loaded and the Step 3 budget is untouched. `make train` took 773 s on the laptop.
+- **Monitoring:** results keep p'; Review shows each month's wrong share estimated by EM next to the assumption.
+
+**Before and after, on simulated traffic** (`models/metrics.json`, `scripts/evaluate.py`: precision of wrong calls; before at scale 0.25 with the old model, after at scale 1 with the new):
+
+| Industry | Before | After |
+|---|---|---|
+| chatbot | 0.81 (recall 0.97, 288 wrong of 7,344) | 0.88 (recall 0.97, 1206 wrong of 29,678) |
+| ecommerce | 0.75 (recall 1.00, 6 wrong of 91) | 1.00 (recall 0.78, 27 wrong of 422) |
+| hospital_admin | 0.75 (recall 1.00, 6 wrong of 426) | 1.00 (recall 0.76, 25 wrong of 1,820) |
+| voice_agent | 0.33 (recall 1.00, 6 wrong of 342) | 0.88 (recall 0.66, 32 wrong of 1,407) |
+
+**What the new reports show, and what is still wrong.**
+- **On the test split no success was called wrong,** so precision is 1.00 with a zero-width interval in every industry, and recall at the expected share is low (chatbot 0.33, ecommerce 0.71, hospital_admin 0.18, voice_agent 0.18): at these shares a review costs more than the expected loss of a doubtful reply, so most are called success.
+- **The check against simulated traffic fails for chatbot and voice_agent**: their precision (0.88) is outside the test split's interval, which is 1.00 to 1.00. The test split is too small to bound precision below 1, and it missed a real weakness: every one of chatbot's false wrong calls in a sample of its traffic was a correct answer whose wording shares little with its question ("my order says out for delivery since morning" answered "the rider has #A1842 and is three stops away"). Feature set A sees only the cosine of the two, so such an answer looks wrong, with p' up to 1.0. Cross-validation at the balanced prior chose A because these pairs are rare there.
+- **The EM estimate is uneven** (November): chatbot 9.0% against a true 4.6%; ecommerce 4.9% against a true 7.1%; hospital_admin 0.8% against a true 1.1%; voice_agent 2.8% against a true 2.3%. Chatbot's isotonic calibration makes it overestimate by about twice, so Review's warning would fire falsely there.
+
+Trade-off: the corrections make every figure honest at the traffic's share, and they expose that the chosen model and the test split are weaker than the old 50/50 figures suggested. The fixes are choices, listed in the report for Step 4.
