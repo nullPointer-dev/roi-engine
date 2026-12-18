@@ -15,6 +15,7 @@ from roi_engine.compiled import compile_config
 from roi_engine.ml import training
 from roi_engine.ml.corpus import (
     FOLDS,
+    Example,
     fingerprint,
     folds_of,
     generate,
@@ -291,7 +292,7 @@ def test_thresholds_are_weighted_to_the_prior_and_may_call_nothing_wrong():
 
 
 def test_the_one_standard_error_rule_takes_the_simplest_close_candidate():
-    from roi_engine.ml.training import NoEligibleModelError, one_se_choice
+    from roi_engine.ml.training import one_se_choice
 
     ind = ["x"]
     simple = Candidate("lr", {"C": 0.01}, industries=ind, features="A")
@@ -313,11 +314,6 @@ def test_the_one_standard_error_rule_takes_the_simplest_close_candidate():
     assert chosen.name == simple.name  # so the simplest is chosen
     assert note is not None and "set aside" in note  # D did not clear one SE
     assert stats[rich.name]["diff_from_best"] == 0.0
-    # only candidates that passed the precision check are chosen from
-    only_rich, _, _ = one_se_choice(scores, [simple, rich, cross], {rich.name})
-    assert only_rich.name == rich.name
-    with pytest.raises(NoEligibleModelError):
-        one_se_choice(scores, [simple, rich, cross], set())
     # a clear winner is kept even though it is more complex
     scores[rich.name] = list(base + 0.05)
     chosen2, _, _ = one_se_choice(scores, [simple, rich, cross])
@@ -356,7 +352,7 @@ def test_pr_auc_is_scored_per_industry_then_averaged():
 
 
 def test_the_nested_precision_check_can_fail_on_a_held_out_fold():
-    from roi_engine.ml.training import Policy, _nested_calls, nested_precision, passes_check
+    from roi_engine.ml.training import Policy, _nested_calls, nested_precision, passes
 
     rng = np.random.default_rng(0)
     folds = np.repeat(np.arange(5), 200)
@@ -368,16 +364,16 @@ def test_the_nested_precision_check_can_fail_on_a_held_out_fold():
     ]
     policies = {"x": Policy(0.0, 0.05, 0.8, 1.0)}
     clean = _nested_calls(raw, folds, ex, truth, policies)
-    assert nested_precision(clean["x"]) == 1.0 and passes_check(clean, policies)
+    assert nested_precision(clean["x"]) == 1.0 and passes(clean["x"], 0.8)
     # fold 0's correct replies score like wrong ones: thresholds fitted on the other
     # folds call them wrong, which a check on the thresholds' own data never sees
     hard = raw.copy()
     hard[(folds == 0) & (truth == 0)] = 0.9 + rng.normal(0, 0.02, 100)
     called = _nested_calls(hard, folds, ex, truth, policies)
-    assert nested_precision(called["x"]) < 0.8 and not passes_check(called, policies)
+    assert nested_precision(called["x"]) < 0.8 and not passes(called["x"], 0.8)
     # an industry with no automatic wrong calls passes, with no precision
     none = {"x": {"called": 0.0, "right": 0.0, "wrong": 5.0, "calls": 0.0, "right_calls": 0.0}}
-    assert nested_precision(none["x"]) is None and passes_check(none, policies)
+    assert nested_precision(none["x"]) is None and passes(none["x"], 0.8)
 
 
 def test_feature_set_ax_is_a_plus_the_cross_encoders_score():
@@ -541,6 +537,94 @@ def test_decisions_need_the_text_only_twin_to_agree():
     assert leanings(p, twin, lean, twin * 0.3).tolist() == [1, 0, 0, 0, 1]
 
 
+def _fold_examples(n: int = 400, noise: float = 0.1) -> list[Example]:
+    rng = np.random.default_rng(3)
+    out = []
+    for i in range(n):
+        truth = "wrong" if i % 2 else "success"
+        flipped = rng.random() < noise
+        label = ("success" if truth == "wrong" else "wrong") if flipped else truth
+        out.append(
+            Example(
+                "x",
+                "t",
+                f"q{i}",
+                f"r{i}",
+                {},
+                label,
+                truth,
+                f"q{i % 40}",
+                f"t{i % 40}",
+                "train",
+                1.0,
+                -5.0,
+                fold=(i % 40) % 5,
+            )
+        )
+    return out
+
+
+def test_cv_fits_on_noisy_labels_and_scores_against_true_ones(monkeypatch):
+    from roi_engine.ml.training import _cv, _set
+
+    ex = _fold_examples()
+    wrong = {e.reply for e in ex if e.true_label == "wrong"}
+    fitted: list[list[int]] = []
+
+    class Perfect:  # ranks by the true label, so it is perfect against the truth
+        def __init__(self, kind, params=None, behaviour=True, industries=(), features="A"):
+            pass
+
+        def fit(self, rows, y, encode):
+            fitted.append(list(y))
+            return self
+
+        def score(self, rows, encode):
+            return np.array([0.9 if r in wrong else 0.1 for r in rows.reply])
+
+    monkeypatch.setattr(training, "Candidate", Perfect)
+    data = _set(ex)
+    out = _cv(Candidate("lr", {"C": 1.0}, industries=["x"]), data, None, priors={"x": 0.05})
+    noisy = {tuple(data.y[[i for i, e in enumerate(ex) if e.fold != k]]) for k in range(5)}
+    assert {tuple(y) for y in fitted} == noisy  # fitted on the noisy labels
+    assert out["folds"] == [1.0] * 5  # scored against the true labels
+    assert all(f < 0.8 for f in out["noisy_folds"])  # the noisy labels would hide it
+
+
+def test_a_perfect_ranker_against_noisy_labels_lands_near_the_noise_cap():
+    from roi_engine.ml.model import prior_weights
+    from roi_engine.ml.training import noise_cap
+
+    rng = np.random.default_rng(1)
+    t = np.arange(20000) % 2
+    y = np.where(rng.random(len(t)) < 0.04, 1 - t, t)  # 4% symmetric noise
+    s = t + rng.random(len(t)) * 0.5  # every truly wrong reply ranked first
+    for prior in (0.012, 0.045):
+        cap = noise_cap(prior, 0.04)
+        noisy = pr_auc(y, s, prior_weights(y, prior))
+        assert cap - 0.05 < noisy <= cap + 0.01
+        assert pr_auc(t, s, prior_weights(t, prior)) == 1.0
+    assert noise_cap(0.012, 0.04) == pytest.approx(0.226, abs=1e-3)
+
+
+def test_thresholds_without_automatic_wrong_calls_still_choose_lo_by_cost():
+    from roi_engine.ml.model import NO_AUTOMATIC_WRONG
+
+    rng = np.random.default_rng(2)
+    y = (rng.random(4000) < 0.5).astype(int)
+    p = np.clip(y * 0.6 + rng.random(4000) * 0.4, 0, 1)
+    cost = costs_of(np.full(4000, 10.0), np.full(4000, -5.0), 1.0)
+    on = choose_thresholds(p, y, cost, 0.8, 0.05)
+    off = choose_thresholds(p, y, cost, 0.8, 0.05, automatic_wrong=False)
+    assert on.automatic_wrong and not off.automatic_wrong
+    assert off.hi == NO_AUTOMATIC_WRONG and off.precision_wrong is None
+    for lo in np.quantile(p, np.linspace(0, 1, 41)):  # no lo does better without calls
+        band = p >= lo
+        w = np.where(y == 1, 0.05 / y.mean(), 0.95 / (1 - y.mean()))
+        total = (w[(~band) & (y == 1)] * cost.missed_wrong[0]).sum() + cost.band * w[band].sum()
+        assert off.expected_cost <= total / w.sum() + 1e-9
+
+
 def test_reliability_bins_and_bootstrap_interval():
     y = np.array([0, 0, 1, 1] * 50)
     p = np.array([0.1, 0.2, 0.8, 0.9] * 50)
@@ -605,7 +689,7 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     assert all(len(c["scores"]) == 1 and len(c["scores"][0]) == 5 for c in rows.values())
     assert all(set(c["scores"][0][0]) == {"parcels"} for c in rows.values())
     assert all(set(c["precision_check"]) == {"parcels"} for c in rows.values())
-    assert rows[r["chosen"]]["eligible"]
+    assert all(c["noisy_mean"] is not None for c in rows.values())  # kept for the record
     chosen = rows[r["chosen"]]
     assert chosen["kind"] != "rules_only"  # the reference is never chosen
     assert chosen["diff_from_best"] <= chosen["diff_se"]  # within one SE of the best
@@ -643,6 +727,45 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     assert pred is not None and pred.model.version == model.version
     rows = make_rows([("parcels", q.request, q.reply, q.behaviour)])
     assert len(rows) == 1 and isinstance(model.model, Candidate)
+
+
+def test_selection_ignores_the_check_which_switches_calls_off_per_industry(made_up, monkeypatch):
+    from roi_engine.ml.model import NO_AUTOMATIC_WRONG
+    from roi_engine.ml.training import one_se_choice
+
+    cfg, ex = made_up
+
+    def failing(raw, folds, examples, noisy, policies):
+        bad = {"called": 10.0, "right": 1.0, "wrong": 10.0, "calls": 10.0, "right_calls": 9.0}
+        return {n: dict(bad) for n in policies}
+
+    monkeypatch.setattr(training, "_nested_calls", failing)
+    pool = [
+        Candidate("rules_only", industries=["parcels"]),
+        Candidate("lr", {"C": 0.1}, industries=["parcels"], features="A"),
+        Candidate("lr", {"C": 0.1}, industries=["parcels"], features="B"),
+    ]
+    trained = training.train(
+        {"parcels": ex},
+        {"parcels": cfg},
+        encode,
+        embedding="hashed",
+        bootstrap_n=20,
+        log=lambda *_: None,
+        pool=pool,
+        curve=(1.0,),
+    )
+    r = trained.report
+    rows = {c["candidate"]: c for c in r["candidates"]}
+    # every candidate fails the check, and the rule still chooses, from the scores alone
+    assert not any(c["precision_check"]["parcels"]["passes"] for c in rows.values())
+    by_scores, _, _ = one_se_choice({n: c["fold_scores"] for n, c in rows.items()}, pool)
+    assert r["chosen"] == by_scores.name
+    # the chosen model's failing industry makes no automatic wrong calls
+    cal = r["calibration"]["parcels"]
+    assert cal["automatic_wrong_switch"] == "off" and not cal["automatic_wrong"]
+    assert cal["hi"] == NO_AUTOMATIC_WRONG and cal["nested"]["precision"] == 0.1
+    assert trained.model.industries["parcels"].thresholds.hi == NO_AUTOMATIC_WRONG
 
 
 def test_editing_one_test_template_changes_only_the_examples_that_use_it(made_up):

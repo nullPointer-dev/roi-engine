@@ -529,6 +529,8 @@ def choose_thresholds(
     min_precision: float,
     prior: float | None = None,
     quantiles: int = 200,
+    *,
+    automatic_wrong: bool = True,
 ) -> Thresholds:
     """(lo, hi) minimising expected cost at the expected wrong share, with precision on
     automatic wrong calls of at least `min_precision`, measured at that share too.
@@ -538,14 +540,15 @@ def choose_thresholds(
     reweighted to the prior. The search runs over the scores' quantiles, not an even
     grid, because at a low prior the useful thresholds crowd near 0 and 1. If no
     threshold reaches the precision, nothing is called wrong automatically. Ties go to
-    the narrower band."""
+    the narrower band. With `automatic_wrong` False (an industry whose nested precision
+    check failed), nothing is called wrong automatically and only lo is chosen."""
     import numpy as np
 
     p, y = np.asarray(p, dtype=float), np.asarray(y)
     w = prior_weights(y, prior)
     total_w = float(w.sum())
     grid = np.unique(np.quantile(p, np.linspace(0.0, 1.0, quantiles + 1)))
-    his = [*grid.tolist(), NO_AUTOMATIC_WRONG]
+    his = [*grid.tolist(), NO_AUTOMATIC_WRONG] if automatic_wrong else [NO_AUTOMATIC_WRONG]
     los = [0.0, *grid.tolist(), NO_AUTOMATIC_WRONG]
     fw = np.asarray(costs.false_wrong) * w
     mw = np.asarray(costs.missed_wrong) * w
