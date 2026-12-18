@@ -35,6 +35,33 @@ describe("review", () => {
     expect(screen.queryByText(/may need a new config version/)).toBeNull();
   });
 
+  it("says automatic wrong calls are off, with the nested precision, not a threshold above 1", async () => {
+    const m = mlMetrics();
+    m.classifier = {
+      ...m.classifier!,
+      hi: 1.000001,
+      automatic_wrong: false,
+      nested: {
+        precision: 0.37,
+        recall: 0.12,
+        calls: 363,
+        right_calls: 336,
+        min_precision: 0.8,
+        on: false,
+      },
+    };
+    serve([], m);
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    expect(
+      await screen.findByText(
+        /automatic wrong calls: off \(on templates it never saw, 37% of its wrong calls were right at 4.5% wrong, below the 80% it needs\)/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/automatic wrong calls are off/)).toBeInTheDocument();
+    expect(screen.queryByText(/wrong from/)).toBeNull();
+    expect(screen.queryByText(/automatic wrong calls were right \(95% Wilson/)).toBeNull();
+  });
+
   it("shows who decided, the hardest class and the costliest mistake", async () => {
     serve();
     renderApp("/review?industry=alpha_ops&period=2026-11");

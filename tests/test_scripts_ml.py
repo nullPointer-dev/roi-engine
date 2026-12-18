@@ -44,6 +44,12 @@ def test_train_then_evaluate_write_models_and_metrics(
     assert set(metrics["per_class"]) == {"success", "wrong", "looped", "errored", "no_answer"}
     assert 0 < metrics["accuracy"] <= 1 and metrics["transactions"] > 0
     assert metrics["confusion"]["looped"]["looped"] > 0
+    # the traffic precision check applies only where automatic wrong calls are on
+    every = json.loads((tmp_path / "metrics.json").read_text())
+    for name, cal in report["calibration"].items():
+        k = every[name]["checks"]
+        assert k["automatic_wrong_on"] == cal["automatic_wrong"]
+        assert (k["inside"] is None) == (not cal["automatic_wrong"])
 
 
 def test_the_frozen_test_split_has_not_moved(monkeypatch: pytest.MonkeyPatch):

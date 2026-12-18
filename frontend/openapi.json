@@ -290,6 +290,16 @@
           "misattributed_per_1000": {
             "$ref": "#/components/schemas/Figure"
           },
+          "nested": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NestedCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pr_auc": {
             "$ref": "#/components/schemas/Figure"
           },
@@ -1654,6 +1664,59 @@
           "labels"
         ],
         "title": "MlMetricsOut",
+        "type": "object"
+      },
+      "NestedCheck": {
+        "description": "Automatic wrong calls on templates the thresholds never saw: per training fold,\nthe calibrator and thresholds fitted on the other folds and applied to it, pooled\nover folds and draws, at the expected share.",
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "min_precision": {
+            "title": "Min Precision",
+            "type": "number"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall"
+          },
+          "right_calls": {
+            "title": "Right Calls",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "precision",
+          "recall",
+          "calls",
+          "right_calls",
+          "min_precision",
+          "on"
+        ],
+        "title": "NestedCheck",
         "type": "object"
       },
       "NewConfig": {
@@ -3548,9 +3611,16 @@
             "$ref": "#/components/schemas/AutomaticCalls"
           },
           "inside": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "default": false,
-            "title": "Inside",
-            "type": "boolean"
+            "title": "Inside"
           },
           "test_interval_at_prior": {
             "anyOf": [

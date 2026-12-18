@@ -145,7 +145,9 @@ function classifierTitle(
       ? `With about ${prior(c, loc)} of replies wrong, as in normal traffic, `
       : "";
   if (c.automatic_wrong === false) {
-    return `${at}no threshold is precise enough, so the classifier calls nothing wrong on its own`;
+    return c.nested && !c.nested.on
+      ? `${at}automatic wrong calls are off: on wording it never saw, its wrong calls were not right often enough`
+      : `${at}no threshold is precise enough, so the classifier calls nothing wrong on its own`;
   }
   const a = checks?.automatic;
   if (a?.precision != null) {
@@ -157,12 +159,20 @@ function classifierTitle(
   return "The wrong classifier on held-out templates";
 }
 
+/** How the classifier calls a reply wrong: from its threshold, or why it does not. */
+function wrongCalls(c: S["ClassifierEval"], loc: string): string {
+  if (c.automatic_wrong !== false) return `wrong from ${two(c.hi, loc)}`;
+  const n = c.nested;
+  if (!n || n.on || n.precision == null) return "never wrong on its own";
+  return `automatic wrong calls: off (on templates it never saw, ${percent(n.precision, loc, { digits: 0 })} of its wrong calls were right at ${prior(c, loc)} wrong, below the ${percent(n.min_precision, loc, { digits: 0 })} it needs)`;
+}
+
 function classifierNote(
   c: S["ClassifierEval"],
   checks: S["TrafficChecks"] | null | undefined,
   loc: string,
 ): string {
-  const a = checks?.automatic;
+  const a = c.automatic_wrong === false ? null : checks?.automatic;
   const traffic = a
     ? `On held-out simulated traffic, at its own share of wrong replies: ${count(a.right, loc)} of ${count(a.calls, loc)} automatic wrong calls were right (95% Wilson interval). `
     : "";
@@ -264,7 +274,7 @@ function Classifier({ query }: { query: MetricsQuery }) {
                 </tbody>
               </table>
               <p className="note">
-                {`It calls a reply a success below ${num(k.lo)} and ${k.automatic_wrong === false ? "never wrong on its own" : `wrong from ${num(k.hi)}`} (${calibrationName(k.calibration)}, thresholds set from this industry’s values and penalties at ${prior(k, loc)} wrong); the band between goes to the judge.`}
+                {`It calls a reply a success below ${num(k.lo)} and ${wrongCalls(k, loc)} (${calibrationName(k.calibration)}, thresholds set from this industry’s values and penalties at ${prior(k, loc)} wrong); the band between goes to the judge.`}
                 {j
                   ? ` With ${j.model} judging the band, ${share(j.automatic_with_judge)} is decided without a person${j.accuracy_with_judge != null ? ` at ${share(j.accuracy_with_judge)} accuracy` : ""}, and ${share(j.review_share)} goes to review, where the judge and the classifier disagree.`
                   : " With no judge, the band goes to review."}

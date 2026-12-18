@@ -737,6 +737,7 @@ export interface components {
             /** Lo */
             lo: number;
             misattributed_per_1000: components["schemas"]["Figure"];
+            nested?: components["schemas"]["NestedCheck"] | null;
             pr_auc: components["schemas"]["Figure"];
             precision_exact?: components["schemas"]["Figure"] | null;
             precision_wrong: components["schemas"]["Figure"];
@@ -1167,6 +1168,26 @@ export interface components {
              * @default []
              */
             prior: components["schemas"]["PriorMonth"][];
+        };
+        /**
+         * NestedCheck
+         * @description Automatic wrong calls on templates the thresholds never saw: per training fold,
+         *     the calibrator and thresholds fitted on the other folds and applied to it, pooled
+         *     over folds and draws, at the expected share.
+         */
+        NestedCheck: {
+            /** Calls */
+            calls: number;
+            /** Min Precision */
+            min_precision: number;
+            /** On */
+            on: boolean;
+            /** Precision */
+            precision: number | null;
+            /** Recall */
+            recall: number | null;
+            /** Right Calls */
+            right_calls: number;
         };
         /** NewConfig */
         NewConfig: {
@@ -1742,7 +1763,7 @@ export interface components {
              * Inside
              * @default false
              */
-            inside: boolean;
+            inside: boolean | null;
             /** Test Interval At Prior */
             test_interval_at_prior?: number[] | null;
         };

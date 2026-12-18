@@ -118,6 +118,7 @@ def classifier_eval(industry: str) -> dict[str, Any] | None:
         "expected_wrong_share": test.get("expected_wrong_share"),
         "roc_auc": figure("roc_auc", test["roc_auc"]) if "roc_auc" in test else None,
         "automatic_wrong": cal.get("automatic_wrong", True),
+        "nested": _nested(cal),
         "precision_exact": _exact(test),
     }
     judged = _read("judge_metrics.json").get("industries", {}).get(industry)
@@ -192,3 +193,19 @@ def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+def _nested(cal: dict[str, Any]) -> dict[str, Any] | None:
+    """The chosen model's nested precision check for one industry, if the report has
+    it, and whether automatic wrong calls are on."""
+    n = cal.get("nested")
+    if not n:
+        return None
+    return {
+        "precision": n.get("precision"),
+        "recall": n.get("recall"),
+        "calls": n.get("calls", 0),
+        "right_calls": n.get("right_calls", 0),
+        "min_precision": n.get("min_precision", 0.8),
+        "on": cal.get("automatic_wrong_switch", "on") == "on",
+    }

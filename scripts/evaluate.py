@@ -70,7 +70,8 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
     share of wrong replies:
     - wrong calls on the held-out transactions, split by how they were made; the
       precision of the automatic ones, with a Wilson interval, is checked against the
-      corpus test split's exact interval at the expected share (Clopper-Pearson);
+      corpus test split's exact interval at the expected share (Clopper-Pearson); where
+      the industry's automatic wrong calls are off, the check is not applicable (None);
     - each month's wrong share estimated by EM from the replies the classifier read,
       with its interval, against the share the simulator wrote."""
     from collections import defaultdict
@@ -111,6 +112,10 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
         .get("interval")
     )
     precision = right / calls if calls else None
+    # an industry whose automatic wrong calls are switched off (the nested check, or no
+    # threshold precise enough) has no traffic precision to check: not applicable
+    cal = clf_report.get("calibration", {}).get(ind.name, {})
+    calls_on = bool(cal.get("automatic_wrong", True))
     months: dict[str, list[tuple[float, bool]]] = defaultdict(list)
     for txn, r in closed.items():
         if r.p_wrong is None:
@@ -163,7 +168,12 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
         "rule": {"calls": kinds["rule"][0], "right": kinds["rule"][1]},
         "true_wrong": true_wrong,
         "test_interval_at_prior": exact,
-        "inside": bool(exact) and precision is not None and exact[0] <= precision <= exact[1],
+        "automatic_wrong_on": calls_on,
+        "inside": (
+            (bool(exact) and precision is not None and exact[0] <= precision <= exact[1])
+            if calls_on
+            else None
+        ),
         "prior_by_month": by_month,
         "prior_by_month_held_out": held_out_months,
     }

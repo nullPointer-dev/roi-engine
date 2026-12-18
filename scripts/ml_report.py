@@ -267,9 +267,13 @@ def chain_table(chain: dict[str, Any]) -> str:
             f"{f2(a.get('precision'))} ({ci(a.get('interval'))}) | {f2(a.get('recall'))} | "
             f"{pct1(b.get('share'))} of {k.get('classified', 0):,} | "
             f"{b.get('right', 0):,} of {b.get('calls', 0):,} | {r.get('right', 0):,} of {r.get('calls', 0):,} | "
-            f"{ci(k.get('test_interval_at_prior'))} | {'yes' if k.get('inside') else 'no'} |"
+            f"{ci(k.get('test_interval_at_prior'))} | {inside_cell(k.get('inside'))} |"
         )
     return "\n".join(out)
+
+
+def inside_cell(inside: bool | None) -> str:
+    return "n/a (calls off)" if inside is None else ("yes" if inside else "no")
 
 
 def hard_table(hard: dict[str, Any], per_industry: int = 4) -> str:

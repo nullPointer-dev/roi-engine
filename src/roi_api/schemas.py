@@ -541,7 +541,9 @@ class AutomaticCalls(BaseModel):
 class TrafficChecks(BaseModel):
     automatic: AutomaticCalls
     test_interval_at_prior: list[float] | None = None
-    inside: bool = False
+    inside: bool | None = False
+    """Whether the traffic precision is inside the test split's interval; None where the
+    industry's automatic wrong calls are off, so there is nothing to check."""
 
 
 class Evaluation(BaseModel):
@@ -581,6 +583,21 @@ class JudgeEval(BaseModel):
     currency: str
 
 
+class NestedCheck(BaseModel):
+    """Automatic wrong calls on templates the thresholds never saw: per training fold,
+    the calibrator and thresholds fitted on the other folds and applied to it, pooled
+    over folds and draws, at the expected share."""
+
+    precision: float | None
+    """None when nothing was called wrong."""
+    recall: float | None
+    calls: int
+    right_calls: int
+    min_precision: float
+    on: bool
+    """Whether automatic wrong calls are on for this industry."""
+
+
 class ClassifierEval(BaseModel):
     """The wrong classifier on held-out templates, for one industry (docs/ml.md)."""
 
@@ -607,8 +624,11 @@ class ClassifierEval(BaseModel):
     """The share of wrong replies the figures are stated at (the config's assumption)."""
     roc_auc: Figure | None = None
     automatic_wrong: bool = True
-    """False when no threshold reached the minimum precision: nothing is called wrong
-    automatically, and every reply that leans wrong goes to the judge or a person."""
+    """False when automatic wrong calls are off: the nested check failed, or no
+    threshold reached the minimum precision. Nothing is called wrong automatically, and
+    every reply that leans wrong goes to the judge or a person."""
+    nested: NestedCheck | None = None
+    """The nested precision check that switches automatic wrong calls per industry."""
     precision_exact: Figure | None = None
     """On the corpus test split: the automatic wrong calls' precision at the expected
     share, with an exact (Clopper-Pearson) interval that holds when no success was

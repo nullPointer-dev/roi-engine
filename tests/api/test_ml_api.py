@@ -151,6 +151,40 @@ def test_ml_metrics_serve_the_classifier_with_intervals_and_the_judge(
     assert client.get("/ml/metrics", params={"industry": "chatbot"}).json()["classifier"] is None
 
 
+def test_an_industry_with_automatic_wrong_calls_off_says_so_with_its_nested_check(
+    client: TestClient, models: Path
+):
+    off = json.loads(json.dumps(CLASSIFIER))
+    off["calibration"]["ecommerce"].update(
+        hi=1.000001,
+        automatic_wrong=False,
+        automatic_wrong_switch="off",
+        nested={
+            "precision": 0.37,
+            "recall": 0.12,
+            "calls": 363,
+            "right_calls": 336,
+            "min_precision": 0.8,
+            "passes": False,
+        },
+    )
+    (models / "classifier_metrics.json").write_text(json.dumps(off))
+    c = client.get("/ml/metrics", params={"industry": "ecommerce"}).json()["classifier"]
+    assert c["automatic_wrong"] is False
+    assert c["nested"] == {
+        "precision": 0.37,
+        "recall": 0.12,
+        "calls": 363,
+        "right_calls": 336,
+        "min_precision": 0.8,
+        "on": False,
+    }
+    # a report from before the switch has no nested check
+    (models / "classifier_metrics.json").write_text(json.dumps(CLASSIFIER))
+    c = client.get("/ml/metrics", params={"industry": "ecommerce"}).json()["classifier"]
+    assert c["nested"] is None and c["automatic_wrong"] is True
+
+
 def test_the_monthly_wrong_share_is_estimated_and_compared_with_the_assumption(client, monkeypatch):
     from roi_api.services import scoring
     from roi_engine import Outcome, Prediction
