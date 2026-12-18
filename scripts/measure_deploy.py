@@ -46,6 +46,7 @@ def calls(base: str, industry: str) -> list[tuple[str, str, dict[str, Any]]]:
         ("overview", "/roi/outcomes", {**scope, "baseline": "errored"}),
         ("overview", "/roi/drivers", scope),
         ("overview", "/insights", scope),
+        ("flows", "/roi/flows", scope),
         ("compare", "/roi/summary", {**scope, "group_by": "journey,channel"}),
         ("compare", "/roi/summary", {**scope, "group_by": "journey"}),
         ("compare", "/roi/summary", {**scope, "group_by": "channel"}),
