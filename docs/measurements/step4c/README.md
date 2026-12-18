@@ -17,3 +17,18 @@ They read `corpus.pairs` as it was then, so to reproduce the figures check that 
 `before-metrics.json` and `before-hard-templates.json` are `scripts/evaluate.py` on that same
 model and configs, after the held-out split fix (an answer takes its question's split), so
 the before-and-after in DECISIONS compares like with like.
+
+## The retrain (step 4c), and why it stopped before Step 5
+
+`before-*.json` were re-measured with the final `scripts/evaluate.py` (which adds EM on
+held-out templates only), by running it on a checkout of `65c291d` (the Step 4b model and
+configs). `runs/` holds the two candidate outcomes of the Step 4c pipeline (new corpus,
+cross-fitted calibration, calibrated twin):
+
+- `C-chosen-*`: what `make train` chose by the one-SE rule, `lr[C](C=0.01)` (model hash
+  `a6d968160daae495`); A+X was set aside (-0.040 against the best, within one SE).
+- `A-pinned-*`: the same pipeline with the model pinned to the Step 4b choice,
+  `lr[A](C=1.0)` (`train_A_pinned.py`).
+
+`AFTER=docs/measurements/step4c/runs PREFIX=C-chosen- uv run python docs/measurements/step4c/compare.py`
+prints the before-and-after tables for either.

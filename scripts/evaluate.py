@@ -41,6 +41,30 @@ def kind_of(r: Any) -> str:
     return "automatic"
 
 
+def _em_by_month(
+    months: dict[str, list[tuple[float, bool]]], prior: float | None
+) -> list[dict[str, Any]]:
+    """Per month: EM's estimate of the wrong share and its interval, against the truth."""
+    from roi_engine.ml.model import estimate_prior, prior_interval
+
+    by_month = []
+    for m, v in sorted(months.items()):
+        pc = [p for p, _ in v]
+        est = estimate_prior(pc, start=prior or 0.5)
+        iv = prior_interval(pc, est) if est is not None else None
+        by_month.append(
+            {
+                "month": m,
+                "replies": len(v),
+                "true_share": sum(w for _, w in v) / len(v),
+                "estimated": est,
+                "interval": list(iv) if iv else None,
+                "assumed": prior,
+            }
+        )
+    return by_month
+
+
 def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path) -> dict[str, Any]:
     """Two checks of the classifier on simulated traffic, which is already at the real
     share of wrong replies:
@@ -52,7 +76,7 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
     from collections import defaultdict
 
     from roi_engine.ml.evaluation import wilson
-    from roi_engine.ml.model import estimate_prior, prior_interval, unshift
+    from roi_engine.ml.model import unshift
     from roi_engine.models import Outcome
 
     cfg = ind.latest.config
@@ -94,26 +118,25 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
         truth = ind.generated.truth.get(txn)
         wrong = truth is not None and cfg.outcome_of(truth["outcome"]) is Outcome.WRONG
         months[r.ts.strftime("%Y-%m")].append((float(unshift(r.p_wrong, prior)), wrong))
-    by_month = []
-    for m, v in sorted(months.items()):
-        pc = [p for p, _ in v]
-        est = estimate_prior(pc, start=prior or 0.5)
-        iv = prior_interval(pc, est) if est is not None else None
-        by_month.append(
-            {
-                "month": m,
-                "replies": len(v),
-                "true_share": sum(w for _, w in v) / len(v),
-                "estimated": est,
-                "interval": list(iv) if iv else None,
-                "assumed": prior,
-            }
-        )
-    # EM checked against the share the simulator wrote: where it misses by more than
-    # the warning's 2 points, the API shows its estimate without the warning
+    by_month = _em_by_month(months, prior)
+    # the same on held-out templates only: a model that remembers its training
+    # templates reads them better than it would read new wording
+    held: dict[str, list[tuple[float, bool]]] = defaultdict(list)
+    for txn in test:
+        r = closed.get(txn)
+        if r is None or r.p_wrong is None:
+            continue
+        truth = ind.generated.truth.get(txn)
+        wrong = truth is not None and cfg.outcome_of(truth["outcome"]) is Outcome.WRONG
+        held[r.ts.strftime("%Y-%m")].append((float(unshift(r.p_wrong, prior)), wrong))
+    held_out_months = _em_by_month(held, prior)
+
+    # EM checked against the share the simulator wrote, on all traffic and on held-out
+    # templates only: where it misses by more than the warning's 2 points in either, the
+    # API shows its estimate without the warning
     gaps = [
         max(m["true_share"] - m["interval"][1], m["interval"][0] - m["true_share"], 0.0)
-        for m in by_month
+        for m in [*by_month, *held_out_months]
         if m["interval"]
     ]
     return {
@@ -142,6 +165,7 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
         "test_interval_at_prior": exact,
         "inside": bool(exact) and precision is not None and exact[0] <= precision <= exact[1],
         "prior_by_month": by_month,
+        "prior_by_month_held_out": held_out_months,
     }
 
 

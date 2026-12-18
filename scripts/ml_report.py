@@ -264,16 +264,29 @@ def hard_table(hard: dict[str, Any], per_industry: int = 4) -> str:
 
 def prior_table(chain: dict[str, Any]) -> str:
     out = [
-        "| Industry | Month | Replies the classifier read | Assumed | Estimated by EM (95%) | True share |",
-        "|---|---|---|---|---|---|",
+        "| Industry | Month | Replies the classifier read | Assumed | Estimated by EM (95%) | True share | Held-out templates only: EM (95%) | Their true share |",
+        "|---|---|---|---|---|---|---|---|",
     ]
+
+    def est(row: dict[str, Any] | None) -> str:
+        if row is None or row.get("estimated") is None:
+            return "n/a"
+        iv = row.get("interval")
+        rng = f" ({iv[0]:.1%} to {iv[1]:.1%})" if iv else ""
+        return f"{row['estimated']:.1%}{rng}"
+
     for name, m in chain.items():
-        for row in m.get("checks", {}).get("prior_by_month", []):
-            iv = row.get("interval")
-            rng = f" ({iv[0]:.1%} to {iv[1]:.1%})" if iv else ""
+        k = m.get("checks", {})
+        held = {r["month"]: r for r in k.get("prior_by_month_held_out", [])}
+        for row in k.get("prior_by_month", []):
+            h = held.get(row["month"])
             out.append(
                 f"| {name} | {row['month']} | {row['replies']:,} | {row['assumed']:.1%} | "
-                f"{row['estimated']:.1%}{rng} | {row['true_share']:.1%} |"
+                f"{est(row)} | {row['true_share']:.1%} | {est(h)} | "
+                f"{h['true_share']:.1%} |"
+                if h
+                else f"| {name} | {row['month']} | {row['replies']:,} | {row['assumed']:.1%} | "
+                f"{est(row)} | {row['true_share']:.1%} | n/a | n/a |"
             )
     return "\n".join(out)
 
