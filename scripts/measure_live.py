@@ -107,7 +107,8 @@ def main() -> None:
     rate = h.get("live", {})
     print(f"viewers: one per industry, {len(names)} industries ({', '.join(names)})")
     print(
-        f"measured for {args.seconds} s; rates over the last {window} s (after {args.warm} s warm-up)"
+        f"measured for {args.seconds} s; rates over the last {window} s "
+        f"(after {args.warm} s warm-up)"
     )
     for n in names:
         late = [t for t in got[n] if t - started >= args.warm]
@@ -120,12 +121,13 @@ def main() -> None:
     print(f"all industries: {total / window:.3f} transactions/s after warm-up")
     cpus = [c for _, c, _ in after]
     print(
-        f"CPU (% of one core; the limit is the container's --cpus): mean {sum(cpus) / len(cpus):.1f}, "
-        f"max {max(cpus):.1f} after warm-up"
+        f"CPU (% of one core; the limit is the container's --cpus): "
+        f"mean {sum(cpus) / len(cpus):.1f}, max {max(cpus):.1f} after warm-up"
     )
     print(f"memory peak: {max(m for _, _, m in samples):.1f} MiB (whole run, warm-up included)")
     print(
-        f"/health while live: max {max(health):.2f} s; warm chatbot summary: max {max(summary):.2f} s"
+        f"/health while live: max {max(health):.2f} s; "
+        f"warm chatbot summary: max {max(summary):.2f} s"
     )
 
 
