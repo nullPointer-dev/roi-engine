@@ -7,6 +7,7 @@
 #                  made in the demo are not kept, by design.
 # roi-engine       A static site (never sleeps): the built React app. /api/* is
 #                  rewritten to the API, so the app calls it on its own origin.
+#                  Live: https://roi-engine-emzt.onrender.com (API: https://roi-engine-api.onrender.com)
 #
 # No secrets: the API never calls a model (the judge reads its committed cache), and
 # OPENROUTER_API_KEY is never set here.
@@ -14,10 +15,8 @@
 # If Render gives either service a different URL (a name already taken), change the
 # two URLs below to match: CORS_ORIGINS on the API, and the /api/* rewrite.
 #
-# Render documents rewrites to an external URL, but not whether they keep the query
-# string, which every API call uses. If /api calls lose their filters, remove the
-# /api/* route and add VITE_API_BASE=https://roi-engine-api.onrender.com to the static
-# site: the app then calls the API directly, which CORS_ORIGINS already allows.
+# Render's docs do not say whether a rewrite keeps the query string; checked on the
+# live site on 2026-12-18, it does (/api/transactions?industry=... filters as asked).
 services:
   - type: web
     name: roi-engine-api
@@ -28,7 +27,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: CORS_ORIGINS
-        value: https://roi-engine.onrender.com
+        value: https://roi-engine-emzt.onrender.com   # the static site's URL, as Render assigned it
 
   - type: web
     name: roi-engine
