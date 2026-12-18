@@ -546,6 +546,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream
+         * @description The industry's live transactions as they are scored, from one simulator shared by
+         *     every viewer (started by the first, stopped two minutes after the last leaves).
+         *
+         *     Events: `hello` once (the industry and the rate), `transaction` per scored
+         *     transaction (id, time, outcome, status, cost to serve, net return, ROI), and
+         *     `heartbeat` when nothing else was sent for a while. `retry` asks the browser to
+         *     reconnect after 3 s if the connection drops.
+         */
+        get: operations["stream_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transactions": {
         parameters: {
             query?: never;
@@ -3098,6 +3124,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimeseriesOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_stream_get: {
+        parameters: {
+            query: {
+                industry: string;
+                /** @description Close after this many transactions (scripts and tests). */
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -9114,6 +9114,61 @@
         ]
       }
     },
+    "/stream": {
+      "get": {
+        "description": "The industry's live transactions as they are scored, from one simulator shared by\nevery viewer (started by the first, stopped two minutes after the last leaves).\n\nEvents: `hello` once (the industry and the rate), `transaction` per scored\ntransaction (id, time, outcome, status, cost to serve, net return, ROI), and\n`heartbeat` when nothing else was sent for a while. `retry` asks the browser to\nreconnect after 3 s if the connection drops.",
+        "operationId": "stream_stream_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "industry",
+            "required": true,
+            "schema": {
+              "title": "Industry",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Close after this many transactions (scripts and tests).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Close after this many transactions (scripts and tests).",
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream",
+        "tags": [
+          "live"
+        ]
+      }
+    },
     "/transactions": {
       "get": {
         "description": "Current results, filtered like every aggregate so any figure can drill down here.",
