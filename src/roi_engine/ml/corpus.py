@@ -311,6 +311,21 @@ def fingerprint(examples: Sequence[Example]) -> str:
     return h.hexdigest()[:16]
 
 
+def template_splits(industry: str, cfg: IndustryConfig) -> dict[str, str]:
+    """Each template id (`pool#index`) -> its split, exactly as the corpus assigns it (an
+    answer takes its question's split). Anything that asks whether a reply in traffic
+    is held out must use this, not `splits_of` on the reply's own pool."""
+    sim = cfg.simulation
+    if sim is None:
+        return {}
+    aligned = aligned_answers(sim, cfg.signals.ml_text)
+    out: dict[str, str] = {}
+    for split in SPLITS:
+        for pool, idx in _templates_in(industry, sim.texts, split, aligned).items():
+            out.update({f"{pool}#{i}": split for i in idx})
+    return out
+
+
 def _templates_in(
     industry: str,
     pools: Mapping[str, list[str]],

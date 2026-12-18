@@ -1,0 +1,25 @@
+chatbot all 600 examples, a,b = (2.3163954408363594, 0.8915104570773004)
+chatbot no_other 600 examples, a,b = (2.3893257037963953, 0.46480462888102286)
+chatbot all {"automatic": {"calls": 715, "right": 686, "precision": 0.9594405594405594, "interval": [0.9423567392951953, 0.9716137376499341], "recall": 0.5688225538971807, "source": "held-out simulated traffic"}, "band": {"calls": 22, "right": 9}}
+  2026-09: EM 0.0766 [np.float64(0.07168327099009676), np.float64(0.08151435206545886)] true 0.0437 n=13398
+  2026-10: EM 0.0792 [np.float64(0.07586864261954145), np.float64(0.08250691762491537)] true 0.0463 n=29988
+  2026-11: EM 0.0795 [np.float64(0.07606077080637347), np.float64(0.08290318671634964)] true 0.0456 n=28590
+  2026-12: EM 0.0746 [np.float64(0.06995731622296679), np.float64(0.07930318541053082)] true 0.0427 n=14527
+chatbot no_other {"automatic": {"calls": 696, "right": 669, "precision": 0.9612068965517241, "interval": [0.9441461687771525, 0.9732042716653703], "recall": 0.554726368159204, "source": "held-out simulated traffic"}, "band": {"calls": 16, "right": 9}}
+  2026-09: EM 0.0717 [np.float64(0.06692681928099267), np.float64(0.07642011625698195)] true 0.0437 n=13398
+  2026-10: EM 0.0744 [np.float64(0.07120781573523757), np.float64(0.07762767973814333)] true 0.0463 n=29988
+  2026-11: EM 0.0744 [np.float64(0.0710855107618889), np.float64(0.07769539013137552)] true 0.0456 n=28590
+  2026-12: EM 0.0697 [np.float64(0.06521010716432205), np.float64(0.07422861806983208)] true 0.0427 n=14527
+voice_agent all 600 examples, a,b = (1.7148843887976566, 1.159274433003709)
+voice_agent no_other 600 examples, a,b = (1.6393340730303891, 1.112928294708166)
+voice_agent all {"automatic": {"calls": 10, "right": 10, "precision": 1.0, "interval": [0.7224598312333834, 1.0], "recall": 0.3125, "source": "held-out simulated traffic"}, "band": {"calls": 21, "right": 16}}
+  2026-09: EM 0.0244 [np.float64(0.011170031382628173), np.float64(0.03772821994722214)] true 0.0186 n=1128
+  2026-10: EM 0.0387 [np.float64(0.028454912294723578), np.float64(0.048977548099329166)] true 0.0254 n=2443
+  2026-11: EM 0.0399 [np.float64(0.0290396657801087), np.float64(0.05076406732706432)] true 0.0227 n=2339
+  2026-12: EM 0.0374 [np.float64(0.023001663513875007), np.float64(0.05180842719602588)] true 0.0238 n=1178
+voice_agent no_other {"automatic": {"calls": 9, "right": 9, "precision": 1.0, "interval": [0.7008472464490406, 1.0], "recall": 0.28125, "source": "held-out simulated traffic"}, "band": {"calls": 22, "right": 17}}
+  2026-09: EM 0.0223 [np.float64(0.009214975568477515), np.float64(0.03528676166173499)] true 0.0186 n=1128
+  2026-10: EM 0.0369 [np.float64(0.026709191229483658), np.float64(0.04704263845438965)] true 0.0254 n=2443
+  2026-11: EM 0.0378 [np.float64(0.02703181460775688), np.float64(0.048516062465478245)] true 0.0227 n=2339
+  2026-12: EM 0.0356 [np.float64(0.02134440322627238), np.float64(0.049892344553470046)] true 0.0238 n=1178
+uv run python /tmp/claude-1000/s/659601742378/scratchpad/calib_check.py    1681.04s user 2.85s system 764% cpu 3:40.32 total

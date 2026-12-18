@@ -12,7 +12,14 @@ import pytest
 
 from roi_engine.compiled import compile_config
 from roi_engine.ml import training
-from roi_engine.ml.corpus import FOLDS, fingerprint, folds_of, generate, splits_of
+from roi_engine.ml.corpus import (
+    FOLDS,
+    fingerprint,
+    folds_of,
+    generate,
+    splits_of,
+    template_splits,
+)
 from roi_engine.ml.evaluation import bootstrap, cascade, decisions, per_class, reliability
 from roi_engine.ml.model import (
     Candidate,
@@ -104,6 +111,17 @@ def test_splits_cut_every_pool_by_rank():
         counts = Counter(where)
         assert counts["calibration"] >= 1 and counts["test"] >= 1
         assert counts["train"] == round(n * 0.6)
+
+
+def test_an_answer_is_held_out_with_its_question(made_up):
+    """Traffic checks ask whether a reply's template is held out; an index-aligned
+    answer pool takes its question's split, so they must not hash the answer pool."""
+    cfg, ex = made_up
+    where = template_splits("parcels", cfg)
+    assert where["a_track#3"] == splits_of("parcels", "q_track", len(QUESTIONS))[3]
+    assert where["offtopic#2"] == splits_of("parcels", "offtopic", len(OFF))[2]
+    for e in ex:
+        assert where[e.reply_template] == e.split
 
 
 def test_the_corpus_is_balanced_noisy_and_split_by_template(made_up):

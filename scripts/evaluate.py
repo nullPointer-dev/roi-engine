@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ml_data import industries
 from roi_engine.loops.embedding import load_similarity, similarity_name
-from roi_engine.ml.corpus import splits_of
+from roi_engine.ml.corpus import template_splits
 from roi_engine.ml.metrics import evaluate
 from roi_engine.ml.model import load
 from roi_engine.ml.text import held_out
@@ -57,12 +57,17 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
     kinds: dict[str, list[int]] = defaultdict(lambda: [0, 0])  # calls, right
     true_wrong = 0
     auto_right = 0
+    read = 0  # held-out replies the classifier read
+    in_band = 0
     for txn, row in test.items():
         r = closed.get(txn)
         if r is None:
             continue
         is_wrong = cfg.outcome_of(row["outcome"]) is Outcome.WRONG
         true_wrong += is_wrong
+        if r.p_wrong is not None:
+            read += 1
+            in_band += kind_of(r) == "band"
         if r.outcome is not Outcome.WRONG:
             continue
         kind = kind_of(r)
@@ -110,13 +115,76 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
             "recall": auto_right / true_wrong if true_wrong else None,
             "source": "held-out simulated traffic",
         },
-        "band": {"calls": kinds["band"][0], "right": kinds["band"][1]},
+        "band": {
+            "calls": kinds["band"][0],
+            "right": kinds["band"][1],
+            "precision": kinds["band"][1] / kinds["band"][0] if kinds["band"][0] else None,
+            "replies": in_band,
+            "share": in_band / read if read else None,
+        },
+        "classified": read,
         "rule": {"calls": kinds["rule"][0], "right": kinds["rule"][1]},
         "true_wrong": true_wrong,
         "test_interval_at_prior": exact,
         "inside": bool(exact) and precision is not None and exact[0] <= precision <= exact[1],
         "prior_by_month": by_month,
     }
+
+
+HARD = "hard_templates.json"
+
+
+def hard_templates(
+    ind: Any, closed: dict[str, Any], split_of: dict[str, str]
+) -> list[dict[str, Any]]:
+    """The correct-reply templates the classifier finds hardest, over all of the
+    simulated traffic (every split): ranked by how much they add to EM's estimate of
+    the wrong share (the sum, over their replies, of P(wrong) at the true share), with
+    their mean p_clean and how often they go to the band or are called wrong."""
+    from collections import defaultdict
+
+    from roi_engine.ml.model import unshift
+    from roi_engine.models import Outcome
+
+    cfg = ind.latest.config
+    prior = cfg.classification.ml.expected_wrong_share
+    rows = []
+    for txn, r in closed.items():
+        if r.p_wrong is None:
+            continue
+        truth = ind.generated.truth.get(txn)
+        wrong = truth is not None and cfg.outcome_of(truth["outcome"]) is Outcome.WRONG
+        rows.append((float(unshift(r.p_wrong, prior)), wrong, truth, r))
+    if not rows:
+        return []
+    share = sum(w for _, w, _, _ in rows) / len(rows)
+    groups: dict[str, list[tuple[float, float, Any]]] = defaultdict(list)
+    for pc, wrong, truth, r in rows:
+        if wrong or truth is None or not truth["template"]:
+            continue
+        q = share * pc / (share * pc + (1 - share) * (1 - pc)) if 0 < pc < 1 else pc
+        groups[truth["template"]].append((pc, q, r))
+    out = []
+    for template, v in groups.items():
+        n = len(v)
+        band = [r for _, _, r in v if kind_of(r) == "band"]
+        out.append(
+            {
+                "template": template,
+                "split": split_of.get(template),
+                "replies": n,
+                "p_clean": sum(pc for pc, _, _ in v) / n,
+                "em_excess": sum(q for _, q, _ in v),
+                "band": len(band) / n,
+                "band_leaning_wrong": sum(r.outcome is Outcome.WRONG for r in band) / n,
+                "called_wrong": sum(
+                    kind_of(r) == "automatic" and r.outcome is Outcome.WRONG for _, _, r in v
+                )
+                / n,
+            }
+        )
+    out.sort(key=lambda x: -x["em_excess"])
+    return out[:10]
 
 
 def main() -> None:
@@ -129,22 +197,22 @@ def main() -> None:
     args = parser.parse_args()
     similarity = load_similarity()
     classifier = load(args.models, getattr(similarity, "vectors", None))
-    report = {}
+    report: dict[str, Any] = {}
+    hard: dict[str, Any] = {}
     for ind in industries(args.configs, args.scale):
         if classifier is None or ind.name not in classifier.model.industries:
             print(f"{ind.name}: no trained model, skipped")
             continue
-        texts = ind.latest.config.simulation.texts if ind.latest.config.simulation else {}
-
-        def in_test(template: str, name: str = ind.name, texts: dict = texts) -> bool:
-            pool, _, i = template.rpartition("#")
-            size = len(texts.get(pool, []))
-            return bool(size) and splits_of(name, pool, size)[int(i)] == "test"
-
+        # the corpus's own split of each template: an answer takes its question's split
+        split_of = template_splits(ind.name, ind.latest.config)
         test = {
             txn: row
             for txn, row in ind.generated.truth.items()
-            if (in_test(row["template"]) if row["template"] else held_out(txn, ind.name))
+            if (
+                split_of.get(row["template"]) == "test"
+                if row["template"]
+                else held_out(txn, ind.name)
+            )
         }
         cfg = ind.latest.config
         results = score_batch(
@@ -165,6 +233,7 @@ def main() -> None:
         metrics["scale"] = args.scale
         metrics["checks"] = checks(ind, test, closed, args.models)
         report[ind.name] = metrics
+        hard[ind.name] = hard_templates(ind, closed, split_of)
         print(
             f"{ind.name}: {metrics['transactions']:,} held out, "
             f"accuracy {metrics['accuracy']:.3f}, macro F1 {metrics['macro_f1']:.3f}, wrong recall "
@@ -172,7 +241,8 @@ def main() -> None:
         )
     args.models.mkdir(parents=True, exist_ok=True)
     (args.models / "metrics.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
-    print(f"wrote {args.models / 'metrics.json'}")
+    (args.models / HARD).write_text(json.dumps(hard, indent=2) + "\n")
+    print(f"wrote {args.models / 'metrics.json'} and {args.models / HARD}")
 
 
 if __name__ == "__main__":
