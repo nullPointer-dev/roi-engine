@@ -630,6 +630,9 @@ class PriorMonth(BaseModel):
     differs: bool
     """The assumption lies more than 2 points outside the interval: it may need a new
     config version."""
+    checked: bool = True
+    """False when, on simulated traffic, EM missed the true share for this industry by
+    more than 2 points: the estimate is shown, but never warns."""
 
 
 class MlMetricsOut(BaseModel):

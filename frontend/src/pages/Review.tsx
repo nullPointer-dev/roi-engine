@@ -192,6 +192,9 @@ function PriorCheck({ months }: { months: S["PriorMonth"][] }) {
       {m.differs
         ? " The assumption is more than 2 points outside that range, so the expected wrong share may need a new config version."
         : ""}
+      {m.checked === false
+        ? " On simulated traffic this estimate misses the true share here by more than 2 points, so it never warns (docs/ml.md)."
+        : ""}
     </p>
   );
 }

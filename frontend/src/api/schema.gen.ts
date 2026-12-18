@@ -1343,6 +1343,11 @@ export interface components {
         PriorMonth: {
             /** Assumed */
             assumed: number | null;
+            /**
+             * Checked
+             * @default true
+             */
+            checked: boolean;
             /** Differs */
             differs: boolean;
             /** Estimated */

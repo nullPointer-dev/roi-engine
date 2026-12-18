@@ -112,3 +112,52 @@ def test_the_evaluation_runs_from_the_cache_alone(models: Path, monkeypatch: pyt
     assert eco["by_model"] == {split.judge.models[0]: {"items": 20, "accuracy": 0.9}}
     assert eco["tokens_per_item"] == {"in": 100.0, "out": 30.0, "reasoning": 10.0}
     assert report["chatbot"]["answered"] == 0 and "judge" not in report["chatbot"]
+
+
+def test_the_band_is_packed_into_one_journey_batches_ranked_by_money(tmp_path: Path):
+    from types import SimpleNamespace
+
+    from judge_band import pack
+    from judge_day import band_batches
+
+    judge = SimpleNamespace(batch_size=2, models=["m:free"])
+
+    def item(n: int, at_risk: float, review_cost: float) -> dict:
+        return {
+            "key": f"k{n}",
+            "request": f"q{n}",
+            "reply": f"r{n}",
+            "transactions": 1,
+            "p_wrong": 0.3,
+            "leans": "success",
+            "at_risk": at_risk,
+            "_policy": "p",
+            "_judge": judge,
+            "_review_cost": review_cost,
+            "_currency": "INR",
+        }
+
+    found = {
+        "model": "lrA-x (h)",
+        "items": {
+            ("alpha", "j1", "k1"): item(1, 10.0, 10.0),  # 1 review's worth
+            ("alpha", "j1", "k2"): item(2, 50.0, 10.0),  # 5
+            ("alpha", "j1", "k3"): item(3, 30.0, 10.0),  # 3
+            ("beta", "j2", "k4"): item(4, 2.0, 0.5),  # 4: another currency, the same scale
+        },
+    }
+    out = pack(found)
+    groups = out["groups"]
+    # batches of one journey, the costliest items first within it, ranked by total
+    assert [(g["industry"], [i["key"] for i in g["items"]]) for g in groups] == [
+        ("alpha", ["k2", "k3"]),
+        ("beta", ["k4"]),
+        ("alpha", ["k1"]),
+    ]
+    assert [g["rank"] for g in groups] == [1, 2, 3]
+    assert out["summary"]["alpha"]["batches"] == 2 and out["summary"]["alpha"]["items"] == 3
+    assert all(not k.startswith("_") for g in groups for i in g["items"] for k in i)
+    # judge-day reads it in that order, one request per batch
+    (tmp_path / "judge_band.json").write_text(json.dumps(out))
+    batches = band_batches(tmp_path, {})
+    assert [[i.key for i in b.items] for b in batches] == [["k2", "k3"], ["k4"], ["k1"]]

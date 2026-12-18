@@ -154,6 +154,10 @@ def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
 
     cal = _read("classifier_metrics.json").get("calibration", {}).get(industry, {})
     assumed = cal.get("expected_wrong_share")
+    # where EM missed the simulator's true share by more than DRIFT in the held-out
+    # evaluation, its estimate is shown without the warning (docs/ml.md)
+    em = _read("metrics.json").get(industry, {}).get("checks", {}).get("em", {})
+    checked = not em.get("misses", False)
     rows = session.execute(
         select(ResultRow.month, ResultRow.p_wrong).where(
             ResultRow.is_current,
@@ -170,7 +174,8 @@ def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
         iv = prior_interval(clean[month], est) if est is not None else None
         # flagged only when the estimate's whole interval is more than 2 points away
         differs = (
-            assumed is not None
+            checked
+            and assumed is not None
             and iv is not None
             and (assumed < iv[0] - DRIFT or assumed > iv[1] + DRIFT)
         )
@@ -183,6 +188,7 @@ def prior_by_month(session: Session, industry: str) -> list[dict[str, Any]]:
                 "low": iv[0] if iv else None,
                 "high": iv[1] if iv else None,
                 "differs": differs,
+                "checked": checked,
             }
         )
     return out

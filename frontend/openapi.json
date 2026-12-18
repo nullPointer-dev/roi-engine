@@ -2209,6 +2209,11 @@
             ],
             "title": "Assumed"
           },
+          "checked": {
+            "default": true,
+            "title": "Checked",
+            "type": "boolean"
+          },
           "differs": {
             "title": "Differs",
             "type": "boolean"

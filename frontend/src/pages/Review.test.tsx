@@ -22,6 +22,19 @@ function serve(posts: { url: string; body: unknown }[] = [], metrics = mlMetrics
 }
 
 describe("review", () => {
+  it("shows the wrong share's estimate without the warning where EM is known to miss", async () => {
+    const m = mlMetrics();
+    m.prior = m.prior.map((p) => ({ ...p, differs: false, checked: false }));
+    serve([], m);
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    expect(
+      await screen.findByText(
+        /suggest about 7.1% are wrong.*misses the true share here by more than 2 points, so it never warns/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/may need a new config version/)).toBeNull();
+  });
+
   it("shows who decided, the hardest class and the costliest mistake", async () => {
     serve();
     renderApp("/review?industry=alpha_ops&period=2026-11");

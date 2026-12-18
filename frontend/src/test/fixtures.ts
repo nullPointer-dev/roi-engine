@@ -433,7 +433,14 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
     labels: 412,
     judge_cost: 1870,
     prior: [
-      { month: "2026-10", replies: 900, assumed: 0.045, estimated: 0.047, differs: false },
+      {
+        month: "2026-10",
+        replies: 900,
+        assumed: 0.045,
+        estimated: 0.047,
+        differs: false,
+        checked: true,
+      },
       {
         month: "2026-11",
         replies: 1200,
@@ -442,6 +449,7 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
         low: 0.066,
         high: 0.076,
         differs: true,
+        checked: true,
       },
     ],
     ...over,

@@ -37,6 +37,10 @@ def pct(v: float | None) -> str:
     return "n/a" if v is None else f"{v:.0%}"
 
 
+def pct1(v: float | None) -> str:
+    return "n/a" if v is None else f"{v:.1%}"
+
+
 def ci(pair: list[float] | None, fmt: Any = f2) -> str:
     return f"{fmt(pair[0])} to {fmt(pair[1])}" if pair else "n/a"
 
@@ -226,8 +230,8 @@ def judge_section(judge: dict[str, Any]) -> str:
 
 def chain_table(chain: dict[str, Any]) -> str:
     out = [
-        "| Industry | Held-out transactions | Automatic wrong calls: right of calls | Precision (Wilson 95%) | Recall | Band leanings: right of calls | Rule-made: right of calls | Test split's exact interval | Inside |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Industry | Held-out transactions | Automatic wrong calls: right of calls | Precision (Wilson 95%) | Recall | Replies in the band | Band leanings to wrong: right of calls | Rule-made: right of calls | Test split's exact interval | Inside |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, m in chain.items():
         k = m.get("checks", {})
@@ -236,9 +240,25 @@ def chain_table(chain: dict[str, Any]) -> str:
         out.append(
             f"| {name} | {m['transactions']:,} | {a.get('right', 0):,} of {a.get('calls', 0):,} | "
             f"{f2(a.get('precision'))} ({ci(a.get('interval'))}) | {f2(a.get('recall'))} | "
+            f"{pct1(b.get('share'))} of {k.get('classified', 0):,} | "
             f"{b.get('right', 0):,} of {b.get('calls', 0):,} | {r.get('right', 0):,} of {r.get('calls', 0):,} | "
             f"{ci(k.get('test_interval_at_prior'))} | {'yes' if k.get('inside') else 'no'} |"
         )
+    return "\n".join(out)
+
+
+def hard_table(hard: dict[str, Any], per_industry: int = 4) -> str:
+    out = [
+        "| Industry | Correct-reply template | Split | Replies | Mean p_clean | Adds to EM's count | In the band | Leaning wrong in the band | Called wrong automatically |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for name, rows in sorted(hard.items()):
+        for h in rows[:per_industry]:
+            out.append(
+                f"| {name} | `{h['template']}` | {h['split']} | {h['replies']:,} | "
+                f"{h['p_clean']:.3f} | {h['em_excess']:,.0f} | {pct1(h['band'])} | "
+                f"{pct1(h['band_leaning_wrong'])} | {pct1(h['called_wrong'])} |"
+            )
     return "\n".join(out)
 
 
@@ -263,6 +283,7 @@ def main() -> None:
     judge = load("judge_metrics.json")
     chain = load("metrics.json")
     parity = load("embedding_parity.json")
+    hard = load("hard_templates.json")
     test, cal = r["test"], r["calibration"]
     corpus = r["corpus"]
     total = {s: sum(c[s] for c in corpus.values()) for s in ("train", "calibration", "test")}
@@ -296,6 +317,7 @@ def main() -> None:
         judge_model=judge.get("model") or "the first model in each config",
         chain=chain_table(chain),
         prior=prior_table(chain),
+        hard=hard_table(hard) if hard else "(no report yet: run scripts/evaluate.py)",
         scale=scale if scale is not None else "n/a",
         parity_min=f"{parity['cosine_onnx_vs_pytorch']['min']:.6f}" if parity else "n/a",
         parity_n=parity.get("texts_compared", 0),
@@ -342,8 +364,13 @@ with few wrong replies, while a classifier needs both classes in quantity.
   specific of the question honoured (the day, the doctor, the channel). The judge's
   disagreements were read before its labels were trusted, and the templates it caught
   out were fixed (DECISIONS.md, step 2b).
-- **Wrong**, half and half: an off-topic reply or a generic pointer elsewhere, or a reply
-  written for another transaction type, with its own order number or name.
+- **Wrong:** whatever the config's labelled wrong recipes reply with: an off-topic reply
+  or a generic pointer elsewhere, or (where a config writes one) a reply written for
+  another transaction type, intent confusion, with its own order number or name.
+- **Mix:** both classes are drawn by each recipe's weight in traffic (the type's share
+  times the recipe's weight within it), so every kind of reply is as common in the
+  corpus as in traffic, within its class. Until step 4c the corpus drew another type's
+  answer for half of all wrong examples, a kind of reply traffic never produced.
 - **Noise:** requests are retyped, replies are paraphrased, and 4% of labels are
   flipped, as real labels are.
 - **Behaviour after the reply** (rephrasing, asking for a person, an unhappy reply, a
@@ -356,15 +383,18 @@ with few wrong replies, while a classifier needs both classes in quantity.
 
 ## Features
 
-All are named in each config's `classification.ml.features`. Four sets were compared:
+All are named in each config's `classification.ml.features`. Five sets were compared:
 
 - **A:** the cosine similarity of the MiniLM embeddings of the request (the first turn)
   and the reply, four behaviour columns (0 to 1) and the industry, one-hot.
+- **A+X** (`AX`): A plus the relevance score of a cross-encoder
+  (`Xenova/ms-marco-MiniLM-L-6-v2` on ONNX Runtime), which reads the request and the
+  reply together, so a correct reply worded far from its question can still score as
+  relevant. One more column, standardised with the rest.
 - **B:** A plus |u - v| and u * v, the matching features of InferSent (Conneau et al.
   2017), which let a model see which directions of meaning the two texts share.
 - **C:** B plus the raw embeddings u and v.
-- **D:** B plus the relevance score of a cross-encoder (`Xenova/ms-marco-MiniLM-L-6-v2`
-  on ONNX Runtime), which reads the request and the reply together.
+- **D:** B plus the same cross-encoder score.
 
 MiniLM runs on ONNX Runtime (fastembed). On {parity_n:,} demo texts, its vectors match
 the PyTorch ones with a lowest cosine of {parity_min}, and the similarity of 5,000
@@ -382,10 +412,10 @@ folds. The folds are the same for every candidate, so differences are paired.
 The **one-standard-error rule** (Hastie, Tibshirani and Friedman, *The Elements of
 Statistical Learning*, section 7.10) takes the simplest candidate whose paired
 difference from the best is within one standard error of that difference. Simplest
-means feature set A before B, D and C; logistic regression before boosting; stronger
-regularisation, fewer leaves and fewer iterations first. A cross-encoder must also beat
-the best candidate without one by more than one standard error, because it costs memory
-and time at scoring; here {cross_note}.
+means feature set A before A+X, B, D and C; logistic regression before boosting; stronger
+regularisation, fewer leaves and fewer iterations first. A cross-encoder (A+X or D) must
+also beat the best candidate without one by more than one standard error, because it
+costs memory and time at scoring; here {cross_note}.
 
 The best by mean is `{best}`, and the rule chose **{chosen}**.
 
@@ -401,11 +431,24 @@ training templates):
 
 ## Calibration, the prior and thresholds
 
+**Cross-fitted.** Calibration and thresholds are fitted per industry on a pool of
+scores that no model trained on the scored template produced: out-of-fold scores on
+the training split (a copy of the chosen model fitted without each of the 5 template
+folds scores that fold) plus the final model's scores on the calibration split. That
+is 80% of the templates instead of the calibration split's 20%. It matters because
+the hard cases are templates, not examples: a correct reply worded far from its
+question (chatbot's "The rider has {{order}} and is three stops away from you" for "My
+order says out for delivery since morning") is one template in sixteen, and with about
+three templates per pool in the calibration split the calibrator often never sees one.
+It then underrates how many correct replies score high, and the monthly estimate of
+the wrong share comes out too high (step 4c in DECISIONS.md). The test split stays
+untouched.
+
 **Calibration, with the label noise inside it.** The classifier learns from a balanced
 corpus with 4% of labels flipped, so a plain calibrator would learn the noisy label's
 probability, which can never pass 1 - 0.04, and undoing the noise afterwards maps a
-whole range of scores onto exactly 0 or 1. Instead, per industry on the calibration
-split, the calibrator models the noisy label directly: P(noisy label wrong | s) =
+whole range of scores onto exactly 0 or 1. Instead, per industry on that pool, the
+calibrator models the noisy label directly: P(noisy label wrong | s) =
 rho + (1 - 2 rho) sigmoid(a s + b), with s the score's logit and a and b fitted by
 maximum likelihood (forward loss correction: Natarajan et al. 2013; Patrini et al.
 2017), with a light penalty on the slope. Its output, p_clean = sigmoid(a s + b), is the
@@ -418,8 +461,8 @@ business assumption set from each simulation's mix): p' = pi p_clean / (pi p_cle
 p' is what the receipt, Review and the thresholds use. The text-only twin gets the same
 corrections.
 
-**Thresholds** minimise expected cost on the calibration split's out-of-fold p', against
-its true labels (which play the part of an audited gold sample), with every example
+**Thresholds** minimise expected cost on the pool's out-of-fold p', against its true
+labels, with every example
 reweighted to pi (wrong ones by pi / 0.5, successes by (1 - pi) / 0.5). Calling a good
 reply wrong costs the swing between its value and the wrong penalty; missing a wrong
 one costs that plus the penalty; the band costs `band_cost`: the judge's price per item
@@ -430,13 +473,20 @@ called wrong automatically. The search runs over the scores' quantiles, because 
 low pi the useful thresholds crowd near 0. In the band the classifier **leans wrong**
 when p' times the cost of a miss is at least (1 - p') times the cost of a false call.
 
+**True labels across 80% of the templates are a property of the synthetic corpus.** Here
+the thresholds read the label each example was written to have, on every training and
+calibration template. A real deployment has no such labels: it would set the
+thresholds on an audited sample, a few hundred replies a person has labelled, drawn
+across templates, and re-check them as the sample grows.
+
 {calibration}
 
 **Behaviour never decides alone.** A text-only twin of the model (no behaviour columns)
 must point the same way for an automatic call: at 0.5 or more for a wrong call, below
 0.5 for a success. It is read at the balanced prior, because the question is which way
 the text points, not how likely a wrong reply is in traffic. Otherwise the transaction
-goes to the band.
+goes to the band, and its provisional outcome (which the money books until the judge
+or a person decides) leans the way the text points, not by p'.
 
 ## Results on held-out templates, at the expected share
 
@@ -479,11 +529,19 @@ against the share the simulator wrote:
 
 {prior}
 
+**The hardest correct replies.** EM is only as good as the calibrator's picture of how
+correct replies score. These are the correct-reply templates that add most to its
+count of wrong replies, over all of the simulated traffic (every split), with how often
+each goes to the band or is called wrong (`models/hard_templates.json`, from
+`scripts/evaluate.py`):
+
+{hard}
+
 ## The LLM judge
 
 The judge (`roi_api/services/judge.py`) works as follows:
 - **Asking:** only `scripts/judge_day.py` calls a model, once a day on the free tier.
-  A request carries up to 10 items from one journey, so one policy, and names the
+  A request carries up to `batch_size` items (15) from one journey, so one policy, and names the
   config's free models as fallbacks ({judge_model} first), at temperature 0, with
   reasoning at low effort and a strict JSON schema for
   `{{verdicts: [{{id, label, confidence, reason}}]}}`. Every id must come back once;
@@ -521,8 +579,10 @@ wrong replies, so its precision needs no weights; its interval is Wilson's.
 Every review label is stored with the reply it judged. `scripts/train.py
 --with-reviews` reads them from the database and adds each to the training split as
 its own group, so cross-validation never splits one person's label across folds. The
-model version changes with the training data, and results scored afterwards record
-the new version and hash.
+model version is the learner and feature set followed by a hash of everything fitted
+(the model, its twin, and each industry's calibrator and thresholds), so any retrain
+that changes the model changes the version; results scored afterwards record it and
+the file's hash.
 
 ## Limits
 

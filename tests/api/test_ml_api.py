@@ -164,9 +164,9 @@ def test_the_monthly_wrong_share_is_estimated_and_compared_with_the_assumption(c
     from roi_api.services import ml as ml_service
 
     report = {"calibration": {"chatbot": {"expected_wrong_share": 0.045}}}
-    monkeypatch.setattr(
-        ml_service, "_read", lambda name: report if name == "classifier_metrics.json" else {}
-    )
+    evaluation: dict = {}
+    reports = {"classifier_metrics.json": report, "metrics.json": evaluation}
+    monkeypatch.setattr(ml_service, "_read", lambda name: reports.get(name, {}))
     events = [
         {
             "event_id": f"p{i}",
@@ -191,4 +191,10 @@ def test_the_monthly_wrong_share_is_estimated_and_compared_with_the_assumption(c
     assert month["estimated"] < month["assumed"]
     assert month["low"] <= month["estimated"] <= month["high"]
     # flagged only when the assumption is more than 2 points outside the interval
+    assert month["checked"] is True
     assert month["differs"] is (month["assumed"] > month["high"] + 0.02)
+    # where the evaluation found EM missing the simulated true share, it never warns
+    evaluation["chatbot"] = {"checks": {"em": {"misses": True, "worst_gap": 0.03}}}
+    (month,) = client.get("/ml/metrics", params={"industry": "chatbot"}).json()["prior"]
+    assert month["checked"] is False and month["differs"] is False
+    assert month["estimated"] is not None  # the estimate is still shown

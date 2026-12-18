@@ -28,6 +28,10 @@ from roi_engine.models import State
 from roi_engine.pipeline import score_batch
 
 
+DRIFT = 0.02
+"""Review warns when the assumed share is more than this outside EM's interval."""
+
+
 def kind_of(r: Any) -> str:
     """How a wrong call was made: by a rule, in the band (a leaning that waits for the
     judge or a person), or automatically by the classifier."""
@@ -106,7 +110,15 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
                 "assumed": prior,
             }
         )
+    # EM checked against the share the simulator wrote: where it misses by more than
+    # the warning's 2 points, the API shows its estimate without the warning
+    gaps = [
+        max(m["true_share"] - m["interval"][1], m["interval"][0] - m["true_share"], 0.0)
+        for m in by_month
+        if m["interval"]
+    ]
     return {
+        "em": {"worst_gap": max(gaps) if gaps else None, "misses": bool(gaps) and max(gaps) > DRIFT},
         "automatic": {
             "calls": calls,
             "right": right,
@@ -137,8 +149,8 @@ HARD = "hard_templates.json"
 def hard_templates(
     ind: Any, closed: dict[str, Any], split_of: dict[str, str]
 ) -> list[dict[str, Any]]:
-    """The correct-reply templates the classifier finds hardest, over all of the
-    simulated traffic (every split): ranked by how much they add to EM's estimate of
+    """Every correct-reply template, over all of the simulated traffic (every split),
+    hardest first: ranked by how much they add to EM's estimate of
     the wrong share (the sum, over their replies, of P(wrong) at the true share), with
     their mean p_clean and how often they go to the band or are called wrong."""
     from collections import defaultdict
@@ -184,7 +196,7 @@ def hard_templates(
             }
         )
     out.sort(key=lambda x: -x["em_excess"])
-    return out[:10]
+    return out
 
 
 def main() -> None:
