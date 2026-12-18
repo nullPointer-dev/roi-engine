@@ -429,6 +429,92 @@ def gate_figures() -> dict[str, Any]:
     }
 
 
+RUNS = ROOT / "docs" / "measurements" / "step4c" / "runs"
+
+
+def _figure(path: Path, prefix: str) -> str | None:
+    """The value after `prefix` on the first line that starts with it."""
+    if not path.exists():
+        return None
+    for line in path.read_text().splitlines():
+        if line.startswith(prefix):
+            return line[len(prefix) :].strip().split(";")[0].split(" ")[0]
+    return None
+
+
+def deploy_figures() -> dict[str, str | None]:
+    mem = RUNS / "final-deploy-memory.txt"
+    plan = ROOT / "docs" / "measurements" / "deploy-free-plan.txt"
+    peak = None
+    if mem.exists():
+        for line in mem.read_text().splitlines():
+            if line.startswith("peak while scoring"):
+                peak = line.split("):", 1)[1].strip().split(";")[0]
+    return {
+        "peak": peak,
+        "first_cross": _figure(mem, "ingest chatbot 50 new transactions with text (first):"),
+        "first_plain": _figure(plan, "ingest chatbot 50 new transactions with text (first):"),
+    }
+
+
+def cross_left_out(r: dict[str, Any]) -> str:
+    d = deploy_figures()
+    return (
+        "the cross-encoder candidates were left out of this run (`scripts/train.py` takes "
+        f"them only with `--cross`): with A+X the deploy image peaked at {d['peak']} of its "
+        "512 MiB while scoring new text, over the 450 MB ceiling set for adopting it"
+    )
+
+
+def cross_section(r: dict[str, Any]) -> str:
+    """What A+X added in the run that had it (runs/final-*), and why it is not deployed."""
+    path = RUNS / "final-classifier_metrics.json"
+    if not path.exists():
+        return "(the run with the cross-encoder is not recorded)"
+    import numpy as np
+
+    g = json.loads(path.read_text())
+    rows = {c["candidate"]: c for c in g["candidates"]}
+    cross = [n for n, c in rows.items() if c["features"] in ("AX", "D")]
+    plain = [
+        n for n, c in rows.items() if c["features"] not in ("AX", "D") and c["kind"] != "rules_only"
+    ]
+    best_x = max(cross, key=lambda n: rows[n]["mean"])
+    best_p = max(plain, key=lambda n: rows[n]["mean"])
+    d = np.asarray(rows[best_x]["fold_scores"]) - np.asarray(rows[best_p]["fold_scores"])
+    gain, se = float(d.mean()), float(d.std(ddof=1) / np.sqrt(len(d)))
+
+    def per_industry(name: str) -> dict[str, float]:
+        cells = [f for draw in rows[name]["scores"] for f in draw]
+        inds = sorted({k for c in cells for k in c})
+        return {i: float(np.mean([c[i] for c in cells if c.get(i) is not None])) for i in inds}
+
+    px, pp = per_industry(best_x), per_industry(best_p)
+    table = [
+        f"| Industry | CV PR-AUC, `{best_x}` | `{best_p}` | Difference | Test PR-AUC, `{best_x}` | This model ({r['chosen']}) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for i in sorted(px):
+        table.append(
+            f"| {i} | {px[i]:.3f} | {pp[i]:.3f} | {px[i] - pp[i]:+.3f} | "
+            f"{f3(g['test'].get(i, {}).get('pr_auc'))} | {f3(r['test'].get(i, {}).get('pr_auc'))} |"
+        )
+    dep = deploy_figures()
+    return (
+        f"A+X is feature set A plus a cross-encoder's score, which reads the request and the "
+        f"reply together. In the run that had it (`runs/final-*`), the rule chose "
+        f"`{g['chosen']}`: its best beat the best candidate without a cross-encoder "
+        f"(`{best_p}`) by {gain:+.4f} ± {se:.4f} in cross-validation against the true labels, "
+        f"most of it in {max(px, key=lambda i: px[i] - pp[i])}.\n\n" + "\n".join(table) + "\n\n"
+        f"It is not deployed. On the deploy image (`docker run -m 512m --cpus 0.1`), scoring "
+        f"new text with it peaked at {dep['peak']} of 512 MiB, over the 450 MB ceiling set "
+        f"before the run for adopting it, and the first batch of 50 new transactions took "
+        f"{dep['first_cross']} against {dep['first_plain']} without it. The free instance "
+        f"sleeps when nobody uses it, so a reviewer typically meets that cold path. "
+        f"`scripts/train.py --cross` puts the cross-encoder candidates back."
+    )
+
+
 def main() -> None:
     r = load("classifier_metrics.json")
     judge = load("judge_metrics.json")
@@ -450,7 +536,7 @@ def main() -> None:
         hash=r["hash"],
         chosen=f"{kind_name(chosen['kind']).lower()} on feature set {chosen['features']} ({setting(chosen)})",
         best=r["best_by_mean"],
-        cross_note=r.get("cross_encoder") or "it was not set aside",
+        cross_note=r.get("cross_encoder") or cross_left_out(r),
         n_candidates=len(r["candidates"]),
         folds=chosen["folds"],
         industries=len(test),
@@ -471,6 +557,7 @@ def main() -> None:
         old_vs_new=old_vs_new(old, r),
         old_candidates=candidates_table(old["candidates"], old["chosen"]) if old else "n/a",
         cap_table=cap_table(cal, test),
+        cross_section=cross_section(r),
         switch_table=switch_table(cal, test),
         noise_err=noise_err(cal),
         **gate_figures(),
@@ -610,6 +697,10 @@ a candidate fits the templates it has seen better than new ones.
 training templates):
 
 {curve}
+
+### The cross-encoder (A+X): measured, not deployed
+
+{cross_section}
 
 ### Why against the true labels
 
