@@ -28,7 +28,7 @@ from roi_engine.compiled import compile_config
 from roi_engine.config.schema import IndustryConfig
 from roi_engine.ml.corpus import Example, generate
 from roi_engine.ml.model import file_hash, save
-from roi_engine.ml.training import train
+from roi_engine.ml.training import NoEligibleModelError, train
 
 METRICS = "classifier_metrics.json"
 
@@ -105,16 +105,19 @@ def main() -> None:
     extra = review_examples(configs) if args.with_reviews else []
     cross = None if args.no_cross else CROSS
     encode = None if args.no_embeddings else encoder(MODEL, cross)
-    trained = train(
-        corpora,
-        configs,
-        encode,
-        embedding=MODEL,
-        cross=cross,
-        extra_draws=draws,
-        extra_training=extra,
-        bootstrap_n=args.bootstrap,
-    )
+    try:
+        trained = train(
+            corpora,
+            configs,
+            encode,
+            embedding=MODEL,
+            cross=cross,
+            extra_draws=draws,
+            extra_training=extra,
+            bootstrap_n=args.bootstrap,
+        )
+    except NoEligibleModelError as err:
+        raise SystemExit(f"stopped: {err}; nothing written") from err
     path = save(trained.model, args.out)
     report = {**trained.report, "hash": file_hash(path), "seconds": round(time.time() - started)}
     (args.out / METRICS).write_text(json.dumps(report, indent=2) + "\n")

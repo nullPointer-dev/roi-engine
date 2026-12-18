@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -26,6 +27,7 @@ from roi_engine.ml.evaluation import (
     decisions,
     leanings,
     per_class,
+    pr_auc,
     reliability,
 )
 from roi_engine.ml.model import (
@@ -289,26 +291,33 @@ def test_thresholds_are_weighted_to_the_prior_and_may_call_nothing_wrong():
 
 
 def test_the_one_standard_error_rule_takes_the_simplest_close_candidate():
-    from roi_engine.ml.training import one_se_choice
+    from roi_engine.ml.training import NoEligibleModelError, one_se_choice
 
     ind = ["x"]
     simple = Candidate("lr", {"C": 0.01}, industries=ind, features="A")
     rich = Candidate("gbm", {"max_leaf_nodes": 15, "max_iter": 200}, industries=ind, features="C")
     cross = Candidate("lr", {"C": 0.1}, industries=ind, features="D")
-    # 15 fold scores; the swing (+-0.02, 8 up and 7 down) is the fold-to-fold noise
-    base = np.linspace(0.86, 0.94, 15)
-    swing = np.array([0.02 if i % 2 == 0 else -0.02 for i in range(15)])
+    # one score per template fold (the draws already averaged within it); the swing is
+    # the fold-to-fold noise, sd 0.02, so the K-fold SE of a difference is 0.02 / sqrt 5
+    base = np.linspace(0.86, 0.94, 5)
+    swing = np.array([0.02, -0.02, 0.02, -0.02, 0.0])
     scores = {
-        simple.name: list(base + swing),  # mean +0.0013: behind, within one SE
+        simple.name: list(base - 0.002 + swing),  # behind by 0.005, within one SE
         rich.name: list(base + 0.003),  # the best without a cross-encoder
         cross.name: list(base + 0.004 + swing),  # better still, but only by noise
     }
     chosen, stats, note = one_se_choice(scores, [simple, rich, cross])
     gap = stats[simple.name]
+    assert gap["diff_se"] == pytest.approx(float(np.std(swing, ddof=1) / np.sqrt(5)))
     assert 0 < gap["diff_from_best"] <= gap["diff_se"]  # behind the best, within one SE
     assert chosen.name == simple.name  # so the simplest is chosen
     assert note is not None and "set aside" in note  # D did not clear one SE
     assert stats[rich.name]["diff_from_best"] == 0.0
+    # only candidates that passed the precision check are chosen from
+    only_rich, _, _ = one_se_choice(scores, [simple, rich, cross], {rich.name})
+    assert only_rich.name == rich.name
+    with pytest.raises(NoEligibleModelError):
+        one_se_choice(scores, [simple, rich, cross], set())
     # a clear winner is kept even though it is more complex
     scores[rich.name] = list(base + 0.05)
     chosen2, _, _ = one_se_choice(scores, [simple, rich, cross])
@@ -320,6 +329,55 @@ def test_the_one_standard_error_rule_takes_the_simplest_close_candidate():
     scores[ax.name] = list(base + 0.09 + swing / 4)
     chosen3, _, note3 = one_se_choice(scores, [simple, rich, cross, ax])
     assert chosen3.name == ax.name and note3 is not None and "kept" in note3
+
+
+def _ex(industry: str, label: str, template: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        industry=industry,
+        true_label=label,
+        reply_template=template,
+        value_success=1.0,
+        value_wrong=-5.0,
+    )
+
+
+def test_pr_auc_is_scored_per_industry_then_averaged():
+    from roi_engine.ml.training import _mean_of, _per_industry
+
+    # each industry is ranked perfectly within itself, but a's correct replies outscore
+    # b's wrong ones: one PR-AUC over both would punish a ranking deployment never makes
+    ex = [_ex("a", "wrong", "w")] * 10 + [_ex("a", "success", "s")] * 10
+    ex += [_ex("b", "wrong", "w")] * 10 + [_ex("b", "success", "s")] * 10
+    y = np.array(([1] * 10 + [0] * 10) * 2)
+    p = np.concatenate([np.full(10, 0.9), np.full(10, 0.7), np.full(10, 0.4), np.full(10, 0.1)])
+    assert pr_auc(y, p) < 0.9
+    by = _per_industry(ex, y, p, None)
+    assert by == {"a": 1.0, "b": 1.0} and _mean_of(by) == 1.0
+
+
+def test_the_nested_precision_check_can_fail_on_a_held_out_fold():
+    from roi_engine.ml.training import Policy, _nested_calls, nested_precision, passes_check
+
+    rng = np.random.default_rng(0)
+    folds = np.repeat(np.arange(5), 200)
+    truth = np.tile(np.r_[np.ones(100), np.zeros(100)], 5).astype(int)
+    raw = np.where(truth == 1, 0.9, 0.1) + rng.normal(0, 0.02, len(truth))
+    ex = [
+        _ex("x", "wrong" if t else "success", f"f{k}{'w' if t else 's'}{i % 20}")
+        for i, (k, t) in enumerate(zip(folds, truth, strict=True))
+    ]
+    policies = {"x": Policy(0.0, 0.05, 0.8, 1.0)}
+    clean = _nested_calls(raw, folds, ex, truth, policies)
+    assert nested_precision(clean["x"]) == 1.0 and passes_check(clean, policies)
+    # fold 0's correct replies score like wrong ones: thresholds fitted on the other
+    # folds call them wrong, which a check on the thresholds' own data never sees
+    hard = raw.copy()
+    hard[(folds == 0) & (truth == 0)] = 0.9 + rng.normal(0, 0.02, 100)
+    called = _nested_calls(hard, folds, ex, truth, policies)
+    assert nested_precision(called["x"]) < 0.8 and not passes_check(called, policies)
+    # an industry with no automatic wrong calls passes, with no precision
+    none = {"x": {"called": 0.0, "right": 0.0, "wrong": 5.0, "calls": 0.0, "right_calls": 0.0}}
+    assert nested_precision(none["x"]) is None and passes_check(none, policies)
 
 
 def test_feature_set_ax_is_a_plus_the_cross_encoders_score():
@@ -504,9 +562,9 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     seen_in_cv: set[str] = set()
     real_cv = training._cv
 
-    def spy_cv(cand, data, enc, fraction=1.0, priors=None):
+    def spy_cv(cand, data, enc, fraction=1.0, priors=None, policies=None):
         seen_in_cv.update(e.split for e in data.examples)
-        return real_cv(cand, data, enc, fraction, priors)
+        return real_cv(cand, data, enc, fraction, priors, policies)
 
     tested: list[int] = []
     real_test = training.evaluate_test
@@ -543,6 +601,11 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     assert {c["kind"] for c in r["candidates"]} == {"rules_only", "lr", "gbm"}
     rows = {c["candidate"]: c for c in r["candidates"]}
     assert all(c["folds"] == 5 for c in rows.values())  # one draw here: 1 x 5 folds
+    # every draw x fold x industry score is kept, and the nested check per industry
+    assert all(len(c["scores"]) == 1 and len(c["scores"][0]) == 5 for c in rows.values())
+    assert all(set(c["scores"][0][0]) == {"parcels"} for c in rows.values())
+    assert all(set(c["precision_check"]) == {"parcels"} for c in rows.values())
+    assert rows[r["chosen"]]["eligible"]
     chosen = rows[r["chosen"]]
     assert chosen["kind"] != "rules_only"  # the reference is never chosen
     assert chosen["diff_from_best"] <= chosen["diff_se"]  # within one SE of the best

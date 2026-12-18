@@ -4,15 +4,23 @@ The order is the method's guarantee:
 1. Generate each text industry's corpus (`corpus.generate`), split by template. The
    training split is drawn three times (three seeds); calibration and test once.
 2. On the **training split only**, every candidate is scored by repeated
-   cross-validation: the 3 draws times the corpus's 5 template folds, 15 PR-AUCs, each
-   at the industries' expected wrong shares (the test's weights), the folds the same
-   for every candidate, so differences are paired. The **one-standard-
-   error rule** (Hastie, Tibshirani and Friedman, *The Elements of Statistical
-   Learning*, section 7.10) then takes the simplest candidate whose paired difference
-   from the best is within one standard error of that difference. A cross-encoder
-   (feature set D) must beat the best candidate without one by more than one standard
-   error to be considered at all, because it costs memory and time at scoring. (Sets
-   AX and D carry it.)
+   cross-validation: the 3 draws times the corpus's 5 template folds. In each fold
+   PR-AUC is computed **per industry**, at that industry's expected wrong share, and
+   the fold's score is their mean: deployment never ranks one industry's replies
+   against another's, since each has its own calibrator and thresholds. The draws
+   share each fold's held-out templates, so they are averaged within the fold and the
+   standard error is the K-fold one over the 5 fold means (sd / sqrt 5); the folds are
+   the same for every candidate, so differences are paired.
+   A **nested precision check** comes first: per fold, the calibrator and thresholds
+   are fitted on the other folds' out-of-fold scores and applied to the fold; the
+   automatic wrong calls, pooled over folds and draws at the expected share, must reach
+   `min_precision` in every industry (an industry with no automatic calls passes).
+   Among the candidates that pass, the **one-standard-error rule** (Hastie, Tibshirani
+   and Friedman, *The Elements of Statistical Learning*, section 7.10) takes the
+   simplest whose paired difference from the best is within one standard error of
+   that difference. A cross-encoder must beat the best candidate without one by more
+   than one standard error to be considered at all, because it costs memory and time
+   at scoring. (Sets AX and D carry it.)
 3. Fit the chosen model, and its text-only twin, on the first draw's training split.
 4. **Cross-fitted calibration**, per industry, on a pool of scores no model trained on
    the scored template produced: out-of-fold scores on the training split (the 5
@@ -129,27 +137,124 @@ def _fold_of(e: Example, group: str) -> int:
     return int(hashlib.sha256(group.encode()).hexdigest(), 16) % FOLDS
 
 
+@dataclass(slots=True, frozen=True)
+class Policy:
+    """What the nested precision check needs from an industry's config."""
+
+    noise: float
+    prior: float | None
+    min_precision: float
+    band_cost: float
+
+
+def _per_industry(
+    examples: Sequence[Example], y: Any, p: Any, w: Any | None
+) -> dict[str, float | None]:
+    """PR-AUC per industry (each at its own share when `w` carries the share weights):
+    deployment never ranks one industry's replies against another's, since each has
+    its own calibrator and thresholds."""
+    import numpy as np
+
+    names = np.array([e.industry for e in examples])
+    out: dict[str, float | None] = {}
+    for name in sorted(set(names.tolist())):
+        m = names == name
+        out[name] = pr_auc(y[m], p[m], None if w is None else w[m])
+    return out
+
+
+def _mean_of(by_industry: dict[str, float | None]) -> float | None:
+    vals = [v for v in by_industry.values() if v is not None]
+    return float(sum(vals) / len(vals)) if vals else None
+
+
+def _nested_calls(
+    raw: Any,
+    folds: Any,
+    examples: Sequence[Example],
+    noisy: Any,
+    policies: dict[str, Policy],
+) -> dict[str, dict[str, float]]:
+    """The precision check that can fail. For each template fold k and industry, the
+    calibrator and thresholds are fitted as training fits them (noise-aware Platt, then
+    thresholds on the template-grouped out-of-fold calibrated scores at the expected
+    share, against the true labels) but on the other folds' out-of-fold scores only,
+    then applied to fold k. Returns, per industry, the automatic wrong calls summed over
+    folds: weighted to the expected share (`called`, `right`, `wrong`) and as counts."""
+    import numpy as np
+
+    names = np.array([e.industry for e in examples])
+    truth = np.array([1 if e.true_label == "wrong" else 0 for e in examples])
+    groups = np.array([f"{e.industry}:{e.reply_template}" for e in examples])
+    out: dict[str, dict[str, float]] = {}
+    for name, pol in policies.items():
+        acc = {"called": 0.0, "right": 0.0, "wrong": 0.0, "calls": 0.0, "right_calls": 0.0}
+        for k in range(FOLDS):
+            fit = np.flatnonzero((names == name) & (folds != k) & ~np.isnan(raw))
+            held = np.flatnonzero((names == name) & (folds == k) & ~np.isnan(raw))
+            if not len(held) or len(set(noisy[fit].tolist())) < 2 or truth[fit].min() == 1:
+                continue
+            oof = out_of_fold(
+                raw[fit], noisy[fit], "noisy_platt", groups[fit].tolist(), noise=pol.noise
+            )
+            ex = [examples[int(i)] for i in fit]
+            cost = costs_of(
+                [e.value_success for e in ex], [e.value_wrong for e in ex], pol.band_cost
+            )
+            t = choose_thresholds(
+                shift(oof, 0.0, pol.prior), truth[fit], cost, pol.min_precision, pol.prior
+            )
+            calibrator = fit_calibrator(raw[fit], noisy[fit], "noisy_platt", pol.noise)
+            p = shift(calibrator(raw[held]), 0.0, pol.prior)
+            y = truth[held]
+            w = _share_of(y, pol.prior)
+            call = p >= t.hi
+            acc["called"] += float(w[call].sum())
+            acc["right"] += float(w[call & (y == 1)].sum())
+            acc["wrong"] += float(w[y == 1].sum())
+            acc["calls"] += float(call.sum())
+            acc["right_calls"] += float((call & (y == 1)).sum())
+        out[name] = acc
+    return out
+
+
+def _share_of(y: Any, prior: float | None) -> Any:
+    """`prior_weights`, safe when a fold holds only one class."""
+    import numpy as np
+
+    if prior is None or y.min() == y.max():
+        return np.ones(len(y))
+    return prior_weights(y, prior)
+
+
 def _cv(
     cand: Candidate,
     data: _Set,
     encode: Encoder | None,
     fraction: float = 1.0,
     priors: dict[str, float | None] | None = None,
+    policies: dict[str, Policy] | None = None,
 ) -> dict[str, Any]:
-    """K-fold on the corpus's template folds: per-fold validation PR-AUC, the mean
-    training PR-AUC (the gap shows memorising), and the time it took. With `priors`,
-    both PR-AUCs are at each industry's expected wrong share, as the test is."""
+    """K-fold on the corpus's template folds. Per fold, the validation PR-AUC of each
+    industry (at its expected wrong share with `priors`) and their mean, which is the
+    fold's score; the mean training PR-AUC, scored the same way (the gap shows
+    memorising); and the time it took. With `policies`, also the nested precision check
+    on the out-of-fold scores (`_nested_calls`)."""
     import numpy as np
 
     rng = np.random.default_rng(0)
     val: list[float | None] = []
+    by_ind: list[dict[str, float | None]] = []
     fit: list[float] = []
     started = time.perf_counter()
     folds = np.array([_fold_of(e, g) for e, g in zip(data.examples, data.groups, strict=True)])
+    raw = np.full(len(data.examples), np.nan)
     for k in range(FOLDS):
         train_idx = np.flatnonzero(folds != k).tolist()
         val_idx = np.flatnonzero(folds == k).tolist()
         if not val_idx:
+            val.append(None)
+            by_ind.append({})
             continue
         if fraction < 1.0:
             kept = sorted({data.groups[i] for i in train_idx})
@@ -158,6 +263,7 @@ def _cv(
         y_train = data.y[train_idx]
         if y_train.min() == y_train.max():
             val.append(None)
+            by_ind.append({})
             continue
         c = Candidate(
             cand.kind, dict(cand.params), cand.behaviour, list(cand.industries), cand.features
@@ -167,21 +273,57 @@ def _cv(
         ex_fit = [data.examples[i] for i in train_idx]
         w_val = share_weights(ex_val, data.y[val_idx], priors) if priors else None
         w_fit = share_weights(ex_fit, y_train, priors) if priors else None
-        val.append(pr_auc(data.y[val_idx], c.score(data.rows.take(val_idx), encode), w_val))
-        f = pr_auc(y_train, c.score(data.rows.take(train_idx), encode), w_fit)
+        s_val = np.asarray(c.score(data.rows.take(val_idx), encode), dtype=float)
+        raw[val_idx] = s_val
+        scores = _per_industry(ex_val, data.y[val_idx], s_val, w_val)
+        by_ind.append(scores)
+        val.append(_mean_of(scores))
+        s_fit = np.asarray(c.score(data.rows.take(train_idx), encode), dtype=float)
+        f = _mean_of(_per_industry(ex_fit, y_train, s_fit, w_fit))
         if f is not None:
             fit.append(f)
-    return {
+    out: dict[str, Any] = {
         "folds": val,
+        "by_industry": by_ind,
         "train_pr_auc": float(np.mean(fit)) if fit else None,
-        "seconds": time.perf_counter() - started,
     }
+    if policies is not None:
+        out["calls"] = _nested_calls(raw, folds, data.examples, data.y, policies)
+    out["seconds"] = time.perf_counter() - started
+    return out
+
+
+class NoEligibleModelError(RuntimeError):
+    """No candidate passed the nested precision check in every industry."""
+
+
+def nested_precision(calls: dict[str, float]) -> float | None:
+    """Precision of the automatic wrong calls at the expected share; None without calls."""
+    return calls["right"] / calls["called"] if calls["called"] > 0 else None
+
+
+def passes_check(calls: dict[str, dict[str, float]], policies: dict[str, Policy]) -> bool:
+    """Eligible when the nested precision reaches `min_precision` in every industry; an
+    industry with no automatic wrong calls passes (its recall is then 0)."""
+    for name, c in calls.items():
+        prec = nested_precision(c)
+        if prec is not None and prec < policies[name].min_precision:
+            return False
+    return True
 
 
 def one_se_choice(
-    scores: dict[str, list[float]], pool: Sequence[Candidate]
+    scores: dict[str, list[float]],
+    pool: Sequence[Candidate],
+    eligible_names: set[str] | None = None,
 ) -> tuple[Candidate, dict[str, dict[str, float]], str | None]:
-    """The simplest candidate within one standard error of the best (paired folds).
+    """The simplest candidate within one standard error of the best.
+
+    `scores` are each candidate's per-fold scores, one per template fold (the draws
+    already averaged within a fold: draws share their held-out templates, so their
+    scores are not independent). Differences are paired by fold and their standard
+    error is the K-fold one, sd / sqrt(K) (ESL section 7.10). `eligible_names` are the
+    candidates that passed the precision check; the rule runs among them only.
 
     Returns the choice; each candidate's mean, standard error, paired difference from
     the best and that difference's standard error; and, when there are candidates with
@@ -195,8 +337,11 @@ def one_se_choice(
         d = arr[a] - arr[b]
         return float(d.mean()), float(d.std(ddof=1) / np.sqrt(len(d)))
 
+    names = [n for n in arr if eligible_names is None or n in eligible_names]
+    if not names:
+        raise NoEligibleModelError("no candidate passed the nested precision check")
     # behaviour rules are a reference, chosen only when nothing else could be trained
-    eligible = [n for n in arr if by_name[n].kind != "rules_only"] or list(arr)
+    eligible = [n for n in names if by_name[n].kind != "rules_only"] or names
     note = None
     with_d = [n for n in eligible if by_name[n].needs_cross]
     without_d = [n for n in eligible if not by_name[n].needs_cross]
@@ -266,31 +411,72 @@ def train(
     ]
     compared: dict[str, dict[str, Any]] = {}
     scores: dict[str, list[float]] = {}
+    passed: set[str] = set()
     priors = {n: configs[n].classification.ml.expected_wrong_share for n in industries}
+    policies = {
+        n: Policy(
+            configs[n].classification.ml.corpus.label_noise,
+            configs[n].classification.ml.expected_wrong_share,
+            configs[n].classification.ml.min_precision,
+            band_cost_of(configs[n].classification.ml),
+        )
+        for n in industries
+    }
     for cand in pool:
-        runs = [_cv(cand, d, encode, priors=priors) for d in draws]
-        folds = [f for r in runs for f in r["folds"]]
-        if any(f is None for f in folds):
+        runs = [_cv(cand, d, encode, priors=priors, policies=policies) for d in draws]
+        grid = [r["folds"] for r in runs]  # draws x folds
+        if any(f is None for row in grid for f in row):
             log(f"  cv {cand.name}: a fold lacked a class; left out")
             continue
-        scores[cand.name] = [float(f) for f in folds]
+        # the draws share each fold's held-out templates: average them within the fold
+        fold_means = np.mean(np.asarray(grid, dtype=float), axis=0)
+        scores[cand.name] = [float(f) for f in fold_means]
+        calls = {
+            n: {k: float(sum(r["calls"][n][k] for r in runs)) for k in runs[0]["calls"][n]}
+            for n in industries
+        }
+        check = {
+            n: {
+                "precision": nested_precision(c),
+                "recall": c["right"] / c["wrong"] if c["wrong"] > 0 else None,
+                "calls": int(c["calls"]),
+                "right_calls": int(c["right_calls"]),
+                "min_precision": policies[n].min_precision,
+            }
+            for n, c in calls.items()
+        }
+        ok = passes_check(calls, policies)
+        if ok:
+            passed.add(cand.name)
         compared[cand.name] = {
             "candidate": cand.name,
             "kind": cand.kind,
             "features": cand.features if cand.kind != "rules_only" else None,
-            "folds": len(folds),
+            "folds": len(fold_means),
+            "draws": len(runs),
+            "fold_scores": [float(f) for f in fold_means],
+            "scores": [r["by_industry"] for r in runs],  # draw x fold x industry
+            "precision_check": check,
+            "eligible": ok,
             "train_pr_auc": float(np.mean([r["train_pr_auc"] for r in runs])),
             "seconds": float(sum(r["seconds"] for r in runs)),
         }
+        failed = [n for n in industries if not passes_check({n: calls[n]}, policies)]
         log(
-            f"  cv {cand.name}: PR-AUC {np.mean(folds):.4f} ({compared[cand.name]['seconds']:.0f}s)"
+            f"  cv {cand.name}: PR-AUC {np.mean(fold_means):.4f}"
+            f"{'' if ok else ' fails the precision check in ' + ', '.join(failed)}"
+            f" ({compared[cand.name]['seconds']:.0f}s)"
         )
-    best, stats, cross_note = one_se_choice(scores, pool)
+    best, stats, cross_note = one_se_choice(scores, pool, passed)
     for name, s in stats.items():
         compared[name].update(s)
         compared[name]["gap"] = compared[name]["train_pr_auc"] - s["mean"]
-    top = max(stats, key=lambda n: (not n.startswith("rules"), stats[n]["mean"]))
-    log(f"  best by mean: {top}; chosen by the one-SE rule: {best.name}")
+        compared[name]["ratio"] = s["diff_from_best"] / s["diff_se"] if s["diff_se"] > 0 else 0.0
+    top = max(
+        (n for n in stats if n in passed),
+        key=lambda n: (not n.startswith("rules"), stats[n]["mean"]),
+    )
+    log(f"  best eligible by mean: {top}; chosen by the one-SE rule: {best.name}")
     if cross_note:
         log(f"  {cross_note}")
     learning = [{"fraction": f, **_cv(best, draws[0], encode, f, priors)} for f in curve]
