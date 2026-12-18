@@ -8,14 +8,13 @@ classifier's training set.
 
 from __future__ import annotations
 
-from typing import Any
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from roi_api.db.tables import LabelRow, ResultRow, TransactionRow
 from roi_api.services import scoring
 from roi_api.services.configs import DbSource, NotFoundError
+from roi_engine.classify import exchange_of
 from roi_engine.config.schema import CANONICAL, IndustryConfig
 
 
@@ -40,17 +39,6 @@ def config_of(session: Session, row: ResultRow) -> IndustryConfig:
     return DbSource(session).resolve(row.config_name, row.config_version).config
 
 
-def texts(cfg: IndustryConfig, signals: dict[str, Any]) -> tuple[str | None, str | None]:
-    """What the customer last said and what came back, by the config's field names."""
-    reply = signals.get(cfg.signals.ml_text) if cfg.signals.ml_text else None
-    said = None
-    ld = cfg.signals.loop_detection
-    if ld is not None and ld.method == "embedding":
-        turns = signals.get(ld.source)
-        said = turns[-1] if isinstance(turns, list) and turns else turns
-    return (str(said) if said else None, str(reply) if reply else None)
-
-
 def label(
     session: Session,
     tenant: str,
@@ -67,7 +55,7 @@ def label(
     if outcome not in CANONICAL and outcome not in cfg.outcomes.custom_labels:
         raise UnknownOutcomeError(f"unknown outcome {outcome!r}")
     txn = session.get(TransactionRow, (tenant, transaction_id))
-    _, reply = texts(cfg, dict(txn.signals) if txn else {})
+    reply = exchange_of(dict(txn.signals) if txn else {}, cfg).reply
     session.add(
         LabelRow(
             tenant=tenant,

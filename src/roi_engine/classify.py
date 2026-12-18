@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
 from roi_engine.compiled import CompiledConfig
+from roi_engine.config.schema import IndustryConfig
 from roi_engine.models import Classification, Method, ModelStamp, Outcome, Verdict
 
 
@@ -83,6 +84,36 @@ def request_of_signal(ctx: Mapping[str, Any], field: str | None) -> str | None:
 def request_of(ctx: Mapping[str, Any], cc: CompiledConfig) -> str | None:
     """The request, from `classification.ml.features.request`."""
     return request_of_signal(ctx, cc.cfg.classification.ml.features.request)
+
+
+@dataclass(slots=True, frozen=True)
+class Exchange:
+    """What a person asked and what came back, as everything that reads them sees it:
+    the classifier, the judge, Review and the receipt."""
+
+    request: str | None
+    """The message the reply answers: the first item of the request signal."""
+    reply: str | None
+    context: list[str]
+    """The person's other messages, in order, shown for context only."""
+
+
+def exchange_of(signals: Mapping[str, Any], cfg: IndustryConfig) -> Exchange:
+    """The request, the reply and the other messages, by the config's field names. The
+    request comes from `classification.ml.features.request` (or, when a config names
+    none, the loop detection's source), read by the same function the classifier uses."""
+    field = cfg.classification.ml.features.request
+    ld = cfg.signals.loop_detection
+    if field is None and ld is not None and ld.method == "embedding":
+        field = ld.source
+    raw = signals.get(field) if field else None
+    others = raw[1:] if isinstance(raw, list) else []
+    reply = signals.get(cfg.signals.ml_text) if cfg.signals.ml_text else None
+    return Exchange(
+        request=request_of_signal(signals, field),
+        reply=str(reply) if isinstance(reply, str) and reply.strip() else None,
+        context=[str(t) for t in others if isinstance(t, str) and t.strip()],
+    )
 
 
 def _from_prediction(

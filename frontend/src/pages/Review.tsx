@@ -419,7 +419,12 @@ function Queue({ labels }: { labels: number | null }) {
                         </span>
                       </th>
                       <td>
-                        {item.said && <p className="prose">“{item.said}”</p>}
+                        {item.request && <p className="prose">“{item.request}”</p>}
+                        {(item.context ?? []).length > 0 && (
+                          <p className="note">
+                            Then said: {(item.context ?? []).map((c) => `“${c}”`).join(" ")}
+                          </p>
+                        )}
                         <p className="note">{item.reply ?? item.reason}</p>
                       </td>
                       <td>

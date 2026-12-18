@@ -30,12 +30,24 @@ def test_the_queue_lists_what_needs_a_person_with_what_was_said(client: TestClie
     queue = client.get("/review", params={"industry": "chatbot"}).json()
     assert queue["total"] == 1 and queue["threshold"] == 0.6
     (item,) = queue["items"]
-    assert (item["transaction_id"], item["method"], item["said"]) == (
+    assert (item["transaction_id"], item["method"], item["request"]) == (
         "quiet",
         "fallback",
         "is it shipped yet",
     )
-    assert item["reply"] is None
+    assert item["reply"] is None and item["context"] == []
+
+
+def test_the_queue_shows_the_message_the_reply_answers_and_the_rest_as_context(
+    client: TestClient,
+):
+    # The reply answers the first message, as the classifier and the judge read it. A
+    # queue that showed the last message would pair the reply with another question.
+    first = "can my mother get an appointment with doctor iyer tomorrow"
+    then = "Please book a teleconsultation with Doctor Iyer"
+    client.post("/transactions", json=ev("two", turns=[first, then]))
+    (item,) = client.get("/review", params={"industry": "chatbot"}).json()["items"]
+    assert (item["request"], item["context"]) == (first, [then])
 
 
 def test_a_review_label_rescores_and_is_kept_for_training(client: TestClient, db: Session):
