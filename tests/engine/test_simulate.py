@@ -198,3 +198,22 @@ def test_a_new_placeholder_never_repeats_the_value_it_moves_from():
         )
         q, a = t.fill("q", 0)[0], t.fill("a", 0)[0]
         assert q.split()[2] not in a  # never "moved to" the same day
+
+
+def test_a_live_transaction_is_drawn_like_the_rest_and_ends_now(cfg):
+    from roi_engine.simulate import live_transaction
+
+    now = datetime(2026, 12, 18, 9, 30, tzinfo=UTC)
+    seen = set()
+    for i in range(40):
+        events = live_transaction(
+            "test_industry", cfg.config, now=now, txn_id=f"live-{i}", rng=random.Random(i)
+        )
+        stamps = [datetime.fromisoformat(e["timestamp"]) for e in events]
+        assert stamps[-1] == now and stamps == sorted(stamps)  # ends now, spacing kept
+        assert all(e["transaction_id"] == f"live-{i}" for e in events)
+        assert all(e["event_id"].startswith(f"live-{i}-") for e in events)
+        seen.add(events[-1]["signals"].get("status"))
+        seen.add(events[0]["channel"])
+    assert "done" in seen  # finished transactions carry the terminal signal
+    assert {"web", "phone"} <= seen  # channels drawn by their shares

@@ -33,6 +33,14 @@ class Settings:
     """Load the embedding model and the classifier at start-up (WARM_MODELS=1, the
     default). The deploy sets 0: they load only when new text must be scored, so a
     small server that only serves stored results never holds them in memory."""
+    live_rate: float = 1.0
+    """Live mode: transactions per second each industry's simulator makes while someone
+    watches (LIVE_RATE). The deploy's is measured on the free instance
+    (docs/measurements/live-deploy.txt)."""
+    live_linger: float = 120.0
+    """Seconds a simulator keeps running after its last viewer leaves (LIVE_LINGER)."""
+    live_heartbeat: float = 15.0
+    """Seconds between heartbeats on a quiet stream (LIVE_HEARTBEAT)."""
 
 
 @lru_cache
@@ -49,4 +57,7 @@ def get_settings() -> Settings:
         cors_origins=tuple(
             o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()
         ),
+        live_rate=float(os.environ.get("LIVE_RATE", "1.0")),
+        live_linger=float(os.environ.get("LIVE_LINGER", "120")),
+        live_heartbeat=float(os.environ.get("LIVE_HEARTBEAT", "15")),
     )

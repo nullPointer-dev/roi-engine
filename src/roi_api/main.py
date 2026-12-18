@@ -15,10 +15,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 import roi_engine
 from roi_api.db.session import make_engine, session_factory
-from roi_api.routers import configs, costs, ingest, insights, ml, review, roi, transactions
+from roi_api.routers import configs, costs, ingest, insights, live, ml, review, roi, transactions
 from roi_api.services import fingerprint
 from roi_api.services import ml as ml_models
 from roi_api.services.configs import ConflictError, NotFoundError
+from roi_api.services.live import Hub
 from roi_api.services.scoring import sweep_idle
 from roi_api.settings import get_settings
 from roi_engine.config import ConfigError
@@ -48,6 +49,7 @@ def create_app(
     settings = get_settings()
     factory = factory or session_factory(make_engine(settings.database_url))
     every = settings.sweep_seconds if sweep_seconds is None else sweep_seconds
+    hub = Hub(factory, settings.live_rate, settings.live_linger)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -58,6 +60,7 @@ def create_app(
             asyncio.create_task(asyncio.to_thread(_warm_models)) if settings.warm_models else None
         )
         yield
+        await hub.close()
         if warm:
             warm.cancel()
         if task:
@@ -72,6 +75,8 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.session_factory = factory
+    app.state.live = hub
+    app.state.live_heartbeat = settings.live_heartbeat
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -115,6 +120,7 @@ def create_app(
     app.include_router(ml.router)
     app.include_router(review.router)
     app.include_router(insights.router)
+    app.include_router(live.router)
     return app
 
 

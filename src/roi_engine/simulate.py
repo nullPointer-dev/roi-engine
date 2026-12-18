@@ -321,6 +321,41 @@ def simulate(
     return out
 
 
+def live_transaction(
+    industry: str, cfg: Any, *, now: datetime, txn_id: str, rng: random.Random
+) -> list[dict[str, Any]]:
+    """One complete transaction for live mode, drawn as `simulate` draws them (type by
+    share, recipe by weight, then channel) without the dated spikes, and ending now:
+    its events keep their spacing and the last one is stamped `now`. `cfg` is an
+    IndustryConfig with a simulation block."""
+    sim: SimulationConfig = cfg.simulation
+    if sim is None:
+        raise ValueError(f"{industry} has no simulation block")
+    names = fields_of(cfg)
+    ttype = _pick({name: t.share for name, t in sim.types.items()}, rng)
+    spec = sim.types[ttype]
+    recipe = spec.recipes[_pick({n: r.weight for n, r in spec.recipes.items()}, rng)]
+    channel = _pick(recipe.channels or spec.channels or sim.channels, rng)
+    events, _ = _transaction(
+        txn_id,
+        industry,
+        ttype,
+        channel,
+        now,
+        recipe,
+        sim,
+        names,
+        _Texts(sim.texts, sim.fills, rng),
+        rng,
+        False,
+        aligned_answers(sim, names.text),
+    )
+    shift = now - datetime.fromisoformat(events[-1]["timestamp"])
+    for e in events:
+        e["timestamp"] = (datetime.fromisoformat(e["timestamp"]) + shift).isoformat()
+    return events
+
+
 def _transaction(
     txn_id: str,
     industry: str,
