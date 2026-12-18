@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -53,9 +54,12 @@ def create_app(
         task = asyncio.create_task(_sweeper(factory, every)) if every > 0 else None
         # Load the embedding model and classifiers in the background, so the first
         # request that scores (or re-prices a window) does not wait for them.
-        warm = asyncio.create_task(asyncio.to_thread(_warm_models))
+        warm = (
+            asyncio.create_task(asyncio.to_thread(_warm_models)) if settings.warm_models else None
+        )
         yield
-        warm.cancel()
+        if warm:
+            warm.cancel()
         if task:
             task.cancel()
 
@@ -68,6 +72,13 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.session_factory = factory
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(settings.cors_origins),
+            allow_methods=["GET", "POST", "PATCH"],
+            allow_headers=["Content-Type"],
+        )
 
     @app.exception_handler(ConfigError)
     async def _config_error(_: Request, exc: ConfigError) -> JSONResponse:

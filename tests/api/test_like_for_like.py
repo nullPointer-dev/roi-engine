@@ -128,3 +128,34 @@ def test_repriced_results_are_cached_until_the_window_changes(
 def test_no_window_means_no_comparison(client: TestClient, two_months):
     s = client.get("/roi/summary", params={"industry": "chatbot"}).json()
     assert s["previous"] is None and s["previous_basis"] is None
+
+
+def test_one_stored_repricing_serves_every_filter_and_outlives_the_memory_cache(
+    client: TestClient, db: Session, two_months, monkeypatch: pytest.MonkeyPatch
+):
+    from roi_api.db.tables import RepricedRow
+
+    scored: list[int] = []
+    real = like_for_like._score
+
+    def counting(*args, **kwargs):
+        out = real(*args, **kwargs)
+        scored.append(len(out))
+        return out
+
+    monkeypatch.setattr(like_for_like, "_score", counting)
+    like_for_like._CACHE.clear()
+    whole = client.get("/roi/summary", params=NOVEMBER).json()["previous"]
+    assert scored == [len(EVENTS)]  # the whole October window, once
+    (row,) = db.scalars(select(RepricedRow)).all()
+    assert row.industry == "chatbot" and "|2026-10-01|2026-10-31|" in row.key
+
+    like_for_like._CACHE.clear()  # a restart: memory is gone, the stored row is not
+    journeys = client.get("/dimensions", params={"industry": "chatbot"}).json()["journeys"]
+    parts = [
+        client.get("/roi/summary", params={**NOVEMBER, "journey": j}).json()["previous"]
+        for j in journeys
+    ]
+    assert scored == [len(EVENTS)]  # no second scoring, for any filter
+    assert sum(p["count"] for p in parts) == whole["count"]
+    assert sum(p["net"] for p in parts) == pytest.approx(whole["net"])

@@ -18,7 +18,9 @@ services:
       retries: 20
 
   api:
-    build: .
+    build:
+      context: .
+      target: runtime   # the deploy stage (Render) seeds SQLite at build instead
     environment:
       DATABASE_URL: postgresql+psycopg://roi:${POSTGRES_PASSWORD:-roi}@db:5432/roi
       SEED_SCALE: ${SEED_SCALE:-0.25}

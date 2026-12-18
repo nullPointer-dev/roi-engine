@@ -89,3 +89,18 @@ def test_cli_seed(database: Path):
     )
     assert "seeded" in out and "voice_agent" in out
     assert "already exist" in run("seed", "--if-empty", "--labelled", str(database / "l.jsonl"))
+
+
+def test_cli_precompute_stores_each_months_repricing(database: Path):
+    from sqlalchemy import create_engine, func, select
+
+    from roi_api.db.tables import RepricedRow
+
+    run("db", "upgrade")
+    run("seed", "--scale", "0.02", "--days", "40", "--industry", "ecommerce", "--end", "2026-11-20")
+    out = run("precompute")
+    assert "ecommerce 2026-11: previous window at v" in out
+    engine = create_engine(f"sqlite:///{database / 'cli.db'}")
+    with engine.connect() as conn:
+        assert conn.scalar(select(func.count()).select_from(RepricedRow)) >= 1
+    assert run("precompute") == out  # stored: the second run reads, and stores nothing new
