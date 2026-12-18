@@ -110,6 +110,8 @@ def create_app(
             "engine": roi_engine.__name__,
             "model_version": seed.get("model_version") if seed else None,
             "seed": seed,
+            # live simulators now running: viewers, transactions made, seconds behind
+            "live": hub.running(),
         }
 
     app.include_router(configs.router)
