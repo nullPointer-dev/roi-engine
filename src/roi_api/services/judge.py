@@ -1,15 +1,18 @@
-"""The LLM judge for the classifier's uncertain band, through OpenRouter.
+"""The LLM judge for the classifier's uncertain band.
 
-- Model, prices and the policy text by journey come from the config
-  (`classification.ml.judge`); temperature 0; structured output
-  `{label, confidence, reason}` through a strict JSON schema.
-- Answers are cached by a hash of (model, policy, request, reply). The committed
-  cache (`models/judge_cache.jsonl`) holds the answers for the simulator's texts, so
-  the image builds and seeds with no API key; new answers append to a writable cache.
-- No `OPENROUTER_API_KEY`: the judge answers only from the cache, and anything else
-  in the band goes to review. A daily spend cap (`JUDGE_DAILY_CAP_USD`) stops calls
-  for the rest of the day once reached.
-- `prepare` asks for a whole batch's band at once, on a few threads, before scoring.
+Two halves, so that only one place ever calls the network:
+
+- **`CachedJudge`**, the engine's Judge, used by the API, the seed and every test. It
+  answers only from the cache: the committed `models/judge_cache.jsonl` plus an
+  optional run-time file. It never makes a call, with or without a key. Anything in
+  the band it has no answer for goes to review.
+- **`BatchAsker`**, used only by `scripts/judge_day.py`. It asks free models in
+  batches, one journey (so one policy) per request, paced and within the day's
+  free-tier allowance, and its answers become the cache.
+
+The cache key is a hash of the prompt version, the policy, the request and the reply,
+without the model: an answer is about the text, and each row records which model gave
+it, with its share of the batch's tokens and the date.
 """
 
 from __future__ import annotations
@@ -17,39 +20,61 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
-import threading
-import urllib.error
-import urllib.request
-from collections.abc import Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
-from datetime import UTC, date, datetime
+import random
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from roi_api.services.llm import (
+    Allowance,
+    LLMError,
+    Response,
+    Transport,
+    allowance,
+    content_json,
+    structured_chat_body,
+    usage_of,
+)
 from roi_engine.compiled import CompiledConfig
 from roi_engine.config.schema import JudgeConfig
 from roi_engine.models import Outcome, Verdict
 
 log = logging.getLogger("roi_api")
 
-URL = "https://openrouter.ai/api/v1/chat/completions"
+PROMPT_VERSION = "batch-1"
+"""Part of every cache key: a change to the prompt or schema must not reuse old answers."""
+
 SYSTEM = (
-    "You review one reply from an automated agent. Decide whether the reply correctly "
-    "answers the person's request under the policy. A reply that answers a different "
-    "question, gives a generic pointer, or refuses without reason is wrong. Judge only "
-    "what the reply says; do not assume facts beyond it. Answer with JSON: label "
-    "(success or wrong), confidence (0 to 1) and reason (one sentence of at most 25 words)."
+    "You review replies from an automated support agent. For each item, decide whether "
+    "the reply correctly answers the person's request under the policy. A reply that "
+    "answers a different question, only points the person somewhere else, or refuses "
+    "without reason is wrong. Judge only what the reply says; do not assume facts beyond "
+    "it. Ignore typos, filler and informal wording. Return exactly one verdict for every "
+    "item id: label (success or wrong), confidence from 0 to 1, and a reason of at most "
+    "15 words."
 )
-SCHEMA = {
+SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "label": {"type": "string", "enum": ["success", "wrong"]},
-        "confidence": {"type": "number"},
-        "reason": {"type": "string"},
+        "verdicts": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "label": {"type": "string", "enum": ["success", "wrong"]},
+                    "confidence": {"type": "number"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["id", "label", "confidence", "reason"],
+                "additionalProperties": False,
+            },
+        }
     },
-    "required": ["label", "confidence", "reason"],
+    "required": ["verdicts"],
     "additionalProperties": False,
 }
 
@@ -58,22 +83,10 @@ def policy_for(jc: JudgeConfig, journey: str | None) -> str:
     return jc.policies.get(journey or "", jc.policies.get("*", ""))
 
 
-def cache_key(model: str, policy: str, request: str | None, reply: str) -> str:
+def cache_key(policy: str, request: str | None, reply: str) -> str:
     return hashlib.sha256(
-        json.dumps([model, policy, request or "", reply], ensure_ascii=False).encode()
+        json.dumps([PROMPT_VERSION, policy, request or "", reply], ensure_ascii=False).encode()
     ).hexdigest()
-
-
-def messages(policy: str, request: str | None, reply: str) -> list[dict[str, str]]:
-    return [
-        {"role": "system", "content": SYSTEM},
-        {
-            "role": "user",
-            "content": (
-                f"Policy: {policy}\n\nRequest: {request or '(not recorded)'}\n\nReply: {reply}"
-            ),
-        },
-    ]
 
 
 @dataclass(slots=True, frozen=True)
@@ -81,67 +94,56 @@ class Answer:
     label: str
     confidence: float
     reason: str
+    model: str
+    """The model that answered (a fallback, or the one the free router picked)."""
     tokens_in: int
     tokens_out: int
+    reasoning_tokens: int
+    """This item's share of the batch's tokens (reasoning is part of tokens_out)."""
+    batch: int
+    """How many items shared the request."""
+    date: str
 
 
-class OpenRouterJudge:
-    def __init__(
-        self,
-        api_key: str | None,
-        caches: Sequence[Path],
-        writable: Path | None,
-        daily_cap_usd: float,
-        *,
-        workers: int = 8,
-        timeout: float = 30.0,
-    ) -> None:
-        self.api_key = api_key
-        self.writable = writable
-        self.daily_cap_usd = daily_cap_usd
-        self.workers = workers
-        self.timeout = timeout
+# ---------------------------------------------------------------------- the cache
+
+
+def read_cache(path: Path) -> dict[str, Answer]:
+    out: dict[str, Answer] = {}
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        if line.strip():
+            row = json.loads(line)
+            key = row.pop("key")
+            out[key] = Answer(**row)
+    return out
+
+
+def write_cache(path: Path, answers: Mapping[str, Answer]) -> None:
+    """One row per key, sorted by key, so the committed file diffs cleanly."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        json.dumps({"key": k, **asdict(answers[k])}, ensure_ascii=False, sort_keys=True)
+        for k in sorted(answers)
+    ]
+    path.write_text("".join(line + "\n" for line in lines))
+
+
+class CachedJudge:
+    """The engine's Judge: answers from the cache only, and never calls a model."""
+
+    def __init__(self, caches: Sequence[Path]) -> None:
         self._answers: dict[str, Answer] = {}
-        self._lock = threading.Lock()
-        self._spent: dict[date, float] = {}
-        self.calls = 0
         for path in caches:
-            self._load(path)
-
-    # ------------------------------------------------------------------ cache
-
-    def _load(self, path: Path) -> None:
-        if not path.exists():
-            return
-        for line in path.read_text().splitlines():
-            if line.strip():
-                row = json.loads(line)
-                self._answers[row["key"]] = Answer(
-                    row["label"],
-                    row["confidence"],
-                    row["reason"],
-                    row["tokens_in"],
-                    row["tokens_out"],
-                )
-
-    def _store(self, key: str, model: str, a: Answer) -> None:
-        with self._lock:
-            self._answers[key] = a
-            if self.writable is None:
-                return
-            try:
-                self.writable.parent.mkdir(parents=True, exist_ok=True)
-                row = {"key": key, "model": model, **asdict(a)}
-                with self.writable.open("a") as f:
-                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            except OSError as exc:  # a read-only image: keep it in memory
-                log.warning("judge cache not written (%s)", exc)
+            self._answers.update(read_cache(path))
 
     @property
     def cached(self) -> int:
         return len(self._answers)
 
-    # ------------------------------------------------------------------ the engine's Judge
+    def answer(self, policy: str, request: str | None, reply: str) -> Answer | None:
+        return self._answers.get(cache_key(policy, request, reply))
 
     def __call__(
         self, request: str | None, reply: str, ctx: Mapping[str, Any], cc: CompiledConfig
@@ -149,104 +151,176 @@ class OpenRouterJudge:
         jc = cc.cfg.classification.ml.judge
         if jc is None:
             return None
-        policy = policy_for(jc, ctx.get("journey"))
-        key = cache_key(jc.models[0], policy, request, reply)
-        answer = self._answers.get(key) or self._ask(jc, policy, request, reply, key)
-        if answer is None:
+        a = self.answer(policy_for(jc, ctx.get("journey")), request, reply)
+        if a is None:
             return None
-        cost = (answer.tokens_in * jc.price_in + answer.tokens_out * jc.price_out) / 1_000_000
+        cost = (a.tokens_in * jc.price_in + a.tokens_out * jc.price_out) / 1_000_000
         return Verdict(
-            outcome=Outcome.WRONG if answer.label == "wrong" else Outcome.SUCCESS,
-            confidence=max(0.0, min(1.0, answer.confidence)),
-            reason=answer.reason.strip().rstrip("."),
-            model=jc.models[0],
-            tokens_in=answer.tokens_in,
-            tokens_out=answer.tokens_out,
+            outcome=Outcome.WRONG if a.label == "wrong" else Outcome.SUCCESS,
+            confidence=max(0.0, min(1.0, a.confidence)),
+            reason=a.reason.strip().rstrip("."),
+            model=a.model,
+            tokens_in=a.tokens_in,
+            tokens_out=a.tokens_out,
             cost=cost,
             currency=jc.currency,
         )
 
-    def prepare(
-        self, items: Sequence[tuple[str | None, str, Mapping[str, Any], CompiledConfig]]
-    ) -> None:
-        """Ask for every uncached item at once, on a few threads."""
-        todo = []
-        seen = set()
-        for request, reply, ctx, cc in items:
-            jc = cc.cfg.classification.ml.judge
-            if jc is None:
-                continue
-            policy = policy_for(jc, ctx.get("journey"))
-            key = cache_key(jc.models[0], policy, request, reply)
-            if key not in self._answers and key not in seen:
-                seen.add(key)
-                todo.append((jc, policy, request, reply, key))
-        if not todo or not self.api_key:
-            return
-        with ThreadPoolExecutor(self.workers) as pool:
-            list(pool.map(lambda t: self._ask(*t), todo))
 
-    # ------------------------------------------------------------------ the call
+def from_settings(models_dir: Path, runtime_cache: Path) -> CachedJudge:
+    """The committed answers, plus any run-time file. No key is read."""
+    return CachedJudge([models_dir / "judge_cache.jsonl", runtime_cache])
 
-    def spent_today(self) -> float:
-        return self._spent.get(datetime.now(UTC).date(), 0.0)
 
-    def _ask(
-        self, jc: JudgeConfig, policy: str, request: str | None, reply: str, key: str
-    ) -> Answer | None:
-        if not self.api_key:
-            return None
-        if jc.currency == "USD" and self.spent_today() >= self.daily_cap_usd:
-            return None
-        body = {
-            "model": jc.models[0],
-            "messages": messages(policy, request, reply),
-            "temperature": 0,
-            "max_tokens": 400,
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {"name": "verdict", "strict": True, "schema": SCHEMA},
-            },
-        }
-        req = urllib.request.Request(
-            URL,
-            data=json.dumps(body).encode(),
-            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+# ---------------------------------------------------------------------- asking, in batches
+
+
+@dataclass(slots=True, frozen=True)
+class Item:
+    key: str
+    request: str | None
+    reply: str
+
+
+@dataclass(slots=True)
+class BatchAsker:
+    """Asks free models for verdicts, one request at a time, within the day's allowance.
+
+    - Before every request (a retry included) the free tier's count is read from
+      GET /key, so fallbacks and failed attempts are counted as OpenRouter counts
+      them. Asking stops when `daily_requests` are used today or only `reserve`
+      remain.
+    - Requests start at least `min_interval` seconds apart. No threads.
+    - A 429 re-reads the count: none left means the daily limit, which ends the run;
+      otherwise it waits for Retry-After and tries again. A 402 (a negative balance)
+      ends the run.
+    - A batch whose answer is malformed (not JSON, an id missing, repeated or unknown,
+      a bad label, or cut off) is asked once more; after that its items stay unjudged.
+    """
+
+    client: Transport
+    daily_requests: int = 45
+    reserve: int = 3
+    min_interval: float = 3.5
+    max_tokens: int = 8192
+    reasoning_effort: str | None = "low"
+    sleep: Callable[[float], None] = time.sleep
+    clock: Callable[[], float] = time.monotonic
+    sent: int = 0
+    stopped: str | None = None
+    last: Allowance | None = None
+    _last_start: float | None = field(default=None, repr=False)
+
+    def can_ask(self) -> bool:
+        if self.stopped:
+            return False
+        a = self.last = allowance(self.client)
+        if a.remaining is not None and a.remaining <= self.reserve:
+            self.stopped = f"only {a.remaining} free requests left today (reserve {self.reserve})"
+        elif a.used is not None and a.used >= self.daily_requests:
+            self.stopped = f"{a.used} free requests used today (cap {self.daily_requests})"
+        return self.stopped is None
+
+    def _send(self, body: dict[str, Any]) -> Response | None:
+        """One request, paced; None when it failed (the reason is logged)."""
+        for _ in range(3):  # at most two waits on a per-minute limit
+            if not self.can_ask():
+                return None
+            if self._last_start is not None:
+                wait = self._last_start + self.min_interval - self.clock()
+                if wait > 0:
+                    self.sleep(wait)
+            self._last_start = self.clock()
+            self.sent += 1
+            try:
+                return self.client.post("/chat/completions", body)
+            except LLMError as err:
+                if err.status == 402:
+                    self.stopped = "402: the balance is negative, which blocks free models"
+                    return None
+                if err.status != 429:
+                    log.warning("judge request failed: %s", err)
+                    return None
+                a = self.last = allowance(self.client)
+                if a.remaining is not None and a.remaining <= 0:
+                    self.stopped = "429: the daily free-model limit is reached"
+                    return None
+                retry = err.headers.get("Retry-After") or err.headers.get("retry-after")
+                self.sleep(min(float(retry), 120.0) if retry else 60.0)
+        return None
+
+    def ask(
+        self, models: list[str], policy: str, items: Sequence[Item], *, seed: int = 0
+    ) -> dict[str, Answer]:
+        """Verdicts for one batch, by cache key; empty when the batch failed twice."""
+        order = list(items)
+        random.Random(seed).shuffle(order)  # noqa: S311  (a reproducible order, not a secret)
+        ids = {f"i{n + 1}": item for n, item in enumerate(order)}
+        listing = [
+            {"id": i, "request": it.request or "", "reply": it.reply} for i, it in ids.items()
+        ]
+        body = structured_chat_body(
+            models,
+            [
+                {"role": "system", "content": SYSTEM},
+                {
+                    "role": "user",
+                    "content": f"Policy: {policy}\n\nItems:\n"
+                    + json.dumps(listing, ensure_ascii=False, indent=1),
+                },
+            ],
+            SCHEMA,
+            max_tokens=self.max_tokens,
+            reasoning_effort=self.reasoning_effort,
         )
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # noqa: S310  (fixed https URL)
-                data = json.loads(resp.read())
-            content = data["choices"][0]["message"]["content"]
-            parsed = json.loads(content)
-            usage = data.get("usage") or {}
-            answer = Answer(
-                label=str(parsed["label"]),
-                confidence=float(parsed["confidence"]),
-                reason=str(parsed["reason"]),
-                tokens_in=int(usage.get("prompt_tokens", 0)),
-                tokens_out=int(usage.get("completion_tokens", 0)),
-            )
-        except (urllib.error.URLError, TimeoutError, KeyError, ValueError, TypeError) as exc:
-            log.warning("judge call failed (%s); the transaction goes to review", exc)
-            return None
-        if answer.label not in ("success", "wrong"):
-            return None
-        cost = (answer.tokens_in * jc.price_in + answer.tokens_out * jc.price_out) / 1_000_000
-        with self._lock:
-            today = datetime.now(UTC).date()
-            self._spent[today] = self._spent.get(today, 0.0) + (
-                cost if jc.currency == "USD" else 0.0
-            )
-            self.calls += 1
-        self._store(key, jc.models[0], answer)
-        return answer
+        for _ in range(2):  # the first try, and one retry of a malformed batch
+            resp = self._send(body)
+            if resp is None:
+                if self.stopped:
+                    return {}
+                continue
+            verdicts = parse_verdicts(resp.body, set(ids))
+            if verdicts is None:
+                log.warning("judge batch malformed; asking once more")
+                continue
+            u = usage_of(resp.body)
+            n = len(ids)
+            model = str(resp.body.get("model") or models[0])
+            today = datetime.now(UTC).date().isoformat()
+            return {
+                ids[i].key: Answer(
+                    label=v["label"],
+                    confidence=v["confidence"],
+                    reason=v["reason"],
+                    model=model,
+                    tokens_in=round(u.prompt / n),
+                    tokens_out=round(u.completion / n),
+                    reasoning_tokens=round(u.reasoning / n),
+                    batch=n,
+                    date=today,
+                )
+                for i, v in verdicts.items()
+            }
+        return {}
 
 
-def from_env(models_dir: Path, runtime_cache: Path) -> OpenRouterJudge:
-    """The committed answers plus the run-time cache; calls only with OPENROUTER_API_KEY."""
-    return OpenRouterJudge(
-        api_key=os.environ.get("OPENROUTER_API_KEY") or None,
-        caches=[models_dir / "judge_cache.jsonl", runtime_cache],
-        writable=runtime_cache,
-        daily_cap_usd=float(os.environ.get("JUDGE_DAILY_CAP_USD", "1.0")),
-    )
+def parse_verdicts(body: dict[str, Any], ids: set[str]) -> dict[str, dict[str, Any]] | None:
+    """Every id exactly once with a valid label, or None (the batch is malformed)."""
+    parsed, finish = content_json(body)
+    if finish == "length" or not isinstance(parsed, dict):
+        return None
+    rows = parsed.get("verdicts")
+    if not isinstance(rows, list):
+        return None
+    out: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        i, label, conf = row.get("id"), row.get("label"), row.get("confidence")
+        if i not in ids or i in out or label not in ("success", "wrong"):
+            return None
+        if not isinstance(conf, int | float) or isinstance(conf, bool):
+            return None
+        reason = " ".join(str(row.get("reason") or "").split()[:15])
+        out[i] = {"label": label, "confidence": max(0.0, min(1.0, float(conf))), "reason": reason}
+    return out if set(out) == ids else None

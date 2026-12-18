@@ -14,7 +14,7 @@ import json
 from functools import lru_cache
 from typing import Any
 
-from roi_api.services.judge import OpenRouterJudge, from_env
+from roi_api.services.judge import CachedJudge, from_settings
 from roi_api.settings import get_settings
 from roi_engine.classify import AbstainingClassifier, Classifier
 from roi_engine.loops import Similarity
@@ -28,10 +28,11 @@ def similarity() -> Similarity:
 
 
 @lru_cache(maxsize=1)
-def judge() -> OpenRouterJudge:
-    """The LLM judge for the uncertain band: cached answers always, calls with a key."""
+def judge() -> CachedJudge:
+    """The LLM judge for the uncertain band, from its cached answers only: the API and
+    the seed never call a model (scripts/judge_day.py fills the cache)."""
     settings = get_settings()
-    return from_env(settings.models_dir, settings.judge_cache)
+    return from_settings(settings.models_dir, settings.judge_cache)
 
 
 @lru_cache(maxsize=1)
@@ -91,7 +92,7 @@ def classifier_eval(industry: str) -> dict[str, Any] | None:
         "currency": test["currency"],
     }
     judged = _read("judge_metrics.json").get("industries", {}).get(industry)
-    if judged:
+    if judged and "cascade" in judged:  # the judge and the classifier both evaluated
         out["judge"] = {
             "model": judged["model"],
             "f1_wrong": judged["judge"]["wrong"]["f1"],

@@ -389,16 +389,21 @@ actually wrong.
 ## The LLM judge
 
 The judge (`roi_api/services/judge.py`) works as follows:
-- **Call:** OpenRouter, with the model, prices and policies set in each config. Here
-  that is {judge_model}, at temperature 0, with a strict JSON schema for
-  `{{label, confidence, reason}}`.
-- **Cache:** answers are kept by a hash of model, policy, request and reply. The
-  committed cache answers the held-out split and the seed's band, so the image needs
-  no key.
-- **No key:** only the cache answers, and the rest of the band goes to review.
-- **Spend:** a daily cap stops calls (`JUDGE_DAILY_CAP_USD`).
-- **Cost:** each judged transaction carries the judge's tokens as its own cost line,
-  shown on Review as the judge's own cost.
+- **Asking:** only `scripts/judge_day.py` calls a model, once a day on the free tier.
+  A request carries up to 10 items from one journey, so one policy, and names the
+  config's free models as fallbacks ({judge_model} first), at temperature 0, with
+  reasoning at low effort and a strict JSON schema for
+  `{{verdicts: [{{id, label, confidence, reason}}]}}`. Every id must come back once;
+  a malformed batch is asked once more.
+- **Budget:** before every request the day's free-model count is read from OpenRouter,
+  and asking stops at `JUDGE_DAILY_REQUESTS` used or 3 left. Requests are at least
+  3.5 seconds apart.
+- **Cache:** answers are kept by a hash of the prompt version, policy, request and
+  reply, with the model that gave each one. The committed cache is all the API, the
+  seed and the image ever read: they never call a model.
+- **Not cached:** the rest of the band goes to review.
+- **Cost:** the free models cost nothing; each judged transaction still carries the
+  judge's tokens as its own cost line, so a paid model would show its price there.
 
 On the same held-out test split:
 

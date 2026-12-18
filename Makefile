@@ -1,5 +1,5 @@
 # Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
-.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down llm-status
+.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down llm-status judge-day evaluate-judge
 
 FRONTEND := $(wildcard frontend/package.json)
 
@@ -62,3 +62,11 @@ down:
 # The only targets that load .env: the network LLM scripts. ARGS passes options through.
 llm-status:
 	uv run --env-file .env python scripts/llm_status.py $(ARGS)
+
+# Once each morning after 05:30 IST: today's free-tier allowance, spent on judge verdicts.
+judge-day:
+	uv run --env-file .env python scripts/judge_day.py $(ARGS)
+
+# From the committed cache only: no key, no network.
+evaluate-judge:
+	uv run python scripts/evaluate_judge.py

@@ -1,18 +1,25 @@
-"""Evaluate the LLM judge on the classifier's held-out test split.
+"""Evaluate the LLM judge on its sample of the frozen test split (`make evaluate-judge`).
 
-    uv run python scripts/evaluate_judge.py      # needs OPENROUTER_API_KEY, or a full cache
+Runs from the committed cache (`models/judge_cache.jsonl`), with no key and no network.
+The sample is `models/judge_sample.json` (scripts/judge_data.py): 120 items per text
+industry, stratified by journey and true label. Writes `models/judge_metrics.json`:
 
-The same corpus and test templates as scripts/train.py. For every test example the
-judge is asked (answers come from models/judge_cache.jsonl when cached, so a re-run
-costs nothing), and the report gives, per industry:
-- the judge alone: precision, recall and F1 by class, PR-AUC from its confidence;
-- how often it agrees with the classifier's leaning, overall and in the band;
-- the cascade with the judge: what is decided automatically (the classifier outside
-  the band, the judge inside it when the two agree), how accurate that is, and what
-  still goes to a person;
-- what the judge costs, per call and per 1,000 transactions scored.
+- **The judge alone**, against each item's true label: accuracy, and precision, recall
+  and F1 by class, with 95% cluster-bootstrap intervals over reply templates; per
+  industry, and per answering model.
+- **Agreement with the classifier's leaning**, overall and in its uncertain band, and
+  the judge's accuracy where the two agree.
+- **The cascade with and without the judge** at the industry's expected wrong share
+  (`classification.ml.expected_wrong_share`): the sampled items are weighted to the test
+  split's mix of journey and label, then to that prior. Reported: the share decided
+  automatically, the precision of automatic wrong calls, the money misattributed per
+  1,000 replies, and the share left for review.
+- **Tokens per item**, including reasoning.
 
-Writes models/judge_metrics.json.
+Until the classifier is retrained on this corpus, its figures here are provisional:
+the model in `models/` was trained before the templates grew, and its training split
+may hold templates that are now in this test split. The judge's own figures are not
+affected.
 """
 
 from __future__ import annotations
@@ -20,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -27,127 +35,195 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 
-from roi_api.services.judge import OpenRouterJudge, from_env
-from roi_engine import load_dir, resolve
-from roi_engine.compiled import compile_config
-from roi_engine.ml.evaluation import decisions, per_class, pr_auc
-from roi_engine.ml.model import load, make_rows
-from roi_engine.models import Outcome
-from train import encoder, text_industries
+from judge_data import TestSplit, load_sample, test_splits
+from roi_api.services.judge import PROMPT_VERSION, Answer, read_cache
+from roi_engine.ml.evaluation import bootstrap, decisions, per_class
+from roi_engine.ml.model import costs_of, load, make_rows
+from train import encoder
+
+BOOTSTRAP = 1000
+
+
+def _interval(stat: Any, groups: list[str]) -> list[float] | None:
+    got = bootstrap(stat, groups, n=BOOTSTRAP)
+    return [round(got[0], 4), round(got[1], 4)] if got else None
+
+
+def judge_alone(y: Any, jy: Any, groups: list[str]) -> dict[str, Any]:
+    def acc(ix: Any) -> float | None:
+        return float((y[ix] == jy[ix]).mean()) if len(ix) else None
+
+    def cls(name: str, metric: str) -> Any:
+        return lambda ix: per_class(y[ix], jy[ix])[name][metric] if len(ix) else None
+
+    out: dict[str, Any] = {
+        "items": len(y),
+        "accuracy": acc(np.arange(len(y))),
+        "accuracy_interval": _interval(acc, groups),
+    }
+    classes = per_class(y, jy)
+    for name in ("success", "wrong"):
+        out[name] = {
+            **{k: classes[name][k] for k in ("precision", "recall", "f1")},
+            "intervals": {
+                m: _interval(cls(name, m), groups) for m in ("precision", "recall", "f1")
+            },
+        }
+    out["confusion"] = classes["confusion"]
+    return out
+
+
+def weighted_cascade(y: Any, final: Any, w: Any, swing: Any) -> dict[str, Any]:
+    """Shares and money under importance weights: final is 1 wrong, 0 success, -1 review."""
+    auto = final >= 0
+    called = final == 1
+    total = float(w.sum())
+    mistakes = auto & (final != y)
+    return {
+        "automatic": float(w[auto].sum() / total),
+        "precision_wrong": float(w[called & (y == 1)].sum() / w[called].sum())
+        if called.any()
+        else None,
+        "accuracy_automatic": float(w[auto & (final == y)].sum() / w[auto].sum())
+        if auto.any()
+        else None,
+        "misattributed_per_1000": float(1000 * (w[mistakes] * swing[mistakes]).sum() / total),
+        "review": float(w[~auto].sum() / total),
+    }
+
+
+def evaluate(
+    split: TestSplit,
+    rows: list[dict[str, Any]],
+    cache: dict[str, Answer],
+    classifier: Any,
+    encode: Any,
+) -> dict[str, Any]:
+    ex = [split.examples[r["index"]] for r in rows]
+    keys = [split.item(e)[1].key for e in ex]
+    answers = [cache.get(k) for k in keys]
+    answered = np.array([a is not None for a in answers])
+    y = np.array([1 if e.true_label == "wrong" else 0 for e in ex])
+    jy = np.array([1 if a is not None and a.label == "wrong" else 0 for a in answers])
+    groups = [f"{e.reply_template}" for e in ex]
+    out: dict[str, Any] = {
+        "sample": len(ex),
+        "answered": int(answered.sum()),
+        "prompt_version": PROMPT_VERSION,
+    }
+    if not answered.any():
+        return out
+    a_ix = np.flatnonzero(answered)
+    ga = [groups[i] for i in a_ix]
+    out["judge"] = judge_alone(y[a_ix], jy[a_ix], ga)
+    models = Counter(a.model for a in answers if a is not None)
+    out["model"] = models.most_common(1)[0][0]
+    out["by_model"] = {
+        m: {
+            "items": n,
+            "accuracy": float(
+                np.mean([y[i] == jy[i] for i in a_ix if answers[i].model == m])  # type: ignore[union-attr]
+            ),
+        }
+        for m, n in models.most_common()
+    }
+    got = [a for a in answers if a is not None]
+    out["tokens_per_item"] = {
+        "in": float(np.mean([a.tokens_in for a in got])),
+        "out": float(np.mean([a.tokens_out for a in got])),
+        "reasoning": float(np.mean([a.reasoning_tokens for a in got])),
+    }
+
+    # the classifier on the same items
+    name = split.name
+    if classifier is None or name not in classifier.model.industries:
+        return out
+    model = classifier.model
+    raw, twin = model.raw(
+        make_rows([(e.industry, e.request, e.reply, e.behaviour) for e in ex]), encode
+    )
+    im = model.industries[name]
+    p = np.asarray(im.calibrator(raw), dtype=float)
+    d = decisions(p, twin, im.thresholds)
+    leaning = (p >= 0.5).astype(int)
+    band = d == -1
+    agree = answered & (jy == leaning)
+    out["classifier_provisional"] = True
+    out["agreement"] = float(agree[answered].mean())
+    out["agreement_in_band"] = (
+        float(agree[band & answered].mean()) if (band & answered).any() else None
+    )
+    out["accuracy_where_agree"] = float((jy[agree] == y[agree]).mean()) if agree.any() else None
+    out["band_share_in_sample"] = float(band.mean())
+
+    # weights: to the test split's mix of journey and label, then to the prior
+    pi = split.cfg.classification.ml.expected_wrong_share
+    cells = Counter((split.journey(e), e.true_label) for e in split.examples)
+    picked = Counter((r["journey"], r["true_label"]) for r in rows)
+    w = np.array(
+        [
+            cells[(r["journey"], r["true_label"])] / picked[(r["journey"], r["true_label"])]
+            for r in rows
+        ]
+    )
+    share = float(np.mean([e.true_label == "wrong" for e in split.examples]))
+    if pi is not None:
+        w = w * np.where(y == 1, pi / share, (1 - pi) / (1 - share))
+    swing = costs_of([e.value_success for e in ex], [e.value_wrong for e in ex], 0.0).false_wrong
+    with_judge = d.copy()
+    with_judge[band & agree] = jy[band & agree]
+    out["expected_wrong_share"] = pi
+    out["cascade_without_judge"] = weighted_cascade(y, d, w, swing)
+    out["cascade"] = weighted_cascade(y, with_judge, w, swing)
+    out["cascade"]["accuracy"] = out["cascade"]["accuracy_automatic"]
+    jc = split.judge
+    out["cost"] = {
+        "currency": jc.currency,
+        "per_call": 0.0
+        if not (jc.price_in or jc.price_out)
+        else float(
+            np.mean([(a.tokens_in * jc.price_in + a.tokens_out * jc.price_out) / 1e6 for a in got])
+        ),
+    }
+    return out
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--configs", type=Path, default=Path("configs"))
     parser.add_argument("--models", type=Path, default=Path("models"))
-    parser.add_argument("--cache", type=Path, default=Path("models/judge_cache.jsonl"))
+    parser.add_argument("--no-classifier", action="store_true", help="the judge alone")
     args = parser.parse_args()
-
-    classifier = load(args.models, None)
-    if classifier is None:
-        sys.exit("no trained model: run scripts/train.py first")
-    model = classifier.model
-    encode = encoder(model.embedding) if model.embedding else None
-    judge = from_env(args.models, args.cache)
-    source = load_dir(args.configs)
-    report: dict[str, Any] = {}
-    for name, (cfg, examples) in text_industries(args.configs).items():
-        if name not in model.industries or cfg.classification.ml.judge is None:
+    splits = test_splits(args.configs)
+    sample = load_sample(args.models, splits)
+    cache = read_cache(args.models / "judge_cache.jsonl")
+    classifier = encode = None
+    if not args.no_classifier:
+        classifier = load(args.models, None)
+        if classifier is not None and classifier.model.embedding:
+            encode = encoder(classifier.model.embedding)
+    report: dict[str, Any] = {"prompt_version": PROMPT_VERSION, "industries": {}}
+    for name, s in sorted(sample.items()):
+        r = evaluate(splits[name], s["items"], cache, classifier, encode)
+        report["industries"][name] = r
+        if "judge" not in r:
+            print(f"{name}: 0 of {r['sample']} sampled items judged yet")
             continue
-        cc = compile_config(resolve(name, max(source.versions(name)), source))
-        test = [e for e in examples if e.split == "test"]
-        report[name] = evaluate(name, test, model, encode, judge, cc)
-        r = report[name]
-        print(
-            f"{name}: judge F1 on wrong {r['judge']['wrong']['f1']:.2f}, "
-            f"agrees with the classifier in the band {r['agreement_in_band']:.0%}, "
-            f"automatic {r['cascade']['automatic']:.0%} "
-            f"at accuracy {r['cascade']['accuracy']:.3f}, "
-            f"to review {r['cascade']['review']:.0%}"
+        j = r["judge"]
+        line = (
+            f"{name}: {r['answered']} of {r['sample']} judged, accuracy {j['accuracy']:.3f}, "
+            f"F1 on wrong {j['wrong']['f1']:.2f}"
         )
-    out = args.models / "judge_metrics.json"
-    out.write_text(json.dumps({"model": _model_of(report), "industries": report}, indent=2) + "\n")
-    print(f"wrote {out}; {judge.calls} calls made, {judge.cached} answers cached")
-
-
-def _model_of(report: dict[str, Any]) -> str | None:
-    return next((r["model"] for r in report.values()), None)
-
-
-def evaluate(
-    name: str, test: list[Any], model: Any, encode: Any, judge: OpenRouterJudge, cc: Any
-) -> dict[str, Any]:
-    rows = make_rows([(e.industry, e.request, e.reply, e.behaviour) for e in test])
-    raw, twin = model.raw(rows, encode)
-    im = model.industries[name]
-    p = im.calibrator(raw)
-    d = decisions(p, twin, im.thresholds)
-    y = np.array([1 if e.label == "wrong" else 0 for e in test])
-    journeys = [_journey(cc, e.transaction_type) for e in test]
-
-    judge.prepare(
-        [(e.request, e.reply, {"journey": j}, cc) for e, j in zip(test, journeys, strict=True)]
-    )
-    verdicts = [
-        judge(e.request, e.reply, {"journey": j}, cc) for e, j in zip(test, journeys, strict=True)
-    ]
-    answered = np.array([v is not None for v in verdicts])
-    jy = np.array([1 if v is not None and v.outcome is Outcome.WRONG else 0 for v in verdicts])
-    score = np.array(
-        [
-            (v.confidence if v.outcome is Outcome.WRONG else 1 - v.confidence) if v else 0.5
-            for v in verdicts
-        ]
-    )
-    leaning = (p >= 0.5).astype(int)
-    band = d == -1
-
-    # the cascade: the classifier outside the band; in it, the judge when they agree
-    final = d.copy()
-    agree = answered & (jy == leaning)
-    final[band & agree] = jy[band & agree]
-    auto = final >= 0
-    cost = [v.cost for v in verdicts if v is not None]
-    jc = cc.cfg.classification.ml.judge
-    return {
-        "model": jc.models[0],
-        "examples": len(test),
-        "answered": int(answered.sum()),
-        "judge": per_class(y[answered], jy[answered]),
-        "judge_pr_auc": pr_auc(y[answered], score[answered]),
-        "agreement": float((jy[answered] == leaning[answered]).mean()) if answered.any() else None,
-        "agreement_in_band": float((jy[band & answered] == leaning[band & answered]).mean())
-        if (band & answered).any()
-        else None,
-        "band": float(band.mean()),
-        "cascade": {
-            "automatic": float(auto.mean()),
-            "accuracy": float((final[auto] == y[auto]).mean()) if auto.any() else None,
-            "review": float((~auto).mean()),
-            "classifier_only_automatic": float((d >= 0).mean()),
-            "classifier_only_accuracy": float((d[d >= 0] == y[d >= 0]).mean())
-            if (d >= 0).any()
-            else None,
-        },
-        "cost": {
-            "currency": jc.currency,
-            "per_call": float(np.mean(cost)) if cost else None,
-            "tokens_per_call": float(
-                np.mean([v.tokens_in + v.tokens_out for v in verdicts if v is not None])
+        if "cascade" in r:
+            line += (
+                f"; at {r['expected_wrong_share']:.1%} wrong: automatic "
+                f"{r['cascade_without_judge']['automatic']:.0%} without the judge, "
+                f"{r['cascade']['automatic']:.0%} with it"
             )
-            if cost
-            else None,
-            "per_1000_scored": float(np.mean(cost)) * float(band.mean()) * 1000 if cost else None,
-        },
-    }
-
-
-def _journey(cc: Any, ttype: str) -> str | None:
-    from roi_engine.derive import derive_dimensions
-
-    ctx: dict[str, Any] = {"transaction_type": ttype}
-    derive_dimensions(ctx, cc.derive)
-    return ctx.get("journey")
+        print(line)
+    out = args.models / "judge_metrics.json"
+    out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    print(f"wrote {out}")
 
 
 if __name__ == "__main__":
