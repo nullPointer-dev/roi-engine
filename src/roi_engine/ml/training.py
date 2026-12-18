@@ -11,13 +11,18 @@ The order is the method's guarantee:
    Learning*, section 7.10) then takes the simplest candidate whose paired difference
    from the best is within one standard error of that difference. A cross-encoder
    (feature set D) must beat the best candidate without one by more than one standard
-   error to be considered at all, because it costs memory and time at scoring.
+   error to be considered at all, because it costs memory and time at scoring. (Sets
+   AX and D carry it.)
 3. Fit the chosen model, and its text-only twin, on the first draw's training split.
-4. On the **calibration split**, per industry: Platt scaling with the label noise
-   inside the likelihood, so it gives the clean probability without clipping; shift
-   to the expected wrong share, and choose the
-   thresholds on those out-of-fold scores against the true labels (the audited
-   sample's part), weighted to the expected share.
+4. **Cross-fitted calibration**, per industry, on a pool of scores no model trained on
+   the scored template produced: out-of-fold scores on the training split (the 5
+   template folds) and the final model's scores on the calibration split, so 80% of
+   the templates instead of 20%. A correct reply worded far from its question is rare
+   among templates; with 20% of them the calibrator often never sees one, and then
+   underrates how many correct replies score high. Platt scaling with the label noise
+   inside the likelihood gives the clean probability without clipping; shift to the
+   expected wrong share, and choose the thresholds on the pool's out-of-fold scores
+   against the true labels (the audited sample's part), weighted to the expected share.
 5. Score the **test split once**, at the end, against its true labels and at each
    industry's expected wrong share, with cluster-bootstrap intervals.
 """
@@ -25,7 +30,6 @@ The order is the method's guarantee:
 from __future__ import annotations
 
 import hashlib
-import json
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -38,6 +42,7 @@ from roi_engine.ml.evaluation import (
     brier,
     cascade,
     decisions,
+    leanings,
     per_class,
     pr_auc,
     precision_at_share,
@@ -179,8 +184,8 @@ def one_se_choice(
     """The simplest candidate within one standard error of the best (paired folds).
 
     Returns the choice; each candidate's mean, standard error, paired difference from
-    the best and that difference's standard error; and, if cross-encoder candidates
-    were set aside, why."""
+    the best and that difference's standard error; and, when there are candidates with
+    and without the cross-encoder, how the best of each compared."""
     import numpy as np
 
     by_name = {c.name: c for c in pool}
@@ -199,12 +204,15 @@ def one_se_choice(
         best_d = max(with_d, key=lambda n: arr[n].mean())
         best_plain = max(without_d, key=lambda n: arr[n].mean())
         gain, se = paired(best_d, best_plain)
+        note = (
+            f"the cross-encoder's best ({best_d}) beats the best without it "
+            f"({best_plain}) by {gain:+.4f}"
+        )
         if gain <= se:
             eligible = without_d
-            note = (
-                f"the cross-encoder's best ({best_d}) beats the best without it "
-                f"({best_plain}) by {gain:+.4f}, within one standard error ({se:.4f})"
-            )
+            note += f", within one standard error ({se:.4f}): set aside"
+        else:
+            note += f", more than one standard error ({se:.4f}): kept"
     best = max(eligible, key=lambda n: arr[n].mean())
     stats: dict[str, dict[str, float]] = {}
     for n, v in arr.items():
@@ -298,17 +306,19 @@ def train(
         twin = best.text_only().fit(draws[0].rows, draws[0].y, encode)
     fit_seconds = time.perf_counter() - started
 
-    # 4. per industry: calibration, the prior, and thresholds, on the calibration split
+    # 4. per industry: cross-fitted calibration, the prior, and thresholds
+    pool_ex, pool_raw = _calibration_pool(best, draws[0], cal_ex, model, encode)
     per_industry: dict[str, IndustryModel] = {}
     cal_report: dict[str, Any] = {}
     for name in industries:
-        ex = [e for e in cal_ex if e.industry == name]
+        idx = [i for i, e in enumerate(pool_ex) if e.industry == name]
+        ex = [pool_ex[i] for i in idx]
         if len({e.label for e in ex}) < 2:
-            log(f"  {name}: calibration split lacks a class; skipped")
+            log(f"  {name}: calibration pool lacks a class; skipped")
             continue
         noisy = _set(ex)
         truth = _set(ex, truth=True).y
-        raw = model.score(noisy.rows, encode)
+        raw = pool_raw[idx]
         ml = configs[name].classification.ml
         noise, prior = ml.corpus.label_noise, ml.expected_wrong_share
         # p_clean, out of fold, from a calibrator with the label noise inside it
@@ -323,6 +333,10 @@ def train(
         per_industry[name] = IndustryModel(calibrator, t, ml.features, noise, prior)
         cal_report[name] = {
             "examples": len(ex),
+            "pool": {
+                split: sum(e.split == split for e in ex) for split in ("train", "calibration")
+            },
+            "templates": len(set(noisy.groups)),
             "calibration": calibrator.method,
             "a": calibrator.fitted[0],
             "b": calibrator.fitted[1],
@@ -342,17 +356,15 @@ def train(
             "min_precision": ml.min_precision,
         }
 
-    digest = hashlib.sha256(
-        json.dumps([(e.industry, e.request, e.reply, e.label) for e in examples]).encode()
-    ).hexdigest()[:8]
     wrong_model = WrongModel(
-        version=f"{best.kind}{best.features if best.kind != 'rules_only' else ''}-{digest}",
+        version="",
         model=model,
         text_only=twin,
         industries=per_industry,
         embedding=embedding if best.kind != "rules_only" else None,
         cross=cross if best.needs_cross else None,
     )
+    wrong_model.version = model_version(best, wrong_model)
 
     # 5. the test split, once
     test_report = evaluate_test(wrong_model, test_ex, configs, encode, bootstrap_n)
@@ -379,6 +391,56 @@ def train(
         "test": test_report,
     }
     return Trained(wrong_model, report)
+
+
+def model_version(best: Candidate, model: WrongModel) -> str:
+    """The learner and feature set, then a hash of everything fitted (the model, its
+    twin, and each industry's calibrator and thresholds): a retrain that changes any of
+    them changes the version, so receipts and Review can tell models apart."""
+    import joblib
+
+    fitted = (
+        best.name,
+        model.model.fitted,
+        model.text_only.fitted if model.text_only is not None else None,
+        {
+            n: (im.calibrator.method, im.calibrator.fitted, im.thresholds, im.prior)
+            for n, im in sorted(model.industries.items())
+        },
+    )
+    features = best.features if best.kind != "rules_only" else ""
+    return f"{best.kind}{features}-{joblib.hash(fitted)[:8]}"
+
+
+def _calibration_pool(
+    best: Candidate,
+    train: _Set,
+    cal_ex: Sequence[Example],
+    model: Candidate,
+    encode: Encoder | None,
+) -> tuple[list[Example], Any]:
+    """The examples and raw scores calibration fits on: each training example scored by
+    a copy of the chosen candidate fitted without its fold (the corpus's template folds,
+    so without its templates), and each calibration example by the final model."""
+    import numpy as np
+
+    folds = np.array([_fold_of(e, g) for e, g in zip(train.examples, train.groups, strict=True)])
+    raw = np.zeros(len(train.examples))
+    for k in range(FOLDS):
+        held = np.flatnonzero(folds == k)
+        fit = np.flatnonzero(folds != k)
+        if not len(held):
+            continue
+        copy = Candidate(
+            best.kind, dict(best.params), best.behaviour, list(best.industries), best.features
+        )
+        copy.fit(train.rows.take(fit.tolist()), train.y[fit], encode)
+        raw[held] = copy.score(train.rows.take(held.tolist()), encode)
+    cal = _set(cal_ex)
+    return (
+        list(train.examples) + list(cal_ex),
+        np.concatenate([raw, np.asarray(model.score(cal.rows, encode), dtype=float)]),
+    )
 
 
 def evaluate_test(
@@ -416,7 +478,7 @@ def evaluate_test(
         )
         y = data.y
         w = prior_weights(y, im.prior)
-        pred = (p >= t.lean).astype(int)
+        pred = leanings(p, twin_p, t)
         guard_blocked = 0
         if twin_p is not None:
             plain = decisions(p, None, t)

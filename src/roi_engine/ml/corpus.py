@@ -7,10 +7,14 @@ thousand examples per industry (`classification.ml.corpus.size`), built from:
 - **success**: when the question and answer pools are index-aligned (the same
   length: answer i answers question i), a question with its own answer, with the same
   order number or product in both;
-- **wrong**, half and half where both exist: an off-topic reply from the type's
-  labelled wrong recipe, or a reply written for another transaction type. (Not the
-  same type's answer to another question: answers within a type are often
-  interchangeable, so that label would often be wrong itself.)
+- **wrong**: whatever the config's labelled wrong recipes reply with, an off-topic reply
+  or a reply written for another transaction type (intent confusion), which gets its own
+  order, amount or day, as the simulator gives it.
+
+Both classes are drawn by the recipes' weight in traffic (the type's share times the
+recipe's weight within the type), so each kind of reply is as common in the corpus as
+in traffic, within its class. (The corpus used to add another type's answer for every
+pair of types, half of all wrong examples, which traffic never produced.)
 
 Requests get light retyping and replies paraphrase noise (synonyms, filler, word
 order, typos), and `label_noise` of the labels are flipped, as real labels are.
@@ -122,7 +126,11 @@ class _Pair:
     request_pool: str
     reply_pool: str
     label: str
+    """success, wrong (off-topic), or wrong:other (another type's answer)."""
     recipe: Recipe
+    weight: float
+    """How often traffic produces it: the type's share times the recipe's weight
+    within the type."""
 
 
 def text_pool(recipe: Recipe, reply_field: str | None) -> str | None:
@@ -133,32 +141,27 @@ def text_pool(recipe: Recipe, reply_field: str | None) -> str | None:
 
 
 def pairs(cfg: IndustryConfig) -> list[_Pair]:
-    """(request pool, reply pool, label) combinations the config's recipes support."""
+    """(request pool, reply pool, label, weight) for each labelled recipe with a request
+    and a reply. A wrong recipe that replies from another type's answers is
+    `wrong:other`."""
     sim = cfg.simulation
     if sim is None:
         return []
     reply_field = cfg.signals.ml_text
+    aligned = aligned_answers(sim, reply_field)
     found: list[_Pair] = []
-    success_pools: dict[str, tuple[str, Recipe]] = {}
     for ttype, spec in sim.types.items():
+        total = sum(r.weight for r in spec.recipes.values())
         for recipe in spec.recipes.values():
             pool = text_pool(recipe, reply_field)
             if recipe.label is None or recipe.turns is None or pool is None:
                 continue
-            found.append(_Pair(ttype, recipe.turns.pool, pool, recipe.label, recipe))
-            if recipe.label == "success":
-                success_pools.setdefault(ttype, (pool, recipe))
-    wrong_recipe = next((p.recipe for p in found if p.label == "wrong"), None)
-    if wrong_recipe is None:
-        return found
-    # A reply written for another type answers a different question: wrong here. (The
-    # same type's answer to another question is not used: answers within a type are
-    # often interchangeable, "order X arrives Friday" fits most status questions, so
-    # calling it wrong would be a wrong label.)
-    for p in [p for p in found if p.label == "success"]:
-        for other, (pool, _) in success_pools.items():
-            if other != p.ttype and pool != p.reply_pool:
-                found.append(_Pair(p.ttype, p.request_pool, pool, "wrong:other", wrong_recipe))
+            label: str = recipe.label
+            own = aligned.get(recipe.turns.pool)
+            if label == "wrong" and pool in aligned.values() and pool != own:
+                label = "wrong:other"
+            weight = spec.share * recipe.weight / total if total else 0.0
+            found.append(_Pair(ttype, recipe.turns.pool, pool, label, recipe, weight))
     return found
 
 
@@ -219,7 +222,6 @@ def _draw(
     assert sim is not None
     spec = cfg.classification.ml.corpus
     features = cfg.classification.ml.features
-    shares = {t: s.share for t, s in sim.types.items()}
     out: list[Example] = []
     for k in range(count):
         # Each example draws from its own stream, so editing one template changes only
@@ -235,12 +237,8 @@ def _draw(
         ]
         if not candidates:
             continue
-        if want_wrong:  # each kind of wrong reply equally often
-            kinds = {p.label for p in candidates}
-            kind = rng.choice(sorted(kinds))
-            candidates = [p for p in candidates if p.label == kind]
-        weights = [shares.get(p.ttype, 1.0) for p in candidates]
-        pair = rng.choices(candidates, weights=weights)[0]
+        # every kind of reply as often as traffic produces it, within its class
+        pair = rng.choices(candidates, weights=[p.weight for p in candidates])[0]
         qi = rng.choice(where[pair.request_pool])
         paired = aligned.get(pair.request_pool) == pair.reply_pool
         # A paired success answers its own question; anything else draws a reply.

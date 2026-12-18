@@ -31,8 +31,11 @@ def run(script: str, *args: str, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_the_sample_is_full_batches_of_one_journey_from_the_frozen_split():
+    from judge_data import test_splits
+
     sample = json.loads((ROOT / "models" / "judge_sample.json").read_text())
     frozen = json.loads((ROOT / "models" / "test_split.json").read_text())
+    splits = test_splits(ROOT / "configs")
     for name, s in sample.items():
         assert len(s["items"]) == 120 and s["fingerprint"] == frozen[name]["fingerprint"]
         per_journey: dict[str, int] = {}
@@ -40,9 +43,14 @@ def test_the_sample_is_full_batches_of_one_journey_from_the_frozen_split():
             per_journey[row["journey"]] = per_journey.get(row["journey"], 0) + 1
         assert all(n % s["batch_size"] == 0 for n in per_journey.values())
         # each journey is split as evenly as its count allows between wrong and success
+        # (a journey whose types have no wrong recipe has no wrong replies to sample)
+        split = splits[name]
         for journey, n in per_journey.items():
             wrong = sum(r["true_label"] == "wrong" for r in s["items"] if r["journey"] == journey)
-            assert wrong in (n // 2, (n + 1) // 2)
+            have = sum(
+                e.true_label == "wrong" for e in split.examples if split.journey(e) == journey
+            )
+            assert wrong == min(n // 2, have) or (have > n // 2 and wrong == (n + 1) // 2)
 
 
 def test_cached_items_are_never_asked_again(models: Path):

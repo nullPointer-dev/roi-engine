@@ -134,6 +134,23 @@ def decisions(p: Any, twin: Any | None, t: Thresholds) -> Any:
     return out
 
 
+def leanings(p: Any, twin: Any | None, t: Thresholds) -> Any:
+    """1 where the classifier's outcome is wrong (an automatic call or a leaning in the
+    band), else 0. In the band it leans by expected cost (`t.lean`), except when the
+    guard blocked an automatic call: behaviour never decides alone, so it then leans the
+    way the text alone points."""
+    import numpy as np
+
+    p = np.asarray(p, dtype=float)
+    out = (p >= t.lean).astype(int)
+    if twin is None:
+        return out
+    text_wrong = np.asarray(twin, dtype=float) >= 0.5
+    blocked = ((p >= t.hi) & t.automatic_wrong & ~text_wrong) | ((p < t.lo) & text_wrong)
+    out[blocked] = text_wrong[blocked].astype(int)
+    return out
+
+
 def cascade(y: Any, d: Any, costs: Costs, w: Any = None) -> dict[str, Any]:
     """What the automatic calls get right and wrong, and the money their mistakes
     misattribute (each mistake swaps a success's value for a penalty or back). With

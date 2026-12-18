@@ -1,28 +1,28 @@
 {
   "chatbot": {
     "examples": 600,
-    "fingerprint": "3b99bb123cb5be92",
+    "fingerprint": "624ee41b153403fa",
     "reply_templates": 26,
     "request_templates": 16,
     "wrong": 300
   },
   "ecommerce": {
     "examples": 600,
-    "fingerprint": "20b376b5fd477401",
+    "fingerprint": "35fb3098fa48047d",
     "reply_templates": 23,
     "request_templates": 11,
     "wrong": 300
   },
   "hospital_admin": {
     "examples": 600,
-    "fingerprint": "1d8ca4d719a3b30d",
+    "fingerprint": "9b5e616e54bb7587",
     "reply_templates": 23,
     "request_templates": 17,
     "wrong": 300
   },
   "voice_agent": {
     "examples": 600,
-    "fingerprint": "d40b974ba5ec700e",
+    "fingerprint": "d2588d3a84454046",
     "reply_templates": 22,
     "request_templates": 16,
     "wrong": 300

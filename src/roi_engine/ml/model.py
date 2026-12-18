@@ -9,16 +9,16 @@ thresholded per industry from the config's own economics.
 - the industry, one-hot, so a small industry borrows strength from the others.
 
 **Candidates**, compared by grouped cross-validation (groups are reply templates) on
-the training split only, by PR-AUC with "wrong" as the positive class:
-- `rules_only`: no learning, the share of behaviour flags raised (what a rule could do);
-- `tfidf_lr`: TF-IDF of the request and reply with logistic regression;
-- `embedding_lr`: the features above, standardised, L2-regularised logistic regression;
-- `gbm`: histogram gradient boosting on the same features.
+the training split only, by PR-AUC with "wrong" as the positive class: behaviour rules
+as a reference, and L2-regularised logistic regression and gradient boosting on each
+feature set in `FEATURE_SETS` (see `candidates`).
 
-**Calibration**, per industry, on the calibration split: isotonic or Platt, whichever
-has the lower Brier score in cross-validation there.
+**Calibration**, per industry: Platt scaling with the label noise modelled
+(`noisy_platt`), fitted on scores no model trained on the scored template produced
+(cross-fitting): out-of-fold scores on the training templates, plus the final model's
+scores on the calibration split. So it sees 80% of the templates, not 20%.
 
-**Thresholds**, per industry, on the calibration split's out-of-fold calibrated scores:
+**Thresholds**, per industry, on that pool's out-of-fold calibrated scores:
 call it wrong at or above `hi`, success below `lo`, and send the band between to the
 judge. They minimise expected cost in the config's own money:
 - calling a good reply wrong misstates net return by (value of success - value of wrong);
@@ -89,12 +89,19 @@ def make_rows(items: Sequence[tuple[str, str | None, str, Mapping[str, float]]])
     )
 
 
-FEATURE_SETS = ("A", "B", "D", "C")
+FEATURE_SETS = ("A", "AX", "B", "D", "C")
 """Feature sets, simplest first:
 - A: cosine of the request and reply embeddings, behaviour, industry;
+- AX: A plus a cross-encoder's relevance score for the pair: one more column, which
+  reads whether the reply answers the request even when it shares few words with it;
 - B: A plus |u - v| and u * v, the matching features of InferSent (Conneau et al. 2017);
-- D: B plus a cross-encoder's relevance score for the pair;
-- C: B plus the raw embeddings u and v."""
+- D: B plus the cross-encoder's score;
+- C: B plus the raw embeddings u and v.
+Logistic regression standardises every column (the cross-encoder's score included);
+boosting does not need it."""
+
+CROSS_SETS = ("AX", "D")
+"""Feature sets that need the cross-encoder."""
 
 CrossScorer = Callable[[list[tuple[str, str]]], Any]
 """(request, reply) pairs in, one relevance score each out."""
@@ -107,7 +114,7 @@ def embedding_matrix(
     behaviour: bool = True,
     features: str = "C",
 ) -> Any:
-    """The feature matrix for one feature set. A cross-encoder (set D) is read from the
+    """The feature matrix for one feature set. A cross-encoder (sets AX and D) is read from the
     encoder's `cross` attribute, so one object carries every scorer a model needs."""
     import numpy as np
 
@@ -126,10 +133,10 @@ def embedding_matrix(
         parts += [np.abs(req - rep), req * rep]
     if features == "C":
         parts += [req, rep]
-    if features == "D":
+    if features in CROSS_SETS:
         cross: CrossScorer | None = getattr(encode, "cross", None)
         if cross is None:
-            raise ValueError("feature set D needs a cross-encoder")
+            raise ValueError(f"feature set {features} needs a cross-encoder")
         scores = np.asarray(cross(list(zip(rows.request, rows.reply, strict=True))), dtype=float)
         scores[empty] = 0.0
         parts.append(scores.reshape(-1, 1))
@@ -138,7 +145,7 @@ def embedding_matrix(
 
 class Scorers:
     """The text encoder a model reads, callable like an Encoder, and, when a model's
-    features need one (set D), a cross-encoder as `.cross`. The cross-encoder loads on
+    features need one (sets AX and D), a cross-encoder as `.cross`. The cross-encoder loads on
     first use and caches its scores by pair, as the encoder caches vectors by text."""
 
     def __init__(self, encode: Encoder, cross_model: str | None = None) -> None:
@@ -189,11 +196,11 @@ class Candidate:
 
     @property
     def needs_cross(self) -> bool:
-        return self.kind != "rules_only" and self.features == "D"
+        return self.kind != "rules_only" and self.features in CROSS_SETS
 
     def simplicity(self) -> tuple[Any, ...]:
         """Sort key, simplest first, for the one-standard-error rule: feature set
-        A < B < D < C, logistic regression before boosting, then stronger regularisation
+        A < AX < B < D < C, logistic regression before boosting, then stronger regularisation
         (smaller C), fewer leaves and fewer iterations."""
         if self.kind == "rules_only":
             return (-1,)
@@ -601,7 +608,7 @@ class WrongModel:
     embedding: str | None
     """The embedding model the features need, or None (rules)."""
     cross: str | None = None
-    """The cross-encoder the features need (feature set D), or None."""
+    """The cross-encoder the features need (feature sets AX and D), or None."""
 
     def raw(self, rows: Rows, encode: Encoder | None) -> tuple[Any, Any]:
         """(uncalibrated score, text-only twin's score or None)."""
@@ -678,8 +685,8 @@ class ModelClassifier:
                 twin_adjusted[idx] = np.asarray(twin)[idx]
         for i, key in enumerate(keys):
             t = self.model.industries[key[0]].thresholds
-            text_leans_wrong = None if twin is None else bool(twin_adjusted[i] >= 0.5)
-            self._cache[key] = self._prediction(float(adjusted[i]), text_leans_wrong, t)
+            text_p = None if twin is None else float(twin_adjusted[i])
+            self._cache[key] = self._prediction(float(adjusted[i]), text_p, t)
 
     def predict(self, text: str, ctx: Mapping[str, Any]) -> Prediction | None:
         key = self._key(text, ctx)
@@ -689,24 +696,45 @@ class ModelClassifier:
             self.prepare([(text, ctx)])
         return self._cache[key]
 
-    def _prediction(self, p: float, text_wrong: bool | None, t: Thresholds) -> Prediction:
-        """`p` is p', the chance in traffic. In the band the classifier leans by
-        expected cost (t.lean), not by 0.5."""
-        leans_wrong = p >= t.lean
-        outcome = Outcome.WRONG if leans_wrong else Outcome.SUCCESS
-        decided = (p >= t.hi and text_wrong is not False) or (p < t.lo and text_wrong is not True)
+    def _prediction(self, p: float, text_p: float | None, t: Thresholds) -> Prediction:
+        """`p` is p', the chance in traffic; `text_p` the text-only twin's probability at
+        the balanced prior. In the band the classifier leans by expected cost (t.lean),
+        not by 0.5. When the guard blocks an automatic call (behaviour pulled the score
+        across a threshold the text alone does not cross), it leans the way the text
+        points: behaviour never decides alone, and a leaning is booked in ROI."""
+        text_wrong = None if text_p is None else text_p >= 0.5
+        wants_wrong = p >= t.hi and t.automatic_wrong
+        blocked = (wants_wrong and text_wrong is False) or (p < t.lo and text_wrong is True)
+        decided = (wants_wrong or p < t.lo) and not blocked
         why = f"the classifier puts the chance the reply is wrong at {p:.2f}"
-        if decided:
-            edge = f"it calls wrong from {t.hi:.2f}" if leans_wrong else f"success below {t.lo:.2f}"
-            reason = f"{why} ({edge})"
-        elif t.lo <= p < t.hi or (p >= t.hi and not t.automatic_wrong):
-            upper = f"{t.hi:.2f}" if t.automatic_wrong else "1 (no automatic wrong calls)"
-            reason = f"{why}, between {t.lo:.2f} and {upper}"
+        if blocked:
+            assert text_p is not None
+            assert text_wrong is not None
+            leans_wrong = text_wrong
+            text_side = text_p if leans_wrong else 1 - text_p
+            which = "wrong" if leans_wrong else "a success"
+            reason = (
+                f"{why}, but behaviour pulled it across; the text alone reads it as "
+                f"{which} ({text_side:.2f}), so it leans that way"
+            )
+            confidence = text_side
         else:
-            reason = f"{why}, but the text alone leans the other way"
+            leans_wrong = p >= t.lean
+            confidence = p if leans_wrong else 1 - p
+            if decided:
+                edge = (
+                    f"it calls wrong from {t.hi:.2f}"
+                    if leans_wrong
+                    else f"success below {t.lo:.2f}"
+                )
+                reason = f"{why} ({edge})"
+            else:
+                upper = f"{t.hi:.2f}" if t.automatic_wrong else "1 (no automatic wrong calls)"
+                reason = f"{why}, between {t.lo:.2f} and {upper}"
+        outcome = Outcome.WRONG if leans_wrong else Outcome.SUCCESS
         return Prediction(
             outcome,  # type: ignore[arg-type]
-            round(p if leans_wrong else 1 - p, 4),
+            round(confidence, 4),
             reason,
             decided=decided,
             p_wrong=round(p, 4),
@@ -735,5 +763,5 @@ def load(folder: Path, encode: Encoder | None) -> ModelClassifier | None:
     model: WrongModel = joblib.load(path)
     cross = getattr(model, "cross", None)
     if cross is not None and encode is not None and getattr(encode, "cross", None) is None:
-        encode = Scorers(encode, cross)  # feature set D: the cross-encoder loads on first use
+        encode = Scorers(encode, cross)  # sets AX and D: the cross-encoder loads on first use
     return ModelClassifier(model, encode, ModelStamp(model.version, file_hash(path)))

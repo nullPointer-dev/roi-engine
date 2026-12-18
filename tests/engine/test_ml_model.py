@@ -20,7 +20,14 @@ from roi_engine.ml.corpus import (
     splits_of,
     template_splits,
 )
-from roi_engine.ml.evaluation import bootstrap, cascade, decisions, per_class, reliability
+from roi_engine.ml.evaluation import (
+    bootstrap,
+    cascade,
+    decisions,
+    leanings,
+    per_class,
+    reliability,
+)
 from roi_engine.ml.model import (
     Candidate,
     IndustryModel,
@@ -29,6 +36,7 @@ from roi_engine.ml.model import (
     WrongModel,
     choose_thresholds,
     costs_of,
+    embedding_matrix,
     make_rows,
 )
 from roi_engine.models import ModelStamp, Outcome
@@ -72,6 +80,7 @@ simulation:
       recipes:
         ok: {{weight: 9, turns: {{pool: q_track}}, signals: {{reply: {{text: a_track}}, upset: {{chance: 0.05}}, again: {{chance: 0.1}}}}, label: success}}
         bad: {{weight: 1, turns: {{pool: q_track}}, signals: {{reply: {{text: offtopic}}, upset: {{chance: 0.5}}, again: {{chance: 0.4}}}}, label: wrong}}
+        confused: {{weight: 1, turns: {{pool: q_track}}, signals: {{reply: {{text: a_login}}, upset: {{chance: 0.5}}, again: {{chance: 0.4}}}}, label: wrong}}
     login:
       share: 0.4
       recipes:
@@ -137,9 +146,14 @@ def test_the_corpus_is_balanced_noisy_and_split_by_template(made_up):
         seen.setdefault(e.reply_template, set()).add(e.split)
     assert all(len(s) == 1 for s in seen.values())
     assert {e.split for e in ex} == {"train", "calibration", "test"}
-    # wrong replies: off-topic ones and replies written for the other type
+    # wrong replies: only what the wrong recipes reply with (off-topic, and the other
+    # type's answer), each about as often as its weight makes it in traffic (1 and 1)
     wrong_pools = Counter(e.reply_template.split("#")[0] for e in ex if e.true_label == "wrong")
-    assert set(wrong_pools) == {"offtopic", "a_login", "a_track"}
+    assert set(wrong_pools) == {"offtopic", "a_login"}
+    assert 0.4 < wrong_pools["a_login"] / wrong_pools.total() < 0.6
+    # successes by type in traffic's proportions: 0.6 x 9/11 against 0.4 x 9/9
+    ok_types = Counter(e.transaction_type for e in ex if e.true_label == "success")
+    assert abs(ok_types["track"] / ok_types.total() - 0.6 * 9 / 11 / (0.6 * 9 / 11 + 0.4)) < 0.07
     # never this type's own answers as a wrong reply: within a type they are interchangeable
     assert not any(
         e.true_label == "wrong" and e.reply_template.startswith(f"a_{e.transaction_type}#")
@@ -293,12 +307,37 @@ def test_the_one_standard_error_rule_takes_the_simplest_close_candidate():
     gap = stats[simple.name]
     assert 0 < gap["diff_from_best"] <= gap["diff_se"]  # behind the best, within one SE
     assert chosen.name == simple.name  # so the simplest is chosen
-    assert note is not None and "cross-encoder" in note  # D did not clear one SE
+    assert note is not None and "set aside" in note  # D did not clear one SE
     assert stats[rich.name]["diff_from_best"] == 0.0
     # a clear winner is kept even though it is more complex
     scores[rich.name] = list(base + 0.05)
     chosen2, _, _ = one_se_choice(scores, [simple, rich, cross])
     assert chosen2.name == rich.name
+    # A+X (A with the cross-encoder's score) is held to the same bar, and kept when it
+    # clears it: it is simpler than any B, C or D candidate
+    ax = Candidate("lr", {"C": 1.0}, industries=ind, features="AX")
+    assert ax.needs_cross and simple.simplicity() < ax.simplicity() < rich.simplicity()
+    scores[ax.name] = list(base + 0.09 + swing / 4)
+    chosen3, _, note3 = one_se_choice(scores, [simple, rich, cross, ax])
+    assert chosen3.name == ax.name and note3 is not None and "kept" in note3
+
+
+def test_feature_set_ax_is_a_plus_the_cross_encoders_score():
+    rows = make_rows([("x", "where is my parcel", "it arrives friday", {}), ("x", None, "hi", {})])
+
+    class WithCross:
+        def __call__(self, texts):
+            return encode(texts)
+
+        def cross(self, pairs):
+            return np.array([7.0 if q else 3.0 for q, _ in pairs])
+
+    a = embedding_matrix(rows, WithCross(), ["x"], features="A")
+    ax = embedding_matrix(rows, WithCross(), ["x"], features="AX")
+    assert ax.shape[1] == a.shape[1] + 1
+    assert np.allclose(ax[:, :-1], a) and ax[:, -1].tolist() == [7.0, 0.0]  # no request: 0
+    with pytest.raises(ValueError, match="AX needs a cross-encoder"):
+        embedding_matrix(rows, encode, ["x"], features="AX")
 
 
 def test_thresholds_follow_the_economics_and_respect_precision():
@@ -362,15 +401,31 @@ def classifier(full: dict[str, float], text: dict[str, float]) -> ModelClassifie
 
 def test_behaviour_alone_never_decides():
     clf = classifier(
-        full={"clear wrong": 0.9, "pushed by behaviour": 0.9, "clear ok": 0.1, "middle": 0.5},
-        text={"clear wrong": 0.8, "pushed by behaviour": 0.2, "clear ok": 0.1, "middle": 0.5},
+        full={
+            "clear wrong": 0.9,
+            "pushed by behaviour": 0.9,
+            "calmed by behaviour": 0.1,
+            "clear ok": 0.1,
+            "middle": 0.5,
+        },
+        text={
+            "clear wrong": 0.8,
+            "pushed by behaviour": 0.2,
+            "calmed by behaviour": 0.7,
+            "clear ok": 0.1,
+            "middle": 0.5,
+        },
     )
     ctx = {"industry": "alpha", "asked": ["where is it"]}
     wrong = clf.predict("clear wrong", ctx)
     assert wrong.outcome is Outcome.WRONG and wrong.decided and wrong.model.version == "v-test"
+    # the text disagrees: the band, leaning the way the text points, not by p'
     pushed = clf.predict("pushed by behaviour", ctx)
-    assert pushed.outcome is Outcome.WRONG and pushed.decided is False  # the text disagrees: band
-    assert "text alone leans the other way" in pushed.reason
+    assert pushed.outcome is Outcome.SUCCESS and pushed.decided is False
+    assert pushed.p_wrong == 0.9 and pushed.confidence == 0.8
+    assert "the text alone reads it as a success" in pushed.reason
+    calmed = clf.predict("calmed by behaviour", ctx)
+    assert calmed.outcome is Outcome.WRONG and calmed.decided is False
     assert clf.predict("clear ok", ctx).decided is True
     middle = clf.predict("middle", ctx)
     assert middle.decided is False and middle.p_wrong == 0.5
@@ -395,6 +450,10 @@ def test_decisions_need_the_text_only_twin_to_agree():
     twin = np.array([0.8, 0.2, 0.1, 0.9, 0.5])
     assert decisions(p, twin, t).tolist() == [1, -1, 0, -1, -1]
     assert decisions(p, None, t).tolist() == [1, 1, 0, 0, -1]
+    # where the guard blocked a call, the leaning follows the text; elsewhere p' vs lean
+    lean = Thresholds(0.3, 0.7, 0, 1, 0, lean=0.4)
+    assert leanings(p, twin, lean).tolist() == [1, 0, 0, 1, 1]
+    assert leanings(p, None, lean).tolist() == [1, 1, 0, 0, 1]
 
 
 def test_reliability_bins_and_bootstrap_interval():
@@ -463,6 +522,14 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     assert [p["fraction"] for p in r["learning_curve"]] == [0.5, 1.0]
     cal = r["calibration"]["parcels"]
     assert cal["calibration"] == "noisy_platt" and cal["lo"] <= cal["hi"]
+    # cross-fitted: out-of-fold scores on the training templates join the calibration split
+    n_train, n_cal = (sum(e.split == s for e in ex) for s in ("train", "calibration"))
+    assert cal["pool"] == {"train": n_train, "calibration": n_cal}
+    # the version names the learner and hashes what was fitted
+    assert trained.model.version.startswith(chosen["kind"])
+    assert trained.model.version == training.model_version(
+        next(c for c in one_of_each if c.name == r["chosen"]), trained.model
+    )
     lo_p, hi_p = cal["p_clean_range"]
     assert lo_p > 0 and hi_p < 1  # the noise is fitted, not clipped: never saturated
     assert cal["label_noise"] == 0.04 and 0 < cal["lean"] < 1

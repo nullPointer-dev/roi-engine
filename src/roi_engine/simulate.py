@@ -373,7 +373,14 @@ def _transaction(
             signals[name], _ = sample(spec, rng, texts)
         if i == len(steps) - 1:
             for name, spec in recipe.signals.items():
-                value, template = sample(spec, rng, texts, answer)
+                # A reply written for another type (intent confusion) is about another
+                # order or amount: it gets its own fill values, as in the corpus.
+                source = (
+                    _Texts(sim.texts, sim.fills, rng)
+                    if _other_type(spec, recipe, answers)
+                    else texts
+                )
+                value, template = sample(spec, rng, source, answer)
                 signals[name] = value
                 if recipe.label and name == names.text and template:
                     label = {
@@ -401,6 +408,14 @@ def _transaction(
         )
         ts += timedelta(minutes=rng.uniform(*sim.gap_minutes))
     return events, label
+
+
+def _other_type(spec: Dist, recipe: Recipe, answers: Mapping[str, str] | None) -> bool:
+    """Whether a text signal replies from another question pool's aligned answers."""
+    if not isinstance(spec, dict) or "text" not in spec or not answers:
+        return False
+    own = answers.get(recipe.turns.pool) if recipe.turns is not None else None
+    return str(spec["text"]) in answers.values() and str(spec["text"]) != own
 
 
 # ---------------------------------------------------------------- bills
