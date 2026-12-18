@@ -325,6 +325,13 @@ def seed_cmd(
     days: Annotated[int, typer.Option()] = 90,
     seed: Annotated[int, typer.Option(help="Random seed: the same seed gives the same data.")] = 7,
     if_empty: Annotated[bool, typer.Option(help="Do nothing if events already exist.")] = False,
+    if_stale: Annotated[
+        bool,
+        typer.Option(
+            help="Do nothing if the data was built from the same configs, model, judge "
+            "answers, scale and end date; otherwise wipe it and seed again."
+        ),
+    ] = False,
     labelled: Annotated[Path, typer.Option(help="Where to write the labelled reply set.")] = Path(
         "data/labelled.jsonl"
     ),
@@ -347,6 +354,7 @@ def seed_cmd(
                 days=days,
                 seed_value=seed,
                 if_empty=if_empty,
+                if_stale=if_stale,
                 labelled_path=labelled,
                 industries=industry,
                 end_date=date.fromisoformat(end) if end else get_settings().demo_end_date,
@@ -354,8 +362,13 @@ def seed_cmd(
         except ConfigError as exc:
             _fail(exc.render())
     if summary.skipped:
-        typer.echo("events already exist: demo data not generated (configs loaded)")
+        if if_stale:
+            typer.echo("demo data is up to date with its fingerprint: not regenerated")
+        else:
+            typer.echo("events already exist: demo data not generated (configs loaded)")
         return
+    if summary.rebuilt:
+        typer.echo("the demo data was stale, so it was wiped and seeded again")
     per = ", ".join(f"{k} {v:,}" for k, v in summary.industries.items())
     typer.echo(f"seeded {sum(summary.industries.values()):,} transactions ({per})")
     typer.echo(

@@ -84,3 +84,59 @@ def test_generate_data_script_writes_files(tmp_path: Path, monkeypatch: pytest.M
     assert (out / "chatbot.jsonl").exists() and (out / "supply_chain.actuals.json").exists()
     first = json.loads((out / "ecommerce.jsonl").read_text().splitlines()[0])
     assert first["industry"] == "ecommerce" and "signals" in first
+
+
+def _small_config_dir(db: Session, tmp_path: Path) -> Path:
+    """The shared libraries and one process industry, copied so a test can edit them,
+    on an empty database (the fixture loads every config)."""
+    import shutil
+
+    from roi_api.services import fingerprint
+
+    fingerprint.wipe(db)
+    root = tmp_path / "configs"
+    shutil.copytree(ROOT / "configs" / "_shared", root / "_shared")
+    shutil.copytree(ROOT / "configs" / "insurance_claims", root / "insurance_claims")
+    return root
+
+
+def test_if_stale_reseeds_when_a_config_file_changes(db: Session, tmp_path: Path):
+    from roi_api.services import fingerprint
+
+    configs = _small_config_dir(db, tmp_path)
+
+    def run():
+        return seed(db, config_dir=configs, scale=0.05, days=3, end_date=LAST_DAY, if_stale=True)
+
+    first = run()
+    assert not first.skipped and first.industries
+    stored = fingerprint.stored(db)
+    assert stored is not None and stored["seed_code"] == fingerprint.SEED_CODE_VERSION
+    assert stored["demo_end_date"] == LAST_DAY.isoformat() and stored["days"] == 3
+    events = count(db, EventRow.event_id)
+
+    assert run().skipped  # same files, same settings: nothing to do
+    assert count(db, EventRow.event_id) == events
+
+    path = configs / "insurance_claims" / "v1.yaml"
+    path.write_text(path.read_text() + "\n# an edit to a published file\n")
+    again = run()
+    assert again.rebuilt and not again.skipped
+    assert count(db, EventRow.event_id) == events  # wiped first: nothing counted twice
+    current = db.scalar(select(func.count(ResultRow.id)).where(ResultRow.is_current))
+    assert current == count(db, TransactionRow.transaction_id)
+    assert fingerprint.stored(db)["configs"] != stored["configs"]
+
+
+def test_if_stale_reseeds_when_the_scale_changes(db: Session, tmp_path: Path):
+    configs = _small_config_dir(db, tmp_path)
+    seed(db, config_dir=configs, scale=0.05, days=3, end_date=LAST_DAY, if_stale=True)
+    bigger = seed(db, config_dir=configs, scale=0.1, days=3, end_date=LAST_DAY, if_stale=True)
+    assert bigger.rebuilt and not bigger.skipped
+
+
+def test_a_partial_seed_leaves_no_fingerprint(db: Session):
+    from roi_api.services import fingerprint
+
+    seed(db, config_dir=ROOT / "configs", scale=0.05, days=3, industries=["ecommerce"])
+    assert fingerprint.stored(db) is None

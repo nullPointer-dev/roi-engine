@@ -279,6 +279,17 @@ class IngestCounterRow(Base):
     duplicates: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class MetaRow(Base):
+    """Facts about the database itself, by key. `seed_fingerprint` records what the
+    demo data was built from, so a stale seed can be found and rebuilt."""
+
+    __tablename__ = "meta"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict[str, Any]] = mapped_column(Json)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
 def table(model: type[Base]) -> Table:
     """The Core table behind a model: bulk inserts through it batch rows into
     multi-row VALUES statements instead of the ORM's per-row path."""

@@ -482,3 +482,7 @@ Ranked by grouped cross-validation, TF-IDF fell from 0.81 to 0.39 PR-AUC, becaus
 - Calibration runs once per industry, not once per transaction.
 
 The rest is MiniLM itself, about 460 texts a second on one process, over tens of thousands of paraphrased replies that are almost all unique. Trade-off: a fresh `docker compose up`, which seeds into Postgres at start, is now well over two minutes. The deploy work in Part B builds the scored database at image build time, which removes the seed from the start.
+
+## Part B: honest ML, a free-tier judge, deploy
+
+**A seed fingerprint, so the demo data can't go stale.** The audit found localhost:8080 showing "Scored with chatbot config v5" while v8 was live: the Postgres volume outlived the image, and `roi seed --if-empty` skipped because events existed. A seed now stores a fingerprint in a new `meta` table: hashes of the config files, `models/wrong_model.joblib` and `models/judge_cache.jsonl`, plus SEED_SCALE, DEMO_END_DATE, the window's length and `SEED_CODE_VERSION`. `roi seed --if-stale`, which docker-compose now runs, compares it with the files on disk and wipes and re-seeds on any difference. `/health` returns the stored fingerprint and the model version from one row, without loading a model. A partial seed (`--industry`) stores none, as it is not the demo the fingerprint describes. Trade-off: a rebuild wipes everything, including configs published from the UI and review labels, because the database is demo data; a real deployment would migrate rather than re-seed, and would never run `--if-stale`.

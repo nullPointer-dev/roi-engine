@@ -5166,15 +5166,14 @@
     },
     "/health": {
       "get": {
+        "description": "Liveness, plus what the demo data was built from (one row, no model load).",
         "operationId": "health_health_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
+                  "additionalProperties": true,
                   "title": "Response Health Health Get",
                   "type": "object"
                 }

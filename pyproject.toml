@@ -23,7 +23,7 @@ cli = [
     "typer>=0.13",
 ]
 ml = [
-    "scikit-learn>=1.5",
+    "scikit-learn>=1.10",
     "joblib>=1.4",
     "fastembed>=0.10",          # MiniLM on ONNX Runtime, no PyTorch
 ]

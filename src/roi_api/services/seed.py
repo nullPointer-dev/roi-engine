@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from roi_api.db.bulk import bulk_insert
 from roi_api.db.tables import ActualRow, AllocationRow, EventRow, table
+from roi_api.services import fingerprint
 from roi_api.services.configs import DbSource, seed_from_dir
 from roi_api.services.ml import classifier, judge, similarity
 from roi_api.services.scoring import persist
@@ -42,6 +43,8 @@ CHUNK = 5000
 @dataclass(slots=True)
 class SeedSummary:
     skipped: bool = False
+    rebuilt: bool = False
+    """An earlier seed was wiped because its fingerprint no longer matched."""
     configs: list[str] = field(default_factory=list)
     industries: dict[str, int] = field(default_factory=dict)
     """Transactions per industry."""
@@ -95,16 +98,26 @@ def seed(
     seed_value: int = 7,
     end_date: date | None = None,
     if_empty: bool = False,
+    if_stale: bool = False,
     labelled_path: Path | None = None,
     industries: Sequence[str] | None = None,
 ) -> SeedSummary:
     started = time.perf_counter()
     summary = SeedSummary()
+    settings = get_settings()
+    last_day = end_date or settings.demo_end_date
+    wanted = fingerprint.current(config_dir, settings.models_dir, scale, last_day, days)
+    if if_stale:
+        if has_data(session) and not fingerprint.is_stale(fingerprint.stored(session), wanted):
+            summary.skipped = True
+            return summary
+        if has_data(session) or fingerprint.stored(session) is not None:
+            fingerprint.wipe(session)
+            summary.rebuilt = True
     summary.configs = seed_from_dir(session, config_dir)
     if if_empty and has_data(session):
         summary.skipped = True
         return summary
-    last_day = end_date or get_settings().demo_end_date
     versions = DbSource(session).all_published()
     labelled: list[dict[str, Any]] = []
     for industry, vs in sorted(versions.items()):
@@ -197,5 +210,10 @@ def seed(
         labelled_path.parent.mkdir(parents=True, exist_ok=True)
         labelled_path.write_text("".join(json.dumps(row) + "\n" for row in labelled))
         summary.labelled = len(labelled)
+    if industries is None:  # a partial seed is not the demo the fingerprint describes
+        stamp = getattr(classifier(), "stamp", None)
+        fingerprint.save(
+            session, {**wanted, "model_version": stamp.version if stamp is not None else None}
+        )
     summary.seconds = time.perf_counter() - started
     return summary

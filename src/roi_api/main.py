@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncIterator
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 import roi_engine
 from roi_api.db.session import make_engine, session_factory
 from roi_api.routers import configs, costs, ingest, insights, ml, review, roi, transactions
+from roi_api.services import fingerprint
 from roi_api.services import ml as ml_models
 from roi_api.services.configs import ConflictError, NotFoundError
 from roi_api.services.scoring import sweep_idle
@@ -83,8 +85,16 @@ def create_app(
         return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     @app.get("/health", tags=["health"])
-    def health() -> dict[str, str]:
-        return {"status": "ok", "engine": roi_engine.__name__}
+    def health() -> dict[str, Any]:
+        """Liveness, plus what the demo data was built from (one row, no model load)."""
+        with factory() as session:
+            seed = fingerprint.stored(session)
+        return {
+            "status": "ok",
+            "engine": roi_engine.__name__,
+            "model_version": seed.get("model_version") if seed else None,
+            "seed": seed,
+        }
 
     app.include_router(configs.router)
     app.include_router(ingest.router)

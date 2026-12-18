@@ -236,7 +236,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health */
+        /**
+         * Health
+         * @description Liveness, plus what the demo data was built from (one row, no model load).
+         */
         get: operations["health_health_get"];
         put?: never;
         post?: never;
@@ -2293,7 +2296,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: string;
+                        [key: string]: unknown;
                     };
                 };
             };
