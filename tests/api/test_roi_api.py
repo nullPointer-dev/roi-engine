@@ -13,6 +13,7 @@ from roi_api.services.filters import Filters
 from roi_api.services.scoring import load_events
 from roi_engine import Outcome, group, outcome_economics, team_totals
 from roi_engine.pipeline import score_batch
+from tests.conftest import latest_version
 
 _n = itertools.count()
 START = datetime(2026, 11, 2, 6, tzinfo=UTC)  # a Monday
@@ -178,7 +179,9 @@ def test_handling_modes_teams_and_dimensions(client: TestClient, data):
     assert dims["journeys"] == ["account", "orders", "product", "refunds"]
     assert "voice" in dims["channels"] and "support_l2" in dims["teams"]
     assert dims["weeks"] == ["2026-11-02", "2026-11-09"]
-    assert dims["config_versions"] == [9]  # which versions scored these transactions
+    assert dims["config_versions"] == [
+        latest_version("chatbot")
+    ]  # which versions scored these transactions
     assert dims["last_day"] == max(
         r["day"]
         for r in client.get("/transactions", params={"industry": "chatbot", "limit": 500}).json()[

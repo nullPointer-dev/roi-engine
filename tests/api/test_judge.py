@@ -150,6 +150,10 @@ def test_the_judge_answers_only_from_the_cache(tmp_path: Path, cc):
     assert v is not None and v.outcome is Outcome.WRONG and v.confidence == 0.9
     assert (v.model, v.tokens_in, v.tokens_out, v.cost) == ("vendor/second:free", 300, 40, 0.0)
     assert v.reason == "It talks about something else"
+    # an answer from a model the config no longer lists counts as not judged
+    write_cache(tmp_path / "old.jsonl", {key: answer(model="openrouter/free-picked:free")})
+    stale = CachedJudge([tmp_path / "old.jsonl"])
+    assert stale("where is my order", "Our shop opens at ten.", {"journey": "orders"}, cc) is None
     # anything not cached goes to review: no call is ever made from here
     assert j("where is my order", "Something new.", {"journey": "orders"}, cc) is None
     assert not hasattr(j, "prepare")
@@ -284,11 +288,11 @@ def test_a_malformed_batch_is_retried_once_and_the_retry_counts():
     assert b.ask(FREE, "p", items(3)) == {} and b.sent == 2 and not b.stopped
 
 
-def test_requests_are_paced_at_least_three_and_a_half_seconds_apart():
+def test_requests_are_paced_twenty_seconds_apart_by_default():
     a, slept = asker(FakeClient([]))
     for _ in range(3):
         a.ask(FREE, "p", items(2))
-    assert a.sent == 3 and slept == [3.5, 3.5]
+    assert a.sent == 3 and slept == [20.0, 20.0]
 
 
 def test_the_budget_stops_at_the_daily_cap_and_keeps_a_reserve():

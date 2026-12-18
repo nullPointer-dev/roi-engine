@@ -92,3 +92,11 @@ def basic() -> ResolvedConfig:
 def golden() -> ResolvedConfig:
     doc = parse_document("problem_statement", (FIXTURE / "config.yaml").read_text())
     return resolve_document(doc, MemorySource([doc]))
+
+
+def latest_version(industry: str) -> int:
+    """The newest version of an industry in `configs/`, from the registry, so a test
+    that needs "the live version" never pins a number a new version would change."""
+    from roi_engine import load_dir
+
+    return max(load_dir(ROOT / "configs").versions(industry))

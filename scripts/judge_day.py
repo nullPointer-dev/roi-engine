@@ -7,7 +7,9 @@ Run once each morning, after the free tier resets (00:00 UTC, 05:30 IST). In ord
    stake first.
 
 Each request is one journey's batch of up to `batch_size` items, sent to the config's
-free models as fallbacks. Requests are paced, counted against the day's allowance as
+free models as fallbacks. An item counts as judged only if a model its config still
+lists gave the cached answer, so a model dropped from the list has its answers asked
+again. Requests are 20 s apart, counted against the day's allowance as
 OpenRouter counts it, and stop with a reserve left (see `BatchAsker`). Answers go to
 `models/judge_cache.jsonl` after every batch, so an interrupted run keeps what it got.
 
@@ -29,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from judge_data import load_sample, test_splits
-from roi_api.services.judge import BatchAsker, Item, read_cache, write_cache
+from roi_api.services.judge import Answer, BatchAsker, Item, read_cache, write_cache
 from roi_api.services.llm import allowance, from_env, is_free
 
 
@@ -43,7 +45,13 @@ class Batch:
     items: list[Item]
 
 
-def evaluation_batches(configs: Path, models_dir: Path, cached: set[str]) -> list[Batch]:
+def judged(cache: dict[str, Answer], key: str, models: list[str]) -> bool:
+    """Cached by a model the item's config still lists; anything else is asked again."""
+    a = cache.get(key)
+    return a is not None and a.model in models
+
+
+def evaluation_batches(configs: Path, models_dir: Path, cache: dict[str, Answer]) -> list[Batch]:
     splits = test_splits(configs)
     sample = load_sample(models_dir, splits)
     out = []
@@ -52,7 +60,7 @@ def evaluation_batches(configs: Path, models_dir: Path, cached: set[str]) -> lis
         groups: dict[tuple[str, str], list[Item]] = {}
         for row in s["items"]:
             policy, item = split.item(split.examples[row["index"]])
-            if item.key not in cached:
+            if not judged(cache, item.key, split.judge.models):
                 groups.setdefault((row["journey"], policy), []).append(item)
         size = split.judge.batch_size
         for (journey, policy), items in sorted(groups.items()):
@@ -70,7 +78,7 @@ def evaluation_batches(configs: Path, models_dir: Path, cached: set[str]) -> lis
     return out
 
 
-def band_batches(models_dir: Path, cached: set[str]) -> list[Batch]:
+def band_batches(models_dir: Path, cache: dict[str, Answer]) -> list[Batch]:
     """The seed's band, written with each item's priority (expected loss) by the seed."""
     path = models_dir / "judge_band.json"
     if not path.exists():
@@ -79,7 +87,9 @@ def band_batches(models_dir: Path, cached: set[str]) -> list[Batch]:
     out = []
     for g in band["groups"]:  # each group is one industry and journey, ranked by money
         items = [
-            Item(r["key"], r["request"], r["reply"]) for r in g["items"] if r["key"] not in cached
+            Item(r["key"], r["request"], r["reply"])
+            for r in g["items"]
+            if not judged(cache, r["key"], g["models"])
         ]
         for i in range(0, len(items), g["batch_size"]):
             out.append(
@@ -106,8 +116,8 @@ def main() -> None:
 
     cache_path = args.models / "judge_cache.jsonl"
     cache = read_cache(cache_path)
-    work = evaluation_batches(args.configs, args.models, set(cache))
-    band = band_batches(args.models, set(cache))
+    work = evaluation_batches(args.configs, args.models, cache)
+    band = band_batches(args.models, cache)
     print(
         f"to ask: {sum(len(b.items) for b in work)} evaluation items in {len(work)} batches, "
         f"{sum(len(b.items) for b in band)} band items in {len(band)} batches"

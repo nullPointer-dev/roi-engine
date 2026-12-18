@@ -101,7 +101,8 @@ def evaluate(
 ) -> dict[str, Any]:
     ex = [split.examples[r["index"]] for r in rows]
     keys = [split.item(e)[1].key for e in ex]
-    answers = [cache.get(k) for k in keys]
+    models = split.judge.models  # an answer from a model no longer listed is not counted
+    answers = [a if (a := cache.get(k)) is not None and a.model in models else None for k in keys]
     answered = np.array([a is not None for a in answers])
     y = np.array([1 if e.true_label == "wrong" else 0 for e in ex])
     jy = np.array([1 if a is not None and a.label == "wrong" else 0 for a in answers])
@@ -116,8 +117,8 @@ def evaluate(
     a_ix = np.flatnonzero(answered)
     ga = [groups[i] for i in a_ix]
     out["judge"] = judge_alone(y[a_ix], jy[a_ix], ga)
-    models = Counter(a.model for a in answers if a is not None)
-    out["model"] = models.most_common(1)[0][0]
+    answered_by = Counter(a.model for a in answers if a is not None)
+    out["model"] = answered_by.most_common(1)[0][0]
     out["by_model"] = {
         m: {
             "items": n,
@@ -125,7 +126,7 @@ def evaluate(
                 np.mean([y[i] == jy[i] for i in a_ix if answers[i].model == m])  # type: ignore[union-attr]
             ),
         }
-        for m, n in models.most_common()
+        for m, n in answered_by.most_common()
     }
     got = [a for a in answers if a is not None]
     out["tokens_per_item"] = {

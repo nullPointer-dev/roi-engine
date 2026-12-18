@@ -201,30 +201,7 @@ The judge (`roi_api/services/judge.py`) works as follows:
 On its sample of the frozen test split (`models/judge_sample.json`: 120 items per
 industry, stratified by journey and true label):
 
-**The judge alone**, against the true labels of its sample, with 95% cluster-bootstrap intervals over reply templates:
-
-| Industry | Judged (of the sample) | Accuracy | Wrong: precision | Wrong: recall | Wrong: F1 | Answered by |
-|---|---|---|---|---|---|---|
-| chatbot | 120 (120) | 0.983 (0.946 to 1.000) | 1.00 (1.00 to 1.00) | 0.97 (0.89 to 1.00) | 0.98 (0.94 to 1.00) | liquid/lfm-3-1.7b:free 10, nvidia/nemotron-3.5-super-vl:free 60, z-ai/glm-5.3:free 50 |
-| ecommerce | 120 (120) | 0.992 (0.973 to 1.000) | 1.00 (1.00 to 1.00) | 0.98 (0.94 to 1.00) | 0.99 (0.97 to 1.00) | liquid/lfm-3-1.7b:free 60, nvidia/nemotron-3.5-super-vl:free 60 |
-| hospital_admin | 120 (120) | 0.908 (0.767 to 0.992) | 0.86 (0.66 to 0.99) | 0.98 (0.94 to 1.00) | 0.91 (0.79 to 0.99) | liquid/lfm-3-1.7b:free 60, nvidia/nemotron-3.5-super-vl:free 20, z-ai/glm-5.3:free 40 |
-| voice_agent | 100 (120) | 0.890 (0.789 to 0.974) | 0.85 (0.66 to 1.00) | 0.94 (0.83 to 1.00) | 0.89 (0.77 to 0.97) | liquid/lfm-3-1.7b:free 50, nvidia/nemotron-3.5-super-vl:free 40, z-ai/glm-5.3:free 10 |
-
-**The cascade at each industry's expected wrong share**, with and without the judge (the sample weighted to the test split's mix, then to the prior). The classifier's side is provisional until it is retrained on this corpus.
-
-| Industry | Expected wrong share | Agrees with the classifier in the band | Automatic: without, with the judge | Precision of wrong calls: without, with | Misattributed per 1,000: without, with | To review: without, with |
-|---|---|---|---|---|---|---|
-| chatbot | 4.5% | 78% | 76%, 97% | 1.00, 1.00 | ₹0, ₹167 | 24%, 3% |
-| ecommerce | 7.3% | 84% | 12%, 92% | 1.00, 1.00 | $0, $0 | 88%, 8% |
-| hospital_admin | 1.2% | 100% | 98%, 100% | 0.36, 0.36 | ₹1,927, ₹1,927 | 2%, 0% |
-| voice_agent | 2.3% | 76% | 67%, 86% | 1.00, 1.00 | ₹102, ₹102 | 33%, 14% |
-
-| Industry | Tokens per item: in | out | of which reasoning |
-|---|---|---|---|
-| chatbot | 70 | 194 | 159 |
-| ecommerce | 77 | 219 | 182 |
-| hospital_admin | 68 | 218 | 182 |
-| voice_agent | 70 | 253 | 217 |
+_The judge has not answered any of its evaluation sample yet (`make judge-day`, then `make evaluate-judge`). Until then the band goes to review._
 
 ## The whole chain on demo data
 

@@ -142,8 +142,13 @@ class CachedJudge:
     def cached(self) -> int:
         return len(self._answers)
 
-    def answer(self, policy: str, request: str | None, reply: str) -> Answer | None:
-        return self._answers.get(cache_key(policy, request, reply))
+    def answer(
+        self, policy: str, request: str | None, reply: str, models: Sequence[str]
+    ) -> Answer | None:
+        """The cached answer, if a model in `models` (the config's list) gave it. An
+        answer from any other model counts as not judged, and is asked again."""
+        a = self._answers.get(cache_key(policy, request, reply))
+        return a if a is not None and a.model in models else None
 
     def __call__(
         self, request: str | None, reply: str, ctx: Mapping[str, Any], cc: CompiledConfig
@@ -151,7 +156,7 @@ class CachedJudge:
         jc = cc.cfg.classification.ml.judge
         if jc is None:
             return None
-        a = self.answer(policy_for(jc, ctx.get("journey")), request, reply)
+        a = self.answer(policy_for(jc, ctx.get("journey")), request, reply, jc.models)
         if a is None:
             return None
         cost = (a.tokens_in * jc.price_in + a.tokens_out * jc.price_out) / 1_000_000
@@ -190,7 +195,7 @@ class BatchAsker:
       GET /key, so fallbacks and failed attempts are counted as OpenRouter counts
       them. Asking stops when `daily_requests` are used today or only `reserve`
       remain.
-    - Requests start at least `min_interval` seconds apart. No threads.
+    - Requests start at least `min_interval` seconds apart (20 by default). No threads.
     - A 429 re-reads the count: none left means the daily limit, which ends the run;
       otherwise it waits for Retry-After and tries again. A 402 (a negative balance)
       ends the run.
@@ -201,7 +206,9 @@ class BatchAsker:
     client: Transport
     daily_requests: int = 45
     reserve: int = 3
-    min_interval: float = 3.5
+    min_interval: float = 20.0
+    """Seconds between request starts. Spaced well beyond the 20-a-minute limit, so the
+    first-choice model's own provider is less often busy and fallbacks are rarer."""
     max_tokens: int = 8192
     reasoning_effort: str | None = "low"
     sleep: Callable[[float], None] = time.sleep

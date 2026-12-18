@@ -176,6 +176,28 @@ def test_changing_the_training_templates_leaves_the_test_split_alone(made_up):
     assert [e.reply for e in again if e.split == "train"] != train
 
 
+def test_a_reply_written_for_another_type_names_other_values():
+    import re
+
+    yaml = (
+        YAML.replace("where is my parcel number", "where is parcel {order} number")
+        .replace("the password reset link", "the reset link for {order}")
+        .replace("  texts:\n", "  fills: {order: [A1, B2, C3, D4, E5, F6]}\n  texts:\n")
+    )
+    rc = config_from_yaml(yaml, "parcels")
+    ex = generate("parcels", rc.config, compile_config(rc))
+    other = [
+        e for e in ex if e.reply_template.startswith("a_login#") and e.transaction_type == "track"
+    ]
+    same = [
+        e
+        for e in other
+        if re.search(r"[A-F]\d", e.request.upper()).group(0)
+        == re.search(r"[A-F]\d", e.reply.upper()).group(0)
+    ]
+    assert other and len(same) / len(other) < 0.4  # about 1 in 6 by chance, never always
+
+
 # ---------------------------------------------------------------- calibration and thresholds
 
 
@@ -360,3 +382,16 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     assert pred is not None and pred.model.version == model.version
     rows = make_rows([("parcels", q.request, q.reply, q.behaviour)])
     assert len(rows) == 1 and isinstance(model.model, Candidate)
+
+
+def test_editing_one_test_template_changes_only_the_examples_that_use_it(made_up):
+    _, ex = made_up
+    test = [e for e in ex if e.split == "test"]
+    where = splits_of("parcels", "offtopic", len(OFF))
+    i = where.index("test")
+    edited = [t if n != i else f"{t} with a new ending" for n, t in enumerate(OFF)]
+    rc = config_from_yaml(YAML.replace(pool(OFF), pool(edited)), "parcels")
+    again = [e for e in generate("parcels", rc.config, compile_config(rc)) if e.split == "test"]
+    changed = [a for a, b in zip(test, again, strict=True) if a.reply != b.reply]
+    assert changed and all(e.reply_template == f"offtopic#{i}" for e in changed)
+    assert len(changed) < len(test) // 4
