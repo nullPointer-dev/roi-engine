@@ -114,6 +114,11 @@ def classifier_eval(industry: str) -> dict[str, Any] | None:
         "misattributed_per_1000": figure(
             "misattributed_per_1000", cascade["misattributed_per_1000"]
         ),
+        "misattributed_with_band_per_1000": (
+            {"value": cascade["misattributed_with_band_per_1000"], "low": None, "high": None}
+            if cascade.get("misattributed_with_band_per_1000") is not None
+            else None
+        ),
         "currency": test["currency"],
         "expected_wrong_share": test.get("expected_wrong_share"),
         "roc_auc": figure("roc_auc", test["roc_auc"]) if "roc_auc" in test else None,

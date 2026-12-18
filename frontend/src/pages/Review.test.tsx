@@ -39,8 +39,10 @@ describe("review", () => {
     const m = mlMetrics();
     m.classifier = {
       ...m.classifier!,
+      lo: 0.07,
       hi: 1.000001,
       automatic_wrong: false,
+      precision_exact: { value: null, low: 0, high: 1 },
       nested: {
         precision: 0.37,
         recall: 0.12,
@@ -52,14 +54,23 @@ describe("review", () => {
     };
     serve([], m);
     renderApp("/review?industry=alpha_ops&period=2026-11");
+    // the thresholds in their own sentences, then the calibration in another
     expect(
       await screen.findByText(
-        /automatic wrong calls: off \(on templates it never saw, 37% of its wrong calls were right at 4.5% wrong, below the 80% it needs\)/,
+        /It calls a reply a success below 0.07\. Automatic wrong calls are off: on templates it never saw, 37% of its wrong calls were right at 4.5% wrong, below the 80% it needs\. Its probabilities come from Platt scaling/,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/automatic wrong calls are off/)).toBeInTheDocument();
     expect(screen.queryByText(/wrong from/)).toBeNull();
     expect(screen.queryByText(/automatic wrong calls were right \(95% Wilson/)).toBeNull();
+    // no calls, so nothing to bound: "off", never "None", and no exact interval
+    const clf = screen.getByRole("region", { name: /automatic wrong calls are off/ });
+    const row = within(clf)
+      .getByRole("rowheader", { name: "Precision of its automatic wrong calls" })
+      .closest("tr")!;
+    expect(row.textContent).toBe("Precision of its automatic wrong callsoff");
+    expect(within(clf).queryByText(/None/)).toBeNull();
+    expect(within(clf).queryByText(/exact interval/)).toBeNull();
   });
 
   it("shows who decided, the hardest class and the costliest mistake", async () => {
@@ -87,6 +98,13 @@ describe("review", () => {
     const live = within(who).getByRole("region", { name: "November’s transactions" });
     expect(within(live).getByText("Decided by the judge")).toBeInTheDocument();
     expect(within(live).getByText("4.9%")).toBeInTheDocument(); // 49 of 1,000
+    // the classifier's 80: 50 decided on its own, 30 provisional leanings waiting
+    expect(within(live).getByText("Decided by the classifier on its own")).toBeInTheDocument();
+    expect(within(live).getByText("5.0%")).toBeInTheDocument();
+    expect(
+      within(live).getByText("Leaning, waiting for the judge or a person"),
+    ).toBeInTheDocument();
+    expect(within(live).getByText("3.0%")).toBeInTheDocument();
     expect(within(live).getByText("The judge’s own cost")).toBeInTheDocument();
     expect(within(live).getByText("₹1,870.00")).toBeInTheDocument();
     expect(within(live).queryByText("Accuracy")).toBeNull();
@@ -115,7 +133,11 @@ describe("review", () => {
         /In November, the 1,200 replies it read suggest about 7.1% are wrong \(6.6% to 7.6%\); the config assumes 4.5%. The assumption is more than 2 points outside that range/,
       ),
     ).toBeInTheDocument();
-    expect(row("Money its mistakes misattribute, per 1,000")).toContain("₹6,081.00");
+    // money misattributed twice: automatic decisions only, and with the band's leanings
+    expect(row("Money misattributed per 1,000, automatic decisions")).toContain("₹6,081.00");
+    expect(
+      row("Money misattributed per 1,000, including the band’s provisional leanings"),
+    ).toContain("₹9,120.00");
     expect(within(clf).getByText(/19 reply templates it never saw/)).toBeInTheDocument();
     expect(within(clf).getByText(/below 0.15 and wrong from 0.72/)).toBeInTheDocument();
     // the per-class table names its source and ranks only classes with enough examples

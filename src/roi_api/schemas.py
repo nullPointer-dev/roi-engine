@@ -618,6 +618,9 @@ class ClassifierEval(BaseModel):
     """Share decided without the judge or a person."""
     misattributed_per_1000: Figure
     """Money the automatic mistakes misattribute, per 1,000 transactions, in `currency`."""
+    misattributed_with_band_per_1000: Figure | None = None
+    """The same, also counting the band's provisional leanings (booked before the judge or
+    a person decides). No interval."""
     currency: str
     judge: JudgeEval | None = None
     expected_wrong_share: float | None = None
@@ -662,6 +665,9 @@ class MlMetricsOut(BaseModel):
     classifier: ClassifierEval | None = None
     decided_by: dict[str, int]
     """Live: how many current results each method decided (rule, ml, judge, human, fallback)."""
+    waiting: dict[str, int] = {}
+    """Of `decided_by`, the results still provisional (status needs_review), by method: the
+    classifier's leanings in the band wait here for the judge or a person."""
     needs_review: int
     labels: int
     """People's labels so far: each one re-scores ROI and joins the training set."""

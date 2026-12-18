@@ -77,6 +77,7 @@ CLASSIFIER = {
                 "recall_wrong": 0.6,
                 "automatic": 0.4,
                 "misattributed_per_1000": 105.0,
+                "misattributed_with_band_per_1000": 310.0,
             },
             "intervals": {
                 "pr_auc": [0.86, 0.98],
@@ -141,6 +142,8 @@ def test_ml_metrics_serve_the_classifier_with_intervals_and_the_judge(
     assert c["pr_auc"] == {"value": 0.94, "low": 0.86, "high": 0.98}
     assert c["recall_wrong"] == {"value": 0.6, "low": None, "high": None}  # no interval
     assert c["misattributed_per_1000"]["high"] == 200.0 and c["currency"] == "USD"
+    # also with the band's provisional leanings, which has no interval
+    assert c["misattributed_with_band_per_1000"] == {"value": 310.0, "low": None, "high": None}
     assert c["judge"]["agreement_in_band"] == 0.71 and c["judge"]["review_share"] == 0.1
     # the exact figure's value is at the expected share, as its interval is: hit rates
     # 8/10 and 2/90 mixed at 5% wrong, not the sample's 8 of 10
@@ -232,3 +235,38 @@ def test_the_monthly_wrong_share_is_estimated_and_compared_with_the_assumption(c
     (month,) = client.get("/ml/metrics", params={"industry": "chatbot"}).json()["prior"]
     assert month["checked"] is False and month["differs"] is False
     assert month["estimated"] is not None  # the estimate is still shown
+
+
+def test_who_decided_counts_the_classifiers_provisional_leanings_apart(client, monkeypatch):
+    from roi_api.services import scoring
+    from roi_engine import Outcome, Prediction
+
+    class HalfSure:  # odd replies are in the band: a provisional leaning, waiting
+        def predict(self, text, ctx):
+            if "1" in text or "3" in text:
+                return Prediction(Outcome.WRONG, 0.55, "band", decided=False, p_wrong=0.5)
+            return Prediction(Outcome.SUCCESS, 0.99, "fine", decided=True, p_wrong=0.01)
+
+    monkeypatch.setattr(scoring, "classifier", lambda: HalfSure())
+    events = [
+        {
+            "event_id": f"w{i}",
+            "transaction_id": f"w{i}",
+            "industry": "chatbot",
+            "transaction_type": "order_tracking",
+            "channel": "web_chat",
+            "timestamp": "2026-11-03T10:00:00+00:00",
+            "signals": {
+                "status": "completed",
+                "ai_turns": 1,
+                "turns": [f"where is order {i}"],
+                "response_text": f"Order {i} arrives on Friday.",
+            },
+        }
+        for i in range(6)
+    ]
+    assert client.post("/transactions/batch", json=events).status_code == 202
+    body = client.get("/ml/metrics", params={"industry": "chatbot"}).json()
+    assert body["decided_by"]["ml"] == 6
+    assert body["waiting"] == {"ml": 2}  # orders 1 and 3 lean wrong, waiting
+    assert body["needs_review"] == 2

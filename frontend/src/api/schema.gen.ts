@@ -737,6 +737,7 @@ export interface components {
             /** Lo */
             lo: number;
             misattributed_per_1000: components["schemas"]["Figure"];
+            misattributed_with_band_per_1000?: components["schemas"]["Figure"] | null;
             nested?: components["schemas"]["NestedCheck"] | null;
             pr_auc: components["schemas"]["Figure"];
             precision_exact?: components["schemas"]["Figure"] | null;
@@ -1168,6 +1169,13 @@ export interface components {
              * @default []
              */
             prior: components["schemas"]["PriorMonth"][];
+            /**
+             * Waiting
+             * @default {}
+             */
+            waiting: {
+                [key: string]: number;
+            };
         };
         /**
          * NestedCheck

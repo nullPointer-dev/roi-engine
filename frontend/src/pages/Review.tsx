@@ -76,8 +76,13 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
       <Region query={query} what="Metrics" skeleton={<SkeletonBlock lines={3} />}>
         {(m) => {
           const total = Object.values(m.decided_by).reduce((s, n) => s + n, 0);
-          const share = (k: string) =>
-            percent(total ? (m.decided_by[k] ?? 0) / total : 0, loc, { digits: 1 });
+          const ofTotal = (n: number) => percent(total ? n / total : 0, loc, { digits: 1 });
+          const share = (k: string) => ofTotal(m.decided_by[k] ?? 0);
+          // the classifier's results split: decided automatically, or a provisional
+          // leaning in the band that waits for the judge or a person
+          const waitingMl = m.waiting?.ml ?? 0;
+          const automatic = ofTotal((m.decided_by.ml ?? 0) - waitingMl);
+          const provisional = ofTotal(waitingMl);
           const e = m.evaluation;
           return (
             <>
@@ -86,7 +91,8 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
                 <StatRow
                   items={[
                     { label: "Decided by a rule", value: share("rule") },
-                    { label: "Decided by the classifier", value: share("ml") },
+                    { label: "Decided by the classifier on its own", value: automatic },
+                    { label: "Leaning, waiting for the judge or a person", value: provisional },
                     { label: "Decided by the judge", value: share("judge") },
                     { label: "Decided by a person", value: share("human") },
                     ...(m.decided_by.fallback
@@ -120,10 +126,10 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
 
 /** "0.94 (0.86 to 0.98)": a figure with its 95% interval. */
 function withInterval(
-  f: S["Figure"],
+  f: S["Figure"] | null | undefined,
   show: (v: number) => string,
 ): { value: string; interval: string } {
-  if (f.value == null) return { value: "None", interval: "" };
+  if (f?.value == null) return { value: "n/a", interval: "" };
   const interval = f.low != null && f.high != null ? `${show(f.low)} to ${show(f.high)}` : "";
   return { value: show(f.value), interval };
 }
@@ -159,12 +165,22 @@ function classifierTitle(
   return "The wrong classifier on held-out templates";
 }
 
-/** How the classifier calls a reply wrong: from its threshold, or why it does not. */
-function wrongCalls(c: S["ClassifierEval"], loc: string): string {
-  if (c.automatic_wrong !== false) return `wrong from ${two(c.hi, loc)}`;
+/** Where automatic wrong calls are switched off (no threshold precise enough, or the nested check). */
+function callsOff(c: S["ClassifierEval"]): boolean {
+  return c.automatic_wrong === false;
+}
+
+/** How the classifier decides on its own: its thresholds, or why it calls nothing wrong. */
+function thresholds(c: S["ClassifierEval"], loc: string): string {
+  if (!callsOff(c)) {
+    return `It calls a reply a success below ${two(c.lo, loc)} and wrong from ${two(c.hi, loc)}.`;
+  }
   const n = c.nested;
-  if (!n || n.on || n.precision == null) return "never wrong on its own";
-  return `automatic wrong calls: off (on templates it never saw, ${percent(n.precision, loc, { digits: 0 })} of its wrong calls were right at ${prior(c, loc)} wrong, below the ${percent(n.min_precision, loc, { digits: 0 })} it needs)`;
+  const off =
+    n && !n.on && n.precision != null
+      ? `Automatic wrong calls are off: on templates it never saw, ${percent(n.precision, loc, { digits: 0 })} of its wrong calls were right at ${prior(c, loc)} wrong, below the ${percent(n.min_precision, loc, { digits: 0 })} it needs.`
+      : "Automatic wrong calls are off: no threshold is precise enough.";
+  return `It calls a reply a success below ${two(c.lo, loc)}. ${off}`;
 }
 
 function classifierNote(
@@ -172,11 +188,11 @@ function classifierNote(
   checks: S["TrafficChecks"] | null | undefined,
   loc: string,
 ): string {
-  const a = c.automatic_wrong === false ? null : checks?.automatic;
+  const a = callsOff(c) ? null : checks?.automatic;
   const traffic = a
     ? `On held-out simulated traffic, at its own share of wrong replies: ${count(a.right, loc)} of ${count(a.calls, loc)} automatic wrong calls were right (95% Wilson interval). `
     : "";
-  const e = c.precision_exact;
+  const e = callsOff(c) ? null : c.precision_exact;
   const exact =
     e?.low != null && e.high != null
       ? `On the corpus test split, weighted to ${prior(c, loc)} wrong, the exact interval is ${percent(e.low, loc, { digits: 0 })} to ${percent(e.high, loc, { digits: 0 })}. `
@@ -231,17 +247,27 @@ function Classifier({ query }: { query: MetricsQuery }) {
         {(m) => {
           const k = m.classifier;
           if (!k) return <NoModel />;
-          type Row = [string, S["Figure"], (v: number) => string];
+          type Row = [string, S["Figure"] | null | undefined, (v: number) => string, string?];
           const rows: Row[] = [];
           if (k.roc_auc) rows.push(["ROC-AUC, any share of wrong replies", k.roc_auc, num]);
           rows.push(
             [`PR-AUC at ${prior(k, loc)} wrong`, k.pr_auc, num],
             // the exact interval, as in the note: it holds even when no success was called wrong
-            ["Precision of its automatic wrong calls", k.precision_exact ?? k.precision_wrong, num],
+            [
+              "Precision of its automatic wrong calls",
+              k.precision_exact ?? k.precision_wrong,
+              num,
+              callsOff(k) ? "off" : undefined,
+            ],
             ["Recall of wrong replies, on its own", k.recall_wrong, num],
             ["Decided without the judge or a person", k.automatic, share],
             ["Brier score, lower is better calibrated", k.brier, num],
-            ["Money its mistakes misattribute, per 1,000", k.misattributed_per_1000, cash],
+            ["Money misattributed per 1,000, automatic decisions", k.misattributed_per_1000, cash],
+            [
+              "Money misattributed per 1,000, including the band’s provisional leanings",
+              k.misattributed_with_band_per_1000,
+              cash,
+            ],
           );
           const j = k.judge;
           return (
@@ -261,8 +287,8 @@ function Classifier({ query }: { query: MetricsQuery }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map(([name, f, show]) => {
-                    const w = withInterval(f, show);
+                  {rows.map(([name, f, show, instead]) => {
+                    const w = instead ? { value: instead, interval: "" } : withInterval(f, show);
                     return (
                       <tr key={name}>
                         <th scope="row">{name}</th>
@@ -274,7 +300,7 @@ function Classifier({ query }: { query: MetricsQuery }) {
                 </tbody>
               </table>
               <p className="note">
-                {`It calls a reply a success below ${num(k.lo)} and ${wrongCalls(k, loc)} (${calibrationName(k.calibration)}, thresholds set from this industry’s values and penalties at ${prior(k, loc)} wrong); the band between goes to the judge.`}
+                {`${thresholds(k, loc)} Its probabilities come from ${calibrationName(k.calibration)}, and its thresholds from this industry’s values and penalties at ${prior(k, loc)} wrong; the band between goes to the judge.`}
                 {j
                   ? ` With ${j.model} judging the band, ${share(j.automatic_with_judge)} is decided without a person${j.accuracy_with_judge != null ? ` at ${share(j.accuracy_with_judge)} accuracy` : ""}, and ${share(j.review_share)} goes to review, where the judge and the classifier disagree.`
                   : " With no judge, the band goes to review."}

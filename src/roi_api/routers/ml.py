@@ -27,6 +27,16 @@ def ml_metrics(industry: str, session: SessionDep, f: FiltersDep) -> MlMetricsOu
     needs_review = session.scalar(
         f.apply(select(func.count(ResultRow.id))).where(ResultRow.status == "needs_review")
     )
+    # of each method's results, those still provisional: leanings waiting for the judge
+    # or a person (the classifier's band), counted apart from its automatic decisions
+    waiting = {
+        str(method): int(n)
+        for method, n in session.execute(
+            f.apply(select(ResultRow.method, func.count(ResultRow.id)))
+            .where(ResultRow.status == "needs_review")
+            .group_by(ResultRow.method)
+        )
+    }
     labels = session.scalar(
         select(func.count(LabelRow.id))
         .join(
@@ -51,6 +61,7 @@ def ml_metrics(industry: str, session: SessionDep, f: FiltersDep) -> MlMetricsOu
         evaluation=Evaluation(**evaluation) if evaluation else None,
         classifier=ClassifierEval(**classifier) if classifier else None,
         decided_by=by_method,
+        waiting=waiting,
         needs_review=int(needs_review or 0),
         labels=int(labels or 0),
         judge_cost=float(judge_cost or 0.0),

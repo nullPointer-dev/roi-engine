@@ -290,6 +290,16 @@
           "misattributed_per_1000": {
             "$ref": "#/components/schemas/Figure"
           },
+          "misattributed_with_band_per_1000": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Figure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "nested": {
             "anyOf": [
               {
@@ -1654,6 +1664,14 @@
             },
             "title": "Prior",
             "type": "array"
+          },
+          "waiting": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Waiting",
+            "type": "object"
           }
         },
         "required": [
