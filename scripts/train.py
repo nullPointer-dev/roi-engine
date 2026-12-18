@@ -2,6 +2,7 @@
 
     uv run python scripts/train.py                   # models/wrong_model.joblib
     uv run python scripts/train.py --with-reviews    # people's review labels join training
+    uv run python scripts/train.py --cross           # also the cross-encoder sets A+X and D
 
 For every text industry (its latest config uses the `sklearn` classifier and names
 `features.request`), a labelled corpus is generated from the config's templates and
@@ -11,6 +12,12 @@ by the one-standard-error rule; the choice is calibrated, shifted to each indust
 expected wrong share and thresholded on the calibration split; the test split is
 scored once.
 The report goes to models/classifier_metrics.json (see docs/ml.md).
+
+The cross-encoder candidates (feature sets A+X and D) are left out by default, so `make
+train` gives the model that is deployed. With the cross-encoder the rule chose A+X in
+Step 4c, but the deploy image then peaked at 478.6 MiB of its 512 MiB while scoring new
+text, over the 450 MB ceiling set for adopting it, and the first batch of new text took
+85 s instead of 20 s (docs/measurements/step4c/runs/final-*). `--cross` puts them back.
 """
 
 from __future__ import annotations
@@ -62,7 +69,7 @@ def text_industries(
 
 
 CROSS = "Xenova/ms-marco-MiniLM-L-6-v2"
-"""The cross-encoder feature set D is scored with (fastembed, ONNX)."""
+"""The cross-encoder feature sets A+X and D read (fastembed, ONNX), with `--cross`."""
 DRAW_SEEDS = (12, 13)
 """Two more draws of the training split; with the first, 3 x 5 folds."""
 
@@ -83,7 +90,11 @@ def main() -> None:
     parser.add_argument("--with-reviews", action="store_true", help="add review labels")
     parser.add_argument("--bootstrap", type=int, default=1000)
     parser.add_argument("--no-embeddings", action="store_true", help="behaviour rules only")
-    parser.add_argument("--no-cross", action="store_true", help="leave out feature set D")
+    parser.add_argument(
+        "--cross",
+        action="store_true",
+        help="also the cross-encoder sets A+X and D (not deployed: memory, see the docstring)",
+    )
     parser.add_argument("--draws", type=int, default=3, help="draws of the training split")
     parser.add_argument("--size", type=int, default=None, help="examples per industry")
     args = parser.parse_args()
@@ -103,7 +114,7 @@ def main() -> None:
     for name, ex in corpora.items():
         print(f"{name}: {len(ex):,} examples ({sum(e.label == 'wrong' for e in ex):,} wrong)")
     extra = review_examples(configs) if args.with_reviews else []
-    cross = None if args.no_cross else CROSS
+    cross = CROSS if args.cross else None
     encode = None if args.no_embeddings else encoder(MODEL, cross)
     trained = train(
         corpora,
