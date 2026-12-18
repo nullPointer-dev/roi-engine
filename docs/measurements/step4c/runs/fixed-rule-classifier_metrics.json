@@ -1,0 +1,4809 @@
+{
+  "version": "lrC-c6f07dad",
+  "chosen": "lr[C](C=1.0)",
+  "best_by_mean": "lr[C](C=1.0)",
+  "cross_encoder": null,
+  "embedding": "sentence-transformers/all-MiniLM-L6-v2",
+  "cross": null,
+  "draws": 3,
+  "fit_seconds": 10.88830254899949,
+  "corpus": {
+    "chatbot": {
+      "train": 1800,
+      "calibration": 600,
+      "test": 600
+    },
+    "ecommerce": {
+      "train": 1800,
+      "calibration": 600,
+      "test": 600
+    },
+    "hospital_admin": {
+      "train": 1800,
+      "calibration": 600,
+      "test": 600
+    },
+    "voice_agent": {
+      "train": 1800,
+      "calibration": 600,
+      "test": 600
+    }
+  },
+  "review_labels_used": 0,
+  "candidates": [
+    {
+      "candidate": "rules_only",
+      "kind": "rules_only",
+      "features": null,
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.20235657728156695,
+        0.2047864874427583,
+        0.19173921168143107,
+        0.2023890873169881,
+        0.205931542353744
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.36098676782540096,
+            "ecommerce": 0.3018269979316242,
+            "hospital_admin": 0.1590427359515627,
+            "voice_agent": 0.09768989471589125
+          },
+          {
+            "chatbot": 0.22169970036830086,
+            "ecommerce": 0.3091969665645217,
+            "hospital_admin": 0.053155428468957384,
+            "voice_agent": 0.06989026569300685
+          },
+          {
+            "chatbot": 0.1882049405520032,
+            "ecommerce": 0.3495602964863106,
+            "hospital_admin": 0.06593917625157607,
+            "voice_agent": 0.15128236294580016
+          },
+          {
+            "chatbot": 0.15835787298562026,
+            "ecommerce": 0.3467865664927722,
+            "hospital_admin": 0.08637291878982128,
+            "voice_agent": 0.19975854434361928
+          },
+          {
+            "chatbot": 0.283274701510113,
+            "ecommerce": 0.3206742123372179,
+            "hospital_admin": 0.0811509052205209,
+            "voice_agent": 0.08001004090214346
+          }
+        ],
+        [
+          {
+            "chatbot": 0.19591507528214813,
+            "ecommerce": 0.29311586846005994,
+            "hospital_admin": 0.038811410374828686,
+            "voice_agent": 0.18997497247879505
+          },
+          {
+            "chatbot": 0.24508869228940422,
+            "ecommerce": 0.3239577882733235,
+            "hospital_admin": 0.14599277781012762,
+            "voice_agent": 0.22643164071450578
+          },
+          {
+            "chatbot": 0.2240915552729601,
+            "ecommerce": 0.2574853625896086,
+            "hospital_admin": 0.06648204187559306,
+            "voice_agent": 0.18792763952014008
+          },
+          {
+            "chatbot": 0.26779323808573696,
+            "ecommerce": 0.26841154299312137,
+            "hospital_admin": 0.15778127283654497,
+            "voice_agent": 0.11611979724244172
+          },
+          {
+            "chatbot": 0.15174891517506653,
+            "ecommerce": 0.34553551506112606,
+            "hospital_admin": 0.15418732580756683,
+            "voice_agent": 0.23282531432307818
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2005683987913589,
+            "ecommerce": 0.37185932125396376,
+            "hospital_admin": 0.08337026053659191,
+            "voice_agent": 0.13511722377657795
+          },
+          {
+            "chatbot": 0.27978289179349486,
+            "ecommerce": 0.3032943187047858,
+            "hospital_admin": 0.055099660234028444,
+            "voice_agent": 0.22384771839864231
+          },
+          {
+            "chatbot": 0.1569851738455915,
+            "ecommerce": 0.27614919288644785,
+            "hospital_admin": 0.09262417281174348,
+            "voice_agent": 0.2841386251393985
+          },
+          {
+            "chatbot": 0.2265362897334763,
+            "ecommerce": 0.31518663837557287,
+            "hospital_admin": 0.16957178186555746,
+            "voice_agent": 0.1159925840595721
+          },
+          {
+            "chatbot": 0.15308743140826123,
+            "ecommerce": 0.2761036990922565,
+            "hospital_admin": 0.1785804323882403,
+            "voice_agent": 0.21400001501933713
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.6999214454045561,
+          "recall": 0.036666666666666674,
+          "calls": 101,
+          "right_calls": 99,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9247259439707674,
+          "recall": 0.057777777777777775,
+          "calls": 157,
+          "right_calls": 156,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 1.0,
+          "recall": 0.058148148148148164,
+          "calls": 157,
+          "right_calls": 157,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.7781562216167122,
+          "recall": 0.0551851851851852,
+          "calls": 150,
+          "right_calls": 149,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.17758082173223486,
+      "seconds": 2.0258999429934192,
+      "mean": 0.20144058121529768,
+      "se": 0.002522093415012564,
+      "diff_from_best": 0.11383182647161601,
+      "diff_se": 0.00639657755306657,
+      "gap": -0.02385975948306282,
+      "ratio": 17.795739288276764
+    },
+    {
+      "candidate": "lr[A](C=0.01)",
+      "kind": "lr",
+      "features": "A",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.36648164178273895,
+        0.5087980287078379,
+        0.47315203101826775,
+        0.4828083957017493,
+        0.5172981012680756
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2519816328929545,
+            "ecommerce": 0.557848192413369,
+            "hospital_admin": 0.1854294679785954,
+            "voice_agent": 0.19424144996225973
+          },
+          {
+            "chatbot": 0.5328998246102344,
+            "ecommerce": 0.6303223744059957,
+            "hospital_admin": 0.1855050968061239,
+            "voice_agent": 0.17436699656114518
+          },
+          {
+            "chatbot": 0.40407369141612853,
+            "ecommerce": 0.7204607436422288,
+            "hospital_admin": 0.17452546685026146,
+            "voice_agent": 0.38340281382063895
+          },
+          {
+            "chatbot": 0.44139448227392153,
+            "ecommerce": 0.6898751829875927,
+            "hospital_admin": 0.22608304965518017,
+            "voice_agent": 0.37087147847993407
+          },
+          {
+            "chatbot": 0.7337974315918112,
+            "ecommerce": 0.699425651636639,
+            "hospital_admin": 0.36980821534918673,
+            "voice_agent": 0.27178967922435804
+          }
+        ],
+        [
+          {
+            "chatbot": 0.32620071754447605,
+            "ecommerce": 0.61556732163666,
+            "hospital_admin": 0.17109652179442114,
+            "voice_agent": 0.57778757643819
+          },
+          {
+            "chatbot": 0.5673042584747072,
+            "ecommerce": 0.6879837148925452,
+            "hospital_admin": 0.5709456150194623,
+            "voice_agent": 0.7206663189986064
+          },
+          {
+            "chatbot": 0.43651054766987674,
+            "ecommerce": 0.7537400112483024,
+            "hospital_admin": 0.23891009029853177,
+            "voice_agent": 0.34654547529449364
+          },
+          {
+            "chatbot": 0.734469741776695,
+            "ecommerce": 0.5538887870867129,
+            "hospital_admin": 0.47316252874782955,
+            "voice_agent": 0.2554081232230406
+          },
+          {
+            "chatbot": 0.4069231052886485,
+            "ecommerce": 0.6555268198694991,
+            "hospital_admin": 0.46055511613393485,
+            "voice_agent": 0.4613857710913864
+          }
+        ],
+        [
+          {
+            "chatbot": 0.21136971194428916,
+            "ecommerce": 0.6232106801606343,
+            "hospital_admin": 0.4605347001241779,
+            "voice_agent": 0.2225117285028398
+          },
+          {
+            "chatbot": 0.5914836536191758,
+            "ecommerce": 0.6836531277487351,
+            "hospital_admin": 0.17676175229490138,
+            "voice_agent": 0.583683611062421
+          },
+          {
+            "chatbot": 0.5649183865895183,
+            "ecommerce": 0.7436809081193626,
+            "hospital_admin": 0.21042382321097094,
+            "voice_agent": 0.7006324140588988
+          },
+          {
+            "chatbot": 0.6023987890119283,
+            "ecommerce": 0.6136970252068148,
+            "hospital_admin": 0.4892112240873523,
+            "voice_agent": 0.34324033588399033
+          },
+          {
+            "chatbot": 0.5752331103071322,
+            "ecommerce": 0.6605452960520385,
+            "hospital_admin": 0.4531006539978835,
+            "voice_agent": 0.4594863646743908
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.3696369636963696,
+          "recall": 0.12444444444444447,
+          "calls": 363,
+          "right_calls": 336,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.975969981919161,
+          "recall": 0.7640740740740741,
+          "calls": 2067,
+          "right_calls": 2063,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.9241749808135072,
+          "recall": 0.7433333333333334,
+          "calls": 2009,
+          "right_calls": 2007,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.7201294795038533,
+          "recall": 0.4048148148148149,
+          "calls": 1103,
+          "right_calls": 1093,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.40981811997863077,
+      "seconds": 44.63328822000767,
+      "mean": 0.4697076396957339,
+      "se": 0.027048115304427113,
+      "diff_from_best": -0.15443523200882023,
+      "diff_se": 0.026274499208298798,
+      "gap": -0.05988951971710316,
+      "ratio": -5.8777612004891
+    },
+    {
+      "candidate": "lr[A](C=0.1)",
+      "kind": "lr",
+      "features": "A",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.36487672801900634,
+        0.5100181763978974,
+        0.4786786620450996,
+        0.4853950605309018,
+        0.5168229531530475
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.23445823690892814,
+            "ecommerce": 0.5529170391798376,
+            "hospital_admin": 0.17287651046247893,
+            "voice_agent": 0.19274524723906222
+          },
+          {
+            "chatbot": 0.5299326350437386,
+            "ecommerce": 0.6308790102927841,
+            "hospital_admin": 0.19342554717701155,
+            "voice_agent": 0.17489336869936872
+          },
+          {
+            "chatbot": 0.4112450498996526,
+            "ecommerce": 0.7191398988819367,
+            "hospital_admin": 0.18051648215864882,
+            "voice_agent": 0.39421542720404706
+          },
+          {
+            "chatbot": 0.4559977921776777,
+            "ecommerce": 0.6952407945505881,
+            "hospital_admin": 0.22601710263226485,
+            "voice_agent": 0.3731634497942429
+          },
+          {
+            "chatbot": 0.7278360422703021,
+            "ecommerce": 0.6922679072484517,
+            "hospital_admin": 0.3775527473480161,
+            "voice_agent": 0.275589266911947
+          }
+        ],
+        [
+          {
+            "chatbot": 0.3105294335100759,
+            "ecommerce": 0.6069506601948493,
+            "hospital_admin": 0.17741509007718978,
+            "voice_agent": 0.594735235942837
+          },
+          {
+            "chatbot": 0.5653928743827008,
+            "ecommerce": 0.6965591378926451,
+            "hospital_admin": 0.5650571037140542,
+            "voice_agent": 0.7176539223194831
+          },
+          {
+            "chatbot": 0.43436660557680556,
+            "ecommerce": 0.751324424194521,
+            "hospital_admin": 0.24457614798248967,
+            "voice_agent": 0.34881880709065927
+          },
+          {
+            "chatbot": 0.732012384585373,
+            "ecommerce": 0.5572196585105509,
+            "hospital_admin": 0.4656116754448838,
+            "voice_agent": 0.26093229867163603
+          },
+          {
+            "chatbot": 0.4014458950231231,
+            "ecommerce": 0.6592224935637979,
+            "hospital_admin": 0.45652303009239475,
+            "voice_agent": 0.44936202685954
+          }
+        ],
+        [
+          {
+            "chatbot": 0.1962128017788036,
+            "ecommerce": 0.6165901121861607,
+            "hospital_admin": 0.5085869135641782,
+            "voice_agent": 0.21450345518367478
+          },
+          {
+            "chatbot": 0.5964263851414684,
+            "ecommerce": 0.6883996028114823,
+            "hospital_admin": 0.17973793271517233,
+            "voice_agent": 0.5818605965848601
+          },
+          {
+            "chatbot": 0.5813587645688055,
+            "ecommerce": 0.7647832695326678,
+            "hospital_admin": 0.19980103785485526,
+            "voice_agent": 0.7139980295961064
+          },
+          {
+            "chatbot": 0.6089871733453784,
+            "ecommerce": 0.612082886373367,
+            "hospital_admin": 0.47144142012881873,
+            "voice_agent": 0.36603409015604027
+          },
+          {
+            "chatbot": 0.5918483045629405,
+            "ecommerce": 0.6598040527265355,
+            "hospital_admin": 0.4573302611808126,
+            "voice_agent": 0.453093410048709
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.26949626865671633,
+          "recall": 0.1188888888888889,
+          "calls": 362,
+          "right_calls": 321,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9693194680717268,
+          "recall": 0.742962962962963,
+          "calls": 2011,
+          "right_calls": 2006,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.9247639354249161,
+          "recall": 0.7496296296296295,
+          "calls": 2026,
+          "right_calls": 2024,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.630875018890736,
+          "recall": 0.4033333333333333,
+          "calls": 1104,
+          "right_calls": 1089,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.41023347811263156,
+      "seconds": 10.084128371003317,
+      "mean": 0.4711583160291905,
+      "se": 0.02752304877707179,
+      "diff_from_best": -0.15588590834227684,
+      "diff_se": 0.026812640076946965,
+      "gap": -0.06092483791655895,
+      "ratio": -5.813896277834453
+    },
+    {
+      "candidate": "lr[A](C=1.0)",
+      "kind": "lr",
+      "features": "A",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.36381724912411856,
+        0.5099478400876715,
+        0.4784888895970572,
+        0.4858390429476696,
+        0.5171687241923194
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2270152026534435,
+            "ecommerce": 0.5536083688165617,
+            "hospital_admin": 0.1731544800022441,
+            "voice_agent": 0.1910926591579572
+          },
+          {
+            "chatbot": 0.5302002041134446,
+            "ecommerce": 0.6292753313634868,
+            "hospital_admin": 0.19290430786063256,
+            "voice_agent": 0.1752278265879147
+          },
+          {
+            "chatbot": 0.4082800828979536,
+            "ecommerce": 0.7191421488810976,
+            "hospital_admin": 0.17976255369901012,
+            "voice_agent": 0.3951187340415967
+          },
+          {
+            "chatbot": 0.46273464486537613,
+            "ecommerce": 0.6953236113170366,
+            "hospital_admin": 0.2264645250508589,
+            "voice_agent": 0.37363816227845803
+          },
+          {
+            "chatbot": 0.7294497406660799,
+            "ecommerce": 0.6922495886053184,
+            "hospital_admin": 0.38173522699718976,
+            "voice_agent": 0.2759729578269631
+          }
+        ],
+        [
+          {
+            "chatbot": 0.30932123834083475,
+            "ecommerce": 0.6019293519141796,
+            "hospital_admin": 0.17834927960301933,
+            "voice_agent": 0.5979937737569267
+          },
+          {
+            "chatbot": 0.5657111405171621,
+            "ecommerce": 0.7000400048954919,
+            "hospital_admin": 0.565497622038962,
+            "voice_agent": 0.7129750923224782
+          },
+          {
+            "chatbot": 0.4352354635238312,
+            "ecommerce": 0.7475804682051956,
+            "hospital_admin": 0.2455309051904722,
+            "voice_agent": 0.3455500272921838
+          },
+          {
+            "chatbot": 0.7275861209974228,
+            "ecommerce": 0.5576167091923264,
+            "hospital_admin": 0.4657938775555647,
+            "voice_agent": 0.2652753424376473
+          },
+          {
+            "chatbot": 0.3977825273948978,
+            "ecommerce": 0.6582820466210175,
+            "hospital_admin": 0.45997305867322236,
+            "voice_agent": 0.44763082798720644
+          }
+        ],
+        [
+          {
+            "chatbot": 0.19413479902001549,
+            "ecommerce": 0.6174360800578711,
+            "hospital_admin": 0.5085908587149028,
+            "voice_agent": 0.21318089745146568
+          },
+          {
+            "chatbot": 0.5976257645461499,
+            "ecommerce": 0.6869624874940234,
+            "hospital_admin": 0.18019287527029798,
+            "voice_agent": 0.5827614240420131
+          },
+          {
+            "chatbot": 0.5866647470887063,
+            "ecommerce": 0.7665898783014037,
+            "hospital_admin": 0.1982852840840259,
+            "voice_agent": 0.7141263819592094
+          },
+          {
+            "chatbot": 0.6102101245962683,
+            "ecommerce": 0.6111699587468576,
+            "hospital_admin": 0.4664731454443202,
+            "voice_agent": 0.36778229288989883
+          },
+          {
+            "chatbot": 0.5924180469414039,
+            "ecommerce": 0.6610548868721445,
+            "hospital_admin": 0.4563599057774018,
+            "voice_agent": 0.4531158759449885
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.27678241595862574,
+          "recall": 0.12333333333333336,
+          "calls": 374,
+          "right_calls": 333,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9692153398599911,
+          "recall": 0.7403703703703705,
+          "calls": 2004,
+          "right_calls": 1999,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.9246261824839793,
+          "recall": 0.7481481481481481,
+          "calls": 2022,
+          "right_calls": 2020,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.6308750188907363,
+          "recall": 0.4033333333333334,
+          "calls": 1104,
+          "right_calls": 1089,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.4102350042127007,
+      "seconds": 10.690757974000007,
+      "mean": 0.47105234918976724,
+      "se": 0.027760488456774222,
+      "diff_from_best": -0.15577994150285357,
+      "diff_se": 0.02702320672261083,
+      "gap": -0.060817344977066534,
+      "ratio": -5.764672679371895
+    },
+    {
+      "candidate": "gbm[A](l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "A",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3567738340348459,
+        0.5156718280385483,
+        0.4391976861588749,
+        0.49508618786856995,
+        0.5200596382667665
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.20884584965298503,
+            "ecommerce": 0.6190164314229739,
+            "hospital_admin": 0.2491793739907026,
+            "voice_agent": 0.40500273435579287
+          },
+          {
+            "chatbot": 0.4590174481381878,
+            "ecommerce": 0.7720670175586267,
+            "hospital_admin": 0.22681754251638975,
+            "voice_agent": 0.17802497733662603
+          },
+          {
+            "chatbot": 0.3414133405285625,
+            "ecommerce": 0.7390634242802745,
+            "hospital_admin": 0.15829540605134032,
+            "voice_agent": 0.3589238737587866
+          },
+          {
+            "chatbot": 0.3953063442998955,
+            "ecommerce": 0.8457325825629494,
+            "hospital_admin": 0.2626996767446872,
+            "voice_agent": 0.3677190265805332
+          },
+          {
+            "chatbot": 0.7454790722788012,
+            "ecommerce": 0.738345842035026,
+            "hospital_admin": 0.2967873742262298,
+            "voice_agent": 0.33528382218925834
+          }
+        ],
+        [
+          {
+            "chatbot": 0.3038808761530251,
+            "ecommerce": 0.5905649716998093,
+            "hospital_admin": 0.1943215825943421,
+            "voice_agent": 0.19963284935865713
+          },
+          {
+            "chatbot": 0.6482414708342321,
+            "ecommerce": 0.7359926967343347,
+            "hospital_admin": 0.5840161155379522,
+            "voice_agent": 0.6155643705540039
+          },
+          {
+            "chatbot": 0.3548762051845672,
+            "ecommerce": 0.8098524197440592,
+            "hospital_admin": 0.20417464889303846,
+            "voice_agent": 0.387091831802888
+          },
+          {
+            "chatbot": 0.634990786187989,
+            "ecommerce": 0.4940234411888124,
+            "hospital_admin": 0.5493698308012731,
+            "voice_agent": 0.28172775176982423
+          },
+          {
+            "chatbot": 0.38887157052886434,
+            "ecommerce": 0.6400875998166442,
+            "hospital_admin": 0.2860436108667705,
+            "voice_agent": 0.4925144134502202
+          }
+        ],
+        [
+          {
+            "chatbot": 0.1302135060013483,
+            "ecommerce": 0.5681120734996892,
+            "hospital_admin": 0.474286496379754,
+            "voice_agent": 0.3382292633090718
+          },
+          {
+            "chatbot": 0.49818929846504406,
+            "ecommerce": 0.6476920399882268,
+            "hospital_admin": 0.2092131199570354,
+            "voice_agent": 0.6132258388419194
+          },
+          {
+            "chatbot": 0.3333722932330608,
+            "ecommerce": 0.7859086762251719,
+            "hospital_admin": 0.2986297707272929,
+            "voice_agent": 0.4987703434774561
+          },
+          {
+            "chatbot": 0.6239223590999277,
+            "ecommerce": 0.6283091716823749,
+            "hospital_admin": 0.46374840518284693,
+            "voice_agent": 0.39348487832172563
+          },
+          {
+            "chatbot": 0.5369915403032777,
+            "ecommerce": 0.737167834567749,
+            "hospital_admin": 0.5098874556422853,
+            "voice_agent": 0.533255523296071
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.42985074626865677,
+          "recall": 0.005925925925925927,
+          "calls": 17,
+          "right_calls": 16,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9118754277891855,
+          "recall": 0.24333333333333332,
+          "calls": 662,
+          "right_calls": 657,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.7799064379594562,
+          "recall": 0.43222222222222223,
+          "calls": 1171,
+          "right_calls": 1167,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.32047388310574276,
+          "recall": 0.22259259259259265,
+          "calls": 631,
+          "right_calls": 601,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.6289283417322854,
+      "seconds": 9.592343117001292,
+      "mean": 0.4653578348735211,
+      "se": 0.030726534781347962,
+      "diff_from_best": -0.15008542718660742,
+      "diff_se": 0.029670771235548857,
+      "gap": 0.1635705068587643,
+      "ratio": -5.05835948769638
+    },
+    {
+      "candidate": "gbm[A](l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "A",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3470356958395304,
+        0.5140553677381906,
+        0.4401333901943039,
+        0.48130745549551807,
+        0.515592324916336
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.1869078006679624,
+            "ecommerce": 0.6366477244387617,
+            "hospital_admin": 0.2931364616738908,
+            "voice_agent": 0.33379345474975847
+          },
+          {
+            "chatbot": 0.44256222253719546,
+            "ecommerce": 0.7710285062762389,
+            "hospital_admin": 0.3189756060804196,
+            "voice_agent": 0.16832189603874428
+          },
+          {
+            "chatbot": 0.3442472609031082,
+            "ecommerce": 0.7305742383968103,
+            "hospital_admin": 0.1839337972232684,
+            "voice_agent": 0.33250661413752497
+          },
+          {
+            "chatbot": 0.44125274584540264,
+            "ecommerce": 0.7588870057693988,
+            "hospital_admin": 0.3483653177680408,
+            "voice_agent": 0.3428724159235994
+          },
+          {
+            "chatbot": 0.7456611892968038,
+            "ecommerce": 0.7407236254153564,
+            "hospital_admin": 0.445338560150912,
+            "voice_agent": 0.3668617851950775
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2898034103653798,
+            "ecommerce": 0.6537276180400664,
+            "hospital_admin": 0.2628432609413932,
+            "voice_agent": 0.18489245639036755
+          },
+          {
+            "chatbot": 0.667471854049184,
+            "ecommerce": 0.6510632948464088,
+            "hospital_admin": 0.5716653800956355,
+            "voice_agent": 0.6237502323862054
+          },
+          {
+            "chatbot": 0.3122926313233978,
+            "ecommerce": 0.7899750257329765,
+            "hospital_admin": 0.24739907453810944,
+            "voice_agent": 0.4796393545089151
+          },
+          {
+            "chatbot": 0.621479670954487,
+            "ecommerce": 0.49923608231504374,
+            "hospital_admin": 0.5548437694472058,
+            "voice_agent": 0.23797853430088498
+          },
+          {
+            "chatbot": 0.40564364648966,
+            "ecommerce": 0.6216582278197327,
+            "hospital_admin": 0.37149403344561105,
+            "voice_agent": 0.4184664489389757
+          }
+        ],
+        [
+          {
+            "chatbot": 0.11735482115863313,
+            "ecommerce": 0.5669539567758951,
+            "hospital_admin": 0.32294377733549484,
+            "voice_agent": 0.315423607536761
+          },
+          {
+            "chatbot": 0.4376835191515359,
+            "ecommerce": 0.6183725451249805,
+            "hospital_admin": 0.2220896324628517,
+            "voice_agent": 0.6756797238088872
+          },
+          {
+            "chatbot": 0.3362776191700642,
+            "ecommerce": 0.7640396228736465,
+            "hospital_admin": 0.29559066139914025,
+            "voice_agent": 0.4651247821246852
+          },
+          {
+            "chatbot": 0.5683200817272472,
+            "ecommerce": 0.6046499239282351,
+            "hospital_admin": 0.4370016347953656,
+            "voice_agent": 0.36080228317130575
+          },
+          {
+            "chatbot": 0.5856796948223602,
+            "ecommerce": 0.6619393951929105,
+            "hospital_admin": 0.3896147034623886,
+            "voice_agent": 0.4340265887662442
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.13721061547148503,
+          "recall": 0.010000000000000002,
+          "calls": 35,
+          "right_calls": 27,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.8279286470031371,
+          "recall": 0.2262962962962963,
+          "calls": 621,
+          "right_calls": 611,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.8101460415065335,
+          "recall": 0.3903703703703704,
+          "calls": 1057,
+          "right_calls": 1054,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.3059379746215277,
+          "recall": 0.20111111111111113,
+          "calls": 572,
+          "right_calls": 543,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.7355919375712272,
+      "seconds": 10.52504088600108,
+      "mean": 0.4596248468367758,
+      "se": 0.03132204457786836,
+      "diff_from_best": -0.14435243914986212,
+      "diff_se": 0.03049345988360037,
+      "gap": 0.2759670907344514,
+      "ratio": -4.7338819438949935
+    },
+    {
+      "candidate": "lr[AX](C=0.01)",
+      "kind": "lr",
+      "features": "AX",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3676758275140564,
+        0.509517762614736,
+        0.4808264305331679,
+        0.48970390137331615,
+        0.5131891065381322
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2912049222750785,
+            "ecommerce": 0.5489144426484465,
+            "hospital_admin": 0.19271900046115512,
+            "voice_agent": 0.19479787553496597
+          },
+          {
+            "chatbot": 0.5534833506149871,
+            "ecommerce": 0.636862661473558,
+            "hospital_admin": 0.18196686207097906,
+            "voice_agent": 0.17050191709282234
+          },
+          {
+            "chatbot": 0.3932415871775695,
+            "ecommerce": 0.7144469596273454,
+            "hospital_admin": 0.17216683850144207,
+            "voice_agent": 0.3731005193374337
+          },
+          {
+            "chatbot": 0.4232209932367309,
+            "ecommerce": 0.6869078305765681,
+            "hospital_admin": 0.22654326490677357,
+            "voice_agent": 0.36253263179392725
+          },
+          {
+            "chatbot": 0.7346622803743373,
+            "ecommerce": 0.7144256218277213,
+            "hospital_admin": 0.33537682248029216,
+            "voice_agent": 0.28194589679552295
+          }
+        ],
+        [
+          {
+            "chatbot": 0.34273959169037277,
+            "ecommerce": 0.6207494996090219,
+            "hospital_admin": 0.17127672195239682,
+            "voice_agent": 0.5635254104752996
+          },
+          {
+            "chatbot": 0.5608810399646423,
+            "ecommerce": 0.6760489431181583,
+            "hospital_admin": 0.5650832895986998,
+            "voice_agent": 0.736284639569044
+          },
+          {
+            "chatbot": 0.46235891148316244,
+            "ecommerce": 0.771183910866176,
+            "hospital_admin": 0.2213788828843827,
+            "voice_agent": 0.37819835607237
+          },
+          {
+            "chatbot": 0.7620451995791058,
+            "ecommerce": 0.566127944203555,
+            "hospital_admin": 0.49877450630618636,
+            "voice_agent": 0.24425625203069853
+          },
+          {
+            "chatbot": 0.4026553599834692,
+            "ecommerce": 0.6444719846946584,
+            "hospital_admin": 0.4496179616506886,
+            "voice_agent": 0.4711563810111349
+          }
+        ],
+        [
+          {
+            "chatbot": 0.23164577934267036,
+            "ecommerce": 0.6212110481618509,
+            "hospital_admin": 0.40600630818397326,
+            "voice_agent": 0.22731932983344535
+          },
+          {
+            "chatbot": 0.5939721966391334,
+            "ecommerce": 0.6917082309929321,
+            "hospital_admin": 0.1664550964091912,
+            "voice_agent": 0.5809649238326847
+          },
+          {
+            "chatbot": 0.5519318821137769,
+            "ecommerce": 0.7539689300799902,
+            "hospital_admin": 0.23508760482736538,
+            "voice_agent": 0.7428527834270011
+          },
+          {
+            "chatbot": 0.6129848071755969,
+            "ecommerce": 0.6274590886266157,
+            "hospital_admin": 0.5480750482637998,
+            "voice_agent": 0.3175192497802361
+          },
+          {
+            "chatbot": 0.5382406903948758,
+            "ecommerce": 0.6534437813204117,
+            "hospital_admin": 0.4619328141723468,
+            "voice_agent": 0.4703396837521272
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.48282281265865634,
+          "recall": 0.11740740740740742,
+          "calls": 333,
+          "right_calls": 317,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 1.0,
+          "recall": 0.7103703703703705,
+          "calls": 1918,
+          "right_calls": 1918,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.8931198615318044,
+          "recall": 0.7644444444444445,
+          "calls": 2067,
+          "right_calls": 2064,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.718127905112999,
+          "recall": 0.36074074074074075,
+          "calls": 983,
+          "right_calls": 974,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.4130373349601552,
+      "seconds": 81.4669059180087,
+      "mean": 0.47218260571468174,
+      "se": 0.026813080063151987,
+      "diff_from_best": -0.15691019802776807,
+      "diff_se": 0.026179690893456186,
+      "gap": -0.059145270754526524,
+      "ratio": -5.993584823684414
+    },
+    {
+      "candidate": "lr[AX](C=0.1)",
+      "kind": "lr",
+      "features": "AX",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.36397498773058673,
+        0.5132277684675267,
+        0.48070190232729626,
+        0.4886751569356977,
+        0.5159239582521543
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.256466943448318,
+            "ecommerce": 0.5565144443164728,
+            "hospital_admin": 0.18065625108801558,
+            "voice_agent": 0.1942657861456314
+          },
+          {
+            "chatbot": 0.5451655613514795,
+            "ecommerce": 0.636076345261804,
+            "hospital_admin": 0.18494418492652542,
+            "voice_agent": 0.17227505181193506
+          },
+          {
+            "chatbot": 0.39477448288529127,
+            "ecommerce": 0.7202113680568235,
+            "hospital_admin": 0.17151460630244428,
+            "voice_agent": 0.38086539052748575
+          },
+          {
+            "chatbot": 0.4316349961530365,
+            "ecommerce": 0.6892238483230195,
+            "hospital_admin": 0.23030482214456488,
+            "voice_agent": 0.3676372949031933
+          },
+          {
+            "chatbot": 0.7327301118934761,
+            "ecommerce": 0.703871885181473,
+            "hospital_admin": 0.37371928917807967,
+            "voice_agent": 0.2827841238396584
+          }
+        ],
+        [
+          {
+            "chatbot": 0.3293691661660931,
+            "ecommerce": 0.6136886181759423,
+            "hospital_admin": 0.172740098068698,
+            "voice_agent": 0.5690412884999719
+          },
+          {
+            "chatbot": 0.5625229993251085,
+            "ecommerce": 0.6749173900213009,
+            "hospital_admin": 0.6011229452643145,
+            "voice_agent": 0.727679740660413
+          },
+          {
+            "chatbot": 0.4558050642861923,
+            "ecommerce": 0.769872226407761,
+            "hospital_admin": 0.22809641667270492,
+            "voice_agent": 0.3699865445773829
+          },
+          {
+            "chatbot": 0.7456698042078918,
+            "ecommerce": 0.5684409523928468,
+            "hospital_admin": 0.49428103951256963,
+            "voice_agent": 0.25334069333041365
+          },
+          {
+            "chatbot": 0.4045315363741596,
+            "ecommerce": 0.6515533657234016,
+            "hospital_admin": 0.4507528976222336,
+            "voice_agent": 0.46720045767465024
+          }
+        ],
+        [
+          {
+            "chatbot": 0.20768867696965654,
+            "ecommerce": 0.6200788222498946,
+            "hospital_admin": 0.44378248481489996,
+            "voice_agent": 0.22340727282344686
+          },
+          {
+            "chatbot": 0.5912889882252111,
+            "ecommerce": 0.6964024204057133,
+            "hospital_admin": 0.1720545375306564,
+            "voice_agent": 0.5942830568258581
+          },
+          {
+            "chatbot": 0.5653076710907483,
+            "ecommerce": 0.7581610943692131,
+            "hospital_admin": 0.21977450223020983,
+            "voice_agent": 0.7340534605212984
+          },
+          {
+            "chatbot": 0.6164867476508303,
+            "ecommerce": 0.6174069807691096,
+            "hospital_admin": 0.519991884686515,
+            "voice_agent": 0.3296828191543807
+          },
+          {
+            "chatbot": 0.5436923615657172,
+            "ecommerce": 0.6561466375926843,
+            "hospital_admin": 0.4582089716697217,
+            "voice_agent": 0.46589586071059674
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.335029459025174,
+          "recall": 0.10296296296296298,
+          "calls": 304,
+          "right_calls": 278,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 1.0,
+          "recall": 0.7211111111111113,
+          "calls": 1947,
+          "right_calls": 1947,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.9615683833826046,
+          "recall": 0.762962962962963,
+          "calls": 2061,
+          "right_calls": 2060,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.6555209496385971,
+          "recall": 0.35925925925925933,
+          "calls": 982,
+          "right_calls": 970,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.41335426208908227,
+      "seconds": 11.546533116001228,
+      "mean": 0.47250075474265235,
+      "se": 0.027974074125463363,
+      "diff_from_best": -0.15722834705573868,
+      "diff_se": 0.027374336602757184,
+      "gap": -0.05914649265357008,
+      "ratio": -5.74364045190788
+    },
+    {
+      "candidate": "lr[AX](C=1.0)",
+      "kind": "lr",
+      "features": "AX",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3631875768084641,
+        0.5150525500339365,
+        0.480622098827341,
+        0.4893570186433725,
+        0.5159467413340509
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.24904300177404198,
+            "ecommerce": 0.5521297560172719,
+            "hospital_admin": 0.18156439765716748,
+            "voice_agent": 0.19435438758760099
+          },
+          {
+            "chatbot": 0.5444266977023218,
+            "ecommerce": 0.6357597148069731,
+            "hospital_admin": 0.18568081796237512,
+            "voice_agent": 0.17209237387421503
+          },
+          {
+            "chatbot": 0.3948584488957028,
+            "ecommerce": 0.7227965229528526,
+            "hospital_admin": 0.17132104914614735,
+            "voice_agent": 0.38091089615182533
+          },
+          {
+            "chatbot": 0.433730438498368,
+            "ecommerce": 0.6894083752055009,
+            "hospital_admin": 0.23118895894797273,
+            "voice_agent": 0.37357732035396984
+          },
+          {
+            "chatbot": 0.7324850711659556,
+            "ecommerce": 0.7017439108569776,
+            "hospital_admin": 0.37320814302197025,
+            "voice_agent": 0.28310994070500084
+          }
+        ],
+        [
+          {
+            "chatbot": 0.3265228745125372,
+            "ecommerce": 0.6135346974769609,
+            "hospital_admin": 0.17402802535897427,
+            "voice_agent": 0.57684606363252
+          },
+          {
+            "chatbot": 0.56238873502396,
+            "ecommerce": 0.6869835428411576,
+            "hospital_admin": 0.5960587638750324,
+            "voice_agent": 0.7276684885997424
+          },
+          {
+            "chatbot": 0.45141087578703143,
+            "ecommerce": 0.7689841715283801,
+            "hospital_admin": 0.23569694280599413,
+            "voice_agent": 0.3687649789104985
+          },
+          {
+            "chatbot": 0.7463558248527266,
+            "ecommerce": 0.5646735293659838,
+            "hospital_admin": 0.4891827669681056,
+            "voice_agent": 0.2539809268667542
+          },
+          {
+            "chatbot": 0.40410256355168506,
+            "ecommerce": 0.6531138415903086,
+            "hospital_admin": 0.44925865326327297,
+            "voice_agent": 0.4680158249021938
+          }
+        ],
+        [
+          {
+            "chatbot": 0.20461397445617907,
+            "ecommerce": 0.619585172859571,
+            "hospital_admin": 0.44520354894862946,
+            "voice_agent": 0.22082502142011534
+          },
+          {
+            "chatbot": 0.5944303401377048,
+            "ecommerce": 0.6964248075001876,
+            "hospital_admin": 0.18289393733939194,
+            "voice_agent": 0.5958223807441765
+          },
+          {
+            "chatbot": 0.5648427207445412,
+            "ecommerce": 0.7573878921476147,
+            "hospital_admin": 0.21890537709323926,
+            "voice_agent": 0.7315853097642653
+          },
+          {
+            "chatbot": 0.6170884344969971,
+            "ecommerce": 0.6201561288415828,
+            "hospital_admin": 0.5212557895788512,
+            "voice_agent": 0.3316857297436571
+          },
+          {
+            "chatbot": 0.545938396174356,
+            "ecommerce": 0.6573612295897067,
+            "hospital_admin": 0.4578282281512381,
+            "voice_agent": 0.46519509303594503
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.30164533820840944,
+          "recall": 0.10185185185185187,
+          "calls": 305,
+          "right_calls": 275,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9934902142541132,
+          "recall": 0.7177777777777778,
+          "calls": 1939,
+          "right_calls": 1938,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.9614964925954793,
+          "recall": 0.7614814814814814,
+          "calls": 2057,
+          "right_calls": 2056,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.6543530174828269,
+          "recall": 0.35740740740740745,
+          "calls": 977,
+          "right_calls": 965,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.4133628164191327,
+      "seconds": 10.593880340995383,
+      "mean": 0.472833197129433,
+      "se": 0.028281723052364423,
+      "diff_from_best": -0.15756078944251933,
+      "diff_se": 0.027730511153522232,
+      "gap": -0.05947038071030031,
+      "ratio": -5.681856658545817
+    },
+    {
+      "candidate": "gbm[AX](l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "AX",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.30668054523848975,
+        0.49884326301435317,
+        0.4499088773671054,
+        0.487199543779728,
+        0.5016293419073595
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2481097264273155,
+            "ecommerce": 0.6022015489717653,
+            "hospital_admin": 0.231286792065802,
+            "voice_agent": 0.22232292924921268
+          },
+          {
+            "chatbot": 0.4901445378450181,
+            "ecommerce": 0.7108364755302994,
+            "hospital_admin": 0.30821406735029483,
+            "voice_agent": 0.16291818405273495
+          },
+          {
+            "chatbot": 0.2808597378101213,
+            "ecommerce": 0.8465212122017122,
+            "hospital_admin": 0.13094834679765366,
+            "voice_agent": 0.301280332051884
+          },
+          {
+            "chatbot": 0.3672691958703298,
+            "ecommerce": 0.7274667665464238,
+            "hospital_admin": 0.2328221851103585,
+            "voice_agent": 0.3388936278249836
+          },
+          {
+            "chatbot": 0.6199291690355198,
+            "ecommerce": 0.8048568468406451,
+            "hospital_admin": 0.3205249187716309,
+            "voice_agent": 0.33492163530953045
+          }
+        ],
+        [
+          {
+            "chatbot": 0.20111234921692814,
+            "ecommerce": 0.6565075292732574,
+            "hospital_admin": 0.3253218859497659,
+            "voice_agent": 0.15266152895651303
+          },
+          {
+            "chatbot": 0.6668783998429846,
+            "ecommerce": 0.7597475807517716,
+            "hospital_admin": 0.5870102979346745,
+            "voice_agent": 0.5194580768750507
+          },
+          {
+            "chatbot": 0.3913939515872434,
+            "ecommerce": 0.7364129899184377,
+            "hospital_admin": 0.3396726368871821,
+            "voice_agent": 0.4237729179252671
+          },
+          {
+            "chatbot": 0.7822035926778632,
+            "ecommerce": 0.5566979233948026,
+            "hospital_admin": 0.48736719908170173,
+            "voice_agent": 0.3108950429550714
+          },
+          {
+            "chatbot": 0.37188455511128304,
+            "ecommerce": 0.6912988680277871,
+            "hospital_admin": 0.2899222461948494,
+            "voice_agent": 0.4978446728960333
+          }
+        ],
+        [
+          {
+            "chatbot": 0.11230757338069754,
+            "ecommerce": 0.4986452642388942,
+            "hospital_admin": 0.25985912790864757,
+            "voice_agent": 0.16983028722307747
+          },
+          {
+            "chatbot": 0.4479291719025402,
+            "ecommerce": 0.7086582781816941,
+            "hospital_admin": 0.25061858587698665,
+            "voice_agent": 0.37370550002818836
+          },
+          {
+            "chatbot": 0.4348635013415605,
+            "ecommerce": 0.785874123812859,
+            "hospital_admin": 0.20927648364374055,
+            "voice_agent": 0.5180302944276027
+          },
+          {
+            "chatbot": 0.6038187458268633,
+            "ecommerce": 0.5572604503670663,
+            "hospital_admin": 0.5213170433259509,
+            "voice_agent": 0.3603827523753211
+          },
+          {
+            "chatbot": 0.5540651618151038,
+            "ecommerce": 0.5791191804831916,
+            "hospital_admin": 0.4931454075012143,
+            "voice_agent": 0.46203944090152504
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.11422992433487913,
+          "recall": 0.01925925925925926,
+          "calls": 71,
+          "right_calls": 52,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9900768588494722,
+          "recall": 0.4692592592592593,
+          "calls": 1268,
+          "right_calls": 1267,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.8875739644970413,
+          "recall": 0.48148148148148145,
+          "calls": 1302,
+          "right_calls": 1300,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.1917398498154512,
+          "recall": 0.09703703703703702,
+          "calls": 288,
+          "right_calls": 262,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.6487605225392287,
+      "seconds": 9.46112145101506,
+      "mean": 0.44885231426140715,
+      "se": 0.036721211750699465,
+      "diff_from_best": -0.13357990657449348,
+      "diff_se": 0.03571607321987575,
+      "gap": 0.19990820827782152,
+      "ratio": -3.740050193988212
+    },
+    {
+      "candidate": "gbm[AX](l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "AX",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.30238529632456457,
+        0.5185147933697285,
+        0.464878878174928,
+        0.49412465053001425,
+        0.5084982509956243
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.1669693820906963,
+            "ecommerce": 0.5596500425568717,
+            "hospital_admin": 0.23766031898523107,
+            "voice_agent": 0.2687866549285975
+          },
+          {
+            "chatbot": 0.4631885926681407,
+            "ecommerce": 0.7755449158965914,
+            "hospital_admin": 0.37309440654463333,
+            "voice_agent": 0.24791843682221246
+          },
+          {
+            "chatbot": 0.3240080611945952,
+            "ecommerce": 0.7962333433993115,
+            "hospital_admin": 0.12987648732110793,
+            "voice_agent": 0.3393589258578347
+          },
+          {
+            "chatbot": 0.34817072304823565,
+            "ecommerce": 0.7860059363795203,
+            "hospital_admin": 0.3494391642610014,
+            "voice_agent": 0.3137710519986713
+          },
+          {
+            "chatbot": 0.6276311307570677,
+            "ecommerce": 0.7473826604545335,
+            "hospital_admin": 0.45178976520708564,
+            "voice_agent": 0.4416392876394334
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2204901956656363,
+            "ecommerce": 0.6471713602104443,
+            "hospital_admin": 0.3349051549604707,
+            "voice_agent": 0.16851715124739264
+          },
+          {
+            "chatbot": 0.7352290591072435,
+            "ecommerce": 0.7079382216456509,
+            "hospital_admin": 0.7340143477254704,
+            "voice_agent": 0.48553877510752513
+          },
+          {
+            "chatbot": 0.40970500272294086,
+            "ecommerce": 0.7824142945800553,
+            "hospital_admin": 0.3205177194133542,
+            "voice_agent": 0.4848871820352962
+          },
+          {
+            "chatbot": 0.701429504476114,
+            "ecommerce": 0.6418501151862586,
+            "hospital_admin": 0.4478942963541279,
+            "voice_agent": 0.26126168480833395
+          },
+          {
+            "chatbot": 0.4529420453541239,
+            "ecommerce": 0.6875363996325535,
+            "hospital_admin": 0.26892490862567286,
+            "voice_agent": 0.4782523227472286
+          }
+        ],
+        [
+          {
+            "chatbot": 0.10648975969306274,
+            "ecommerce": 0.5252512365908146,
+            "hospital_admin": 0.268804117174167,
+            "voice_agent": 0.12392818179138959
+          },
+          {
+            "chatbot": 0.4604513095337092,
+            "ecommerce": 0.664644231389977,
+            "hospital_admin": 0.19753569650412223,
+            "voice_agent": 0.37707952749146595
+          },
+          {
+            "chatbot": 0.4508150068011031,
+            "ecommerce": 0.7736240304049686,
+            "hospital_admin": 0.20807041777288765,
+            "voice_agent": 0.559036066595681
+          },
+          {
+            "chatbot": 0.6386058417130983,
+            "ecommerce": 0.605721829675115,
+            "hospital_admin": 0.4359984370289246,
+            "voice_agent": 0.39934722143077034
+          },
+          {
+            "chatbot": 0.5788725974849864,
+            "ecommerce": 0.6052264727775453,
+            "hospital_admin": 0.32858991445025365,
+            "voice_agent": 0.43319150681700674
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.09171195652173911,
+          "recall": 0.022222222222222223,
+          "calls": 88,
+          "right_calls": 60,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9875344584145767,
+          "recall": 0.3725925925925926,
+          "calls": 1007,
+          "right_calls": 1006,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.5031430726678401,
+          "recall": 0.24703703703703703,
+          "calls": 675,
+          "right_calls": 667,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.2273625939106366,
+          "recall": 0.07407407407407406,
+          "calls": 216,
+          "right_calls": 200,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.7920037919841846,
+      "seconds": 11.447928527006297,
+      "mean": 0.4576803738789719,
+      "se": 0.03986216759457928,
+      "diff_from_best": -0.14240796619205826,
+      "diff_se": 0.03921165633496614,
+      "gap": 0.33432341810521266,
+      "ratio": -3.6317763517953985
+    },
+    {
+      "candidate": "lr[B](C=0.01)",
+      "kind": "lr",
+      "features": "B",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3572750956428847,
+        0.47012773429784244,
+        0.49012054897719115,
+        0.49960950779985547,
+        0.5215324555362936
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2824756902659405,
+            "ecommerce": 0.4884657765805194,
+            "hospital_admin": 0.17056054879153454,
+            "voice_agent": 0.35812873031162207
+          },
+          {
+            "chatbot": 0.5274269059386141,
+            "ecommerce": 0.6384983935683792,
+            "hospital_admin": 0.12106191066228944,
+            "voice_agent": 0.4081160947347653
+          },
+          {
+            "chatbot": 0.46083786719839676,
+            "ecommerce": 0.688310372780856,
+            "hospital_admin": 0.13019205465610859,
+            "voice_agent": 0.5186481985018438
+          },
+          {
+            "chatbot": 0.520741438693175,
+            "ecommerce": 0.682087352004295,
+            "hospital_admin": 0.40256358640073897,
+            "voice_agent": 0.279777991169049
+          },
+          {
+            "chatbot": 0.8653846148194035,
+            "ecommerce": 0.6836649685736415,
+            "hospital_admin": 0.4321681932560752,
+            "voice_agent": 0.4607024356082163
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2973765411801552,
+            "ecommerce": 0.38672170141451745,
+            "hospital_admin": 0.1930605262877485,
+            "voice_agent": 0.2597769347525397
+          },
+          {
+            "chatbot": 0.4943304621551325,
+            "ecommerce": 0.7197035654620743,
+            "hospital_admin": 0.3840916303120797,
+            "voice_agent": 0.5226636917656755
+          },
+          {
+            "chatbot": 0.4263387961489421,
+            "ecommerce": 0.7957591691345841,
+            "hospital_admin": 0.18086256917085042,
+            "voice_agent": 0.40072634183865036
+          },
+          {
+            "chatbot": 0.690981975898547,
+            "ecommerce": 0.5685252811149448,
+            "hospital_admin": 0.5237970142167401,
+            "voice_agent": 0.35038326678751014
+          },
+          {
+            "chatbot": 0.5076656165428249,
+            "ecommerce": 0.5340351894224259,
+            "hospital_admin": 0.3825558210262638,
+            "voice_agent": 0.3386078191578499
+          }
+        ],
+        [
+          {
+            "chatbot": 0.39319239185555677,
+            "ecommerce": 0.6491418675444199,
+            "hospital_admin": 0.5305523608715628,
+            "voice_agent": 0.2778480778584993
+          },
+          {
+            "chatbot": 0.537760095649963,
+            "ecommerce": 0.5958192855390965,
+            "hospital_admin": 0.17425559815311548,
+            "voice_agent": 0.5178051776329237
+          },
+          {
+            "chatbot": 0.7304937504949471,
+            "ecommerce": 0.72699958896515,
+            "hospital_admin": 0.2918939893780859,
+            "voice_agent": 0.5303838894578783
+          },
+          {
+            "chatbot": 0.5928256329304602,
+            "ecommerce": 0.7302487429868159,
+            "hospital_admin": 0.22264005894389038,
+            "voice_agent": 0.43074175245209984
+          },
+          {
+            "chatbot": 0.5802685266964577,
+            "ecommerce": 0.6205198720544634,
+            "hospital_admin": 0.43081156557753625,
+            "voice_agent": 0.4220048437003639
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.7624378109452736,
+          "recall": 0.22703703703703706,
+          "calls": 622,
+          "right_calls": 613,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.5421667660653049,
+          "recall": 0.2951851851851853,
+          "calls": 850,
+          "right_calls": 797,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.6814958091553837,
+          "recall": 0.3914814814814815,
+          "calls": 1063,
+          "right_calls": 1057,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.5518143034084132,
+          "recall": 0.19370370370370366,
+          "calls": 533,
+          "right_calls": 523,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.774162147504903,
+      "seconds": 18.87725258100545,
+      "mean": 0.4677330684508135,
+      "se": 0.028825664694869985,
+      "diff_from_best": -0.1524606607638998,
+      "diff_se": 0.02644238678690503,
+      "gap": 0.30642907905408945,
+      "ratio": -5.7657677422449005
+    },
+    {
+      "candidate": "lr[B](C=0.1)",
+      "kind": "lr",
+      "features": "B",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.2854711353850221,
+        0.413180966363859,
+        0.4208664841714184,
+        0.4195260247141672,
+        0.4537191519319666
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2842862592652709,
+            "ecommerce": 0.44754708320875053,
+            "hospital_admin": 0.1680667337744149,
+            "voice_agent": 0.23968383644105207
+          },
+          {
+            "chatbot": 0.4866327396482717,
+            "ecommerce": 0.6280203057334706,
+            "hospital_admin": 0.13952791673997855,
+            "voice_agent": 0.3848966519513957
+          },
+          {
+            "chatbot": 0.3909843660871464,
+            "ecommerce": 0.6338900469064346,
+            "hospital_admin": 0.1304345111140041,
+            "voice_agent": 0.32970423059918913
+          },
+          {
+            "chatbot": 0.5011057004909221,
+            "ecommerce": 0.6106147582209817,
+            "hospital_admin": 0.3029293251941954,
+            "voice_agent": 0.20630820137040026
+          },
+          {
+            "chatbot": 0.8155482913651253,
+            "ecommerce": 0.6039507044399188,
+            "hospital_admin": 0.2548935700222183,
+            "voice_agent": 0.34558348763271923
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2736435362403227,
+            "ecommerce": 0.20699800877259553,
+            "hospital_admin": 0.20984551864364118,
+            "voice_agent": 0.16098633069830043
+          },
+          {
+            "chatbot": 0.48235336632231046,
+            "ecommerce": 0.6080927688420954,
+            "hospital_admin": 0.30409529066562985,
+            "voice_agent": 0.4739505053811763
+          },
+          {
+            "chatbot": 0.43547483890546745,
+            "ecommerce": 0.5431354176291698,
+            "hospital_admin": 0.14086319098282907,
+            "voice_agent": 0.4242849506493991
+          },
+          {
+            "chatbot": 0.5840624285369627,
+            "ecommerce": 0.4517420394171422,
+            "hospital_admin": 0.6133704207190289,
+            "voice_agent": 0.28579592825121547
+          },
+          {
+            "chatbot": 0.500375121342893,
+            "ecommerce": 0.49220854920558166,
+            "hospital_admin": 0.263086286920862,
+            "voice_agent": 0.3319178207512764
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2668098277984353,
+            "ecommerce": 0.5784268867287921,
+            "hospital_admin": 0.46250145870927883,
+            "voice_agent": 0.126858144339411
+          },
+          {
+            "chatbot": 0.4527176447178427,
+            "ecommerce": 0.5948314461926891,
+            "hospital_admin": 0.11817568897463317,
+            "voice_agent": 0.2848772711968144
+          },
+          {
+            "chatbot": 0.7139299985208162,
+            "ecommerce": 0.749292557546028,
+            "hospital_admin": 0.32348952590733115,
+            "voice_agent": 0.23491417520920563
+          },
+          {
+            "chatbot": 0.29877618746632917,
+            "ecommerce": 0.6702234923222724,
+            "hospital_admin": 0.1363918456214887,
+            "voice_agent": 0.3729919689590675
+          },
+          {
+            "chatbot": 0.5722680806841636,
+            "ecommerce": 0.5577345101821428,
+            "hospital_admin": 0.2947292003475335,
+            "voice_agent": 0.41233420028916523
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.9227502527805864,
+          "recall": 0.1877777777777778,
+          "calls": 509,
+          "right_calls": 507,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.45106974588707804,
+          "recall": 0.1777777777777778,
+          "calls": 526,
+          "right_calls": 480,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.7338362068965517,
+          "recall": 0.25222222222222224,
+          "calls": 684,
+          "right_calls": 681,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.4947771227634709,
+          "recall": 0.07703703703703704,
+          "calls": 213,
+          "right_calls": 208,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.8796914338953301,
+      "seconds": 26.50334515900613,
+      "mean": 0.3985527525132867,
+      "se": 0.02913979166444585,
+      "diff_from_best": -0.08328034482637299,
+      "diff_se": 0.02729084573313768,
+      "gap": 0.4811386813820434,
+      "ratio": -3.051585342598985
+    },
+    {
+      "candidate": "lr[B](C=1.0)",
+      "kind": "lr",
+      "features": "B",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.21499212086765093,
+        0.3652099642780427,
+        0.3666627524751034,
+        0.33738689157842305,
+        0.3569527247580926
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2568663469304349,
+            "ecommerce": 0.4281678212583542,
+            "hospital_admin": 0.1789938867012431,
+            "voice_agent": 0.11061631502128857
+          },
+          {
+            "chatbot": 0.44218101646572966,
+            "ecommerce": 0.620903922706868,
+            "hospital_admin": 0.1722958700695706,
+            "voice_agent": 0.29777165191263794
+          },
+          {
+            "chatbot": 0.3150184591045058,
+            "ecommerce": 0.4179953554462611,
+            "hospital_admin": 0.1721056404436148,
+            "voice_agent": 0.2808626835362217
+          },
+          {
+            "chatbot": 0.38665984575635964,
+            "ecommerce": 0.5109836913062091,
+            "hospital_admin": 0.2967112716449974,
+            "voice_agent": 0.20740151990150707
+          },
+          {
+            "chatbot": 0.7532559533397938,
+            "ecommerce": 0.4604027247663322,
+            "hospital_admin": 0.14913527080929942,
+            "voice_agent": 0.1967293921258282
+          }
+        ],
+        [
+          {
+            "chatbot": 0.24158810155231958,
+            "ecommerce": 0.18322573520412658,
+            "hospital_admin": 0.15259525037752142,
+            "voice_agent": 0.09262144741786041
+          },
+          {
+            "chatbot": 0.4495120173150451,
+            "ecommerce": 0.5162199473120619,
+            "hospital_admin": 0.29127515653424013,
+            "voice_agent": 0.3733024903221733
+          },
+          {
+            "chatbot": 0.3934797653807606,
+            "ecommerce": 0.39554670683418486,
+            "hospital_admin": 0.1319266881190959,
+            "voice_agent": 0.3918208004217487
+          },
+          {
+            "chatbot": 0.4877453896467544,
+            "ecommerce": 0.3595243516800734,
+            "hospital_admin": 0.5091536192152245,
+            "voice_agent": 0.247310495572697
+          },
+          {
+            "chatbot": 0.45402962328393764,
+            "ecommerce": 0.37569509158098713,
+            "hospital_admin": 0.15539219014707437,
+            "voice_agent": 0.21860418035660142
+          }
+        ],
+        [
+          {
+            "chatbot": 0.1794822465786594,
+            "ecommerce": 0.46544143245897457,
+            "hospital_admin": 0.2512097180024231,
+            "voice_agent": 0.039097148908605245
+          },
+          {
+            "chatbot": 0.3948658858991536,
+            "ecommerce": 0.6120436218851237,
+            "hospital_admin": 0.12048900486320327,
+            "voice_agent": 0.09165898605070505
+          },
+          {
+            "chatbot": 0.7072272999386016,
+            "ecommerce": 0.7442370254754858,
+            "hospital_admin": 0.3096561536148501,
+            "voice_agent": 0.14007645138590932
+          },
+          {
+            "chatbot": 0.14620758716327908,
+            "ecommerce": 0.4954521100224538,
+            "hospital_admin": 0.1078716494830823,
+            "voice_agent": 0.29362116754843864
+          },
+          {
+            "chatbot": 0.5174257681266761,
+            "ecommerce": 0.49718348480135066,
+            "hospital_admin": 0.2380488287617859,
+            "voice_agent": 0.2675301889974438
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.7387140902872777,
+          "recall": 0.044444444444444446,
+          "calls": 122,
+          "right_calls": 120,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.27492105796807564,
+          "recall": 0.048148148148148176,
+          "calls": 157,
+          "right_calls": 130,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.7119533527696792,
+          "recall": 0.15074074074074076,
+          "calls": 409,
+          "right_calls": 407,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.05790968018428243,
+          "recall": 0.03481481481481482,
+          "calls": 130,
+          "right_calls": 94,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.9123794365100782,
+      "seconds": 34.87588394899649,
+      "mean": 0.3282408907914625,
+      "se": 0.02878910773111232,
+      "diff_from_best": -0.01296848310454885,
+      "diff_se": 0.028880477253258555,
+      "gap": 0.5841385457186157,
+      "ratio": -0.44903977835358067
+    },
+    {
+      "candidate": "gbm[B](l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "B",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3826745640570022,
+        0.48771241606640164,
+        0.4838543790074998,
+        0.5470738873077509,
+        0.508261490255232
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.251134031322417,
+            "ecommerce": 0.6866176111545439,
+            "hospital_admin": 0.18655158985119275,
+            "voice_agent": 0.308459810471939
+          },
+          {
+            "chatbot": 0.5229934265114822,
+            "ecommerce": 0.7075587462188007,
+            "hospital_admin": 0.20479839509303172,
+            "voice_agent": 0.2757149373958897
+          },
+          {
+            "chatbot": 0.4225600791915283,
+            "ecommerce": 0.6929569524871838,
+            "hospital_admin": 0.21109437938967332,
+            "voice_agent": 0.35224302598788115
+          },
+          {
+            "chatbot": 0.5793845686444369,
+            "ecommerce": 0.7596674697546575,
+            "hospital_admin": 0.43090351782097985,
+            "voice_agent": 0.25574081696544293
+          },
+          {
+            "chatbot": 0.7886597108330827,
+            "ecommerce": 0.7511411540707794,
+            "hospital_admin": 0.358500131440761,
+            "voice_agent": 0.43810813456021086
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2602255684702696,
+            "ecommerce": 0.5815574471279402,
+            "hospital_admin": 0.17013618244638143,
+            "voice_agent": 0.3709318134287218
+          },
+          {
+            "chatbot": 0.5073851976960122,
+            "ecommerce": 0.7514793374105465,
+            "hospital_admin": 0.29581003301130065,
+            "voice_agent": 0.5237021259593847
+          },
+          {
+            "chatbot": 0.3619471082969509,
+            "ecommerce": 0.7998264529548514,
+            "hospital_admin": 0.2555449595204011,
+            "voice_agent": 0.426899241746999
+          },
+          {
+            "chatbot": 0.8416326760379526,
+            "ecommerce": 0.6009486802233963,
+            "hospital_admin": 0.8258045019540229,
+            "voice_agent": 0.45786489255992124
+          },
+          {
+            "chatbot": 0.4887407527423648,
+            "ecommerce": 0.5299510217743383,
+            "hospital_admin": 0.3861483905710664,
+            "voice_agent": 0.33868039952584694
+          }
+        ],
+        [
+          {
+            "chatbot": 0.46002846835333333,
+            "ecommerce": 0.4917171494019823,
+            "hospital_admin": 0.6544349883732538,
+            "voice_agent": 0.17030010828205128
+          },
+          {
+            "chatbot": 0.6131928598055241,
+            "ecommerce": 0.7014079690127376,
+            "hospital_admin": 0.24880084554722662,
+            "voice_agent": 0.4997051191348833
+          },
+          {
+            "chatbot": 0.44024109755958934,
+            "ecommerce": 0.8957740918993836,
+            "hospital_admin": 0.28533898305617084,
+            "voice_agent": 0.6618261759993849
+          },
+          {
+            "chatbot": 0.5253015193442222,
+            "ecommerce": 0.688938524085024,
+            "hospital_admin": 0.27378364391325555,
+            "voice_agent": 0.3249158363896984
+          },
+          {
+            "chatbot": 0.6484732687360516,
+            "ecommerce": 0.6161206472718792,
+            "hospital_admin": 0.23002472798942888,
+            "voice_agent": 0.524589543546975
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.6533575317604355,
+          "recall": 0.014814814814814819,
+          "calls": 41,
+          "right_calls": 40,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.846711707455353,
+          "recall": 0.3637037037037038,
+          "calls": 996,
+          "right_calls": 982,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.21360347322720694,
+          "recall": 0.18222222222222223,
+          "calls": 514,
+          "right_calls": 492,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.2720499208344976,
+          "recall": 0.14111111111111113,
+          "calls": 405,
+          "right_calls": 381,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.9245035785280994,
+      "seconds": 23.646181951997278,
+      "mean": 0.48191534733877733,
+      "se": 0.02722669048331797,
+      "diff_from_best": -0.1666429396518636,
+      "diff_se": 0.025283325479570698,
+      "gap": 0.44258823118932206,
+      "ratio": -6.591021413955755
+    },
+    {
+      "candidate": "gbm[B](l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "B",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3902713897789358,
+        0.5065003542656252,
+        0.4963601482560381,
+        0.5420939858385355,
+        0.5228647302610098
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2778091974340081,
+            "ecommerce": 0.6578350135902503,
+            "hospital_admin": 0.16777523277828127,
+            "voice_agent": 0.24796200106416807
+          },
+          {
+            "chatbot": 0.5316540252840868,
+            "ecommerce": 0.7263653087441474,
+            "hospital_admin": 0.2223433953509853,
+            "voice_agent": 0.27615887892557606
+          },
+          {
+            "chatbot": 0.3783881245421069,
+            "ecommerce": 0.6977307205636639,
+            "hospital_admin": 0.2181848249037238,
+            "voice_agent": 0.5166332252016794
+          },
+          {
+            "chatbot": 0.5273510344002084,
+            "ecommerce": 0.7734977468685426,
+            "hospital_admin": 0.47355516283863547,
+            "voice_agent": 0.34263211986003556
+          },
+          {
+            "chatbot": 0.8229630381653442,
+            "ecommerce": 0.6934281807776915,
+            "hospital_admin": 0.29984860098769334,
+            "voice_agent": 0.4551370460577696
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2280924556287746,
+            "ecommerce": 0.5955677308849103,
+            "hospital_admin": 0.15089169769125174,
+            "voice_agent": 0.5019408572600158
+          },
+          {
+            "chatbot": 0.4809492871192489,
+            "ecommerce": 0.7355103318093883,
+            "hospital_admin": 0.42251712386298085,
+            "voice_agent": 0.5184958480163359
+          },
+          {
+            "chatbot": 0.3898930269058007,
+            "ecommerce": 0.8282904009380887,
+            "hospital_admin": 0.2633714875411013,
+            "voice_agent": 0.3858107139393177
+          },
+          {
+            "chatbot": 0.7878550027999776,
+            "ecommerce": 0.581319758252097,
+            "hospital_admin": 0.8788856518418412,
+            "voice_agent": 0.37949568180758225
+          },
+          {
+            "chatbot": 0.5755160309165549,
+            "ecommerce": 0.5472608875970081,
+            "hospital_admin": 0.383788013632944,
+            "voice_agent": 0.3591107344165396
+          }
+        ],
+        [
+          {
+            "chatbot": 0.5236609767951348,
+            "ecommerce": 0.4796070240557797,
+            "hospital_admin": 0.7685610076605423,
+            "voice_agent": 0.08355348250411192
+          },
+          {
+            "chatbot": 0.6064779092944277,
+            "ecommerce": 0.6656413204045405,
+            "hospital_admin": 0.32748353876845193,
+            "voice_agent": 0.5644072836073336
+          },
+          {
+            "chatbot": 0.5805573387018242,
+            "ecommerce": 0.8046184977381317,
+            "hospital_admin": 0.2925211848176862,
+            "voice_agent": 0.6003222332793333
+          },
+          {
+            "chatbot": 0.5626259357517609,
+            "ecommerce": 0.6343695845963919,
+            "hospital_admin": 0.2371367337273225,
+            "voice_agent": 0.32640341731803074
+          },
+          {
+            "chatbot": 0.6243421470392273,
+            "ecommerce": 0.68420579781698,
+            "hospital_admin": 0.32696674809965554,
+            "voice_agent": 0.5018095376247096
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.7698795180722893,
+          "recall": 0.026296296296296304,
+          "calls": 72,
+          "right_calls": 71,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.7325275711720954,
+          "recall": 0.2318518518518519,
+          "calls": 644,
+          "right_calls": 626,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.3317950350095481,
+          "recall": 0.2574074074074074,
+          "calls": 712,
+          "right_calls": 695,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.24012085315145534,
+          "recall": 0.12925925925925927,
+          "calls": 375,
+          "right_calls": 349,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.9801864625572235,
+      "seconds": 59.17954489499971,
+      "mean": 0.4916181216800289,
+      "se": 0.026494613735788305,
+      "diff_from_best": -0.17634571399311522,
+      "diff_se": 0.024883392757704157,
+      "gap": 0.48856834087719464,
+      "ratio": -7.086883838961902
+    },
+    {
+      "candidate": "lr[D](C=0.01)",
+      "kind": "lr",
+      "features": "D",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3562500069330348,
+        0.47203036817618216,
+        0.4947594895361793,
+        0.4989563241477579,
+        0.5211139930011225
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.29061681933419475,
+            "ecommerce": 0.48793864394612857,
+            "hospital_admin": 0.1704582005283744,
+            "voice_agent": 0.35429555318465483
+          },
+          {
+            "chatbot": 0.525102622736475,
+            "ecommerce": 0.6416008680359087,
+            "hospital_admin": 0.11984583559246051,
+            "voice_agent": 0.4206705014220996
+          },
+          {
+            "chatbot": 0.45646294573266555,
+            "ecommerce": 0.6883421721140597,
+            "hospital_admin": 0.12308885132114199,
+            "voice_agent": 0.5316315138541576
+          },
+          {
+            "chatbot": 0.5174039295559459,
+            "ecommerce": 0.6829379953737741,
+            "hospital_admin": 0.39837815978747876,
+            "voice_agent": 0.2732993170668492
+          },
+          {
+            "chatbot": 0.8639146481183952,
+            "ecommerce": 0.669889065156774,
+            "hospital_admin": 0.4276743608354735,
+            "voice_agent": 0.4715802692747096
+          }
+        ],
+        [
+          {
+            "chatbot": 0.29192570948904656,
+            "ecommerce": 0.37093045859631063,
+            "hospital_admin": 0.19218724821318925,
+            "voice_agent": 0.2556857770952286
+          },
+          {
+            "chatbot": 0.4951157581858835,
+            "ecommerce": 0.7214562707260244,
+            "hospital_admin": 0.389072868196959,
+            "voice_agent": 0.5234341855736059
+          },
+          {
+            "chatbot": 0.43524266473534146,
+            "ecommerce": 0.7895607394738003,
+            "hospital_admin": 0.1793100448585354,
+            "voice_agent": 0.41146327887754525
+          },
+          {
+            "chatbot": 0.6986219620802501,
+            "ecommerce": 0.569497638874228,
+            "hospital_admin": 0.5359955830606608,
+            "voice_agent": 0.3474182625001956
+          },
+          {
+            "chatbot": 0.5028720011802068,
+            "ecommerce": 0.5359566154542155,
+            "hospital_admin": 0.3890827711803567,
+            "voice_agent": 0.34047479491939026
+          }
+        ],
+        [
+          {
+            "chatbot": 0.38980916341278476,
+            "ecommerce": 0.647833711822994,
+            "hospital_admin": 0.5254360747908785,
+            "voice_agent": 0.29788272278263306
+          },
+          {
+            "chatbot": 0.5374720456461887,
+            "ecommerce": 0.5886780214004701,
+            "hospital_admin": 0.1747180646965561,
+            "voice_agent": 0.5271973759015545
+          },
+          {
+            "chatbot": 0.7386044854620485,
+            "ecommerce": 0.7216883932898652,
+            "hospital_admin": 0.29506895088271906,
+            "voice_agent": 0.566649833832271
+          },
+          {
+            "chatbot": 0.5939681921243307,
+            "ecommerce": 0.7299224999027357,
+            "hospital_admin": 0.22502963840754636,
+            "voice_agent": 0.4150027110391
+          },
+          {
+            "chatbot": 0.5748870029984671,
+            "ecommerce": 0.6146702394537958,
+            "hospital_admin": 0.44121217306732985,
+            "voice_agent": 0.4211539743743554
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.7627329192546584,
+          "recall": 0.22740740740740745,
+          "calls": 623,
+          "right_calls": 614,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.540604224522427,
+          "recall": 0.2933333333333334,
+          "calls": 845,
+          "right_calls": 792,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.7577243746934773,
+          "recall": 0.3814814814814815,
+          "calls": 1034,
+          "right_calls": 1030,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.546066998095061,
+          "recall": 0.1892592592592592,
+          "calls": 521,
+          "right_calls": 511,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.7791150144660066,
+      "seconds": 17.847363461005443,
+      "mean": 0.46862203635885535,
+      "se": 0.02915289926357659,
+      "diff_from_best": -0.15334962867194166,
+      "diff_se": 0.026917030759531255,
+      "gap": 0.31049297810715126,
+      "ratio": -5.697122763722404
+    },
+    {
+      "candidate": "lr[D](C=0.1)",
+      "kind": "lr",
+      "features": "D",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.2824198947755736,
+        0.4123096951788254,
+        0.42324041308896926,
+        0.4209492345177233,
+        0.4558342002287301
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2813675772429139,
+            "ecommerce": 0.44576210653508525,
+            "hospital_admin": 0.18854910276694,
+            "voice_agent": 0.22392405781624677
+          },
+          {
+            "chatbot": 0.4902349933963147,
+            "ecommerce": 0.6292167856992095,
+            "hospital_admin": 0.12741770337936115,
+            "voice_agent": 0.40398595830438194
+          },
+          {
+            "chatbot": 0.3733742777487146,
+            "ecommerce": 0.6480894351488006,
+            "hospital_admin": 0.12331513569131658,
+            "voice_agent": 0.31243869424870685
+          },
+          {
+            "chatbot": 0.510277225179092,
+            "ecommerce": 0.6173862684447388,
+            "hospital_admin": 0.29465945005592403,
+            "voice_agent": 0.19365023558027314
+          },
+          {
+            "chatbot": 0.814323248847991,
+            "ecommerce": 0.5796414573472206,
+            "hospital_admin": 0.267945755597481,
+            "voice_agent": 0.38315070707366694
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2543391797149128,
+            "ecommerce": 0.2034045709610526,
+            "hospital_admin": 0.18290635479812947,
+            "voice_agent": 0.1609146551603389
+          },
+          {
+            "chatbot": 0.4728246984777766,
+            "ecommerce": 0.6107954648291456,
+            "hospital_admin": 0.29900066444818946,
+            "voice_agent": 0.465485938379022
+          },
+          {
+            "chatbot": 0.45428208509883483,
+            "ecommerce": 0.5452364414119002,
+            "hospital_admin": 0.14622684488762053,
+            "voice_agent": 0.40900716574592816
+          },
+          {
+            "chatbot": 0.5829541029760368,
+            "ecommerce": 0.455507719801617,
+            "hospital_admin": 0.6383884054930354,
+            "voice_agent": 0.28474750985150177
+          },
+          {
+            "chatbot": 0.5095140656266797,
+            "ecommerce": 0.4979938889634756,
+            "hospital_admin": 0.24954134939331943,
+            "voice_agent": 0.333016231427068
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2699035840381239,
+            "ecommerce": 0.5911347350044869,
+            "hospital_admin": 0.4481965602777122,
+            "voice_agent": 0.1386362529909405
+          },
+          {
+            "chatbot": 0.44498659027830323,
+            "ecommerce": 0.6012701331006738,
+            "hospital_admin": 0.12076066338723741,
+            "voice_agent": 0.2817367484662892
+          },
+          {
+            "chatbot": 0.7206150899064703,
+            "ecommerce": 0.7474339079708733,
+            "hospital_admin": 0.3068144289410586,
+            "voice_agent": 0.29205145026740625
+          },
+          {
+            "chatbot": 0.30234086568166124,
+            "ecommerce": 0.6848645223386779,
+            "hospital_admin": 0.14294401217392932,
+            "voice_agent": 0.34367049663619265
+          },
+          {
+            "chatbot": 0.572155134367878,
+            "ecommerce": 0.5471136775327686,
+            "hospital_admin": 0.29461998520258487,
+            "voice_agent": 0.42099490136462747
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.9227502527805865,
+          "recall": 0.18777777777777782,
+          "calls": 509,
+          "right_calls": 507,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.4676561044397085,
+          "recall": 0.18592592592592597,
+          "calls": 547,
+          "right_calls": 502,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.7212189616252822,
+          "recall": 0.23666666666666672,
+          "calls": 642,
+          "right_calls": 639,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.3244364541557184,
+          "recall": 0.07555555555555556,
+          "calls": 214,
+          "right_calls": 204,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.8836241581092829,
+      "seconds": 24.031108063994907,
+      "mean": 0.39895068755796437,
+      "se": 0.030056238619947235,
+      "diff_from_best": -0.08367827987105066,
+      "diff_se": 0.02813556039560513,
+      "gap": 0.4846734705513185,
+      "ratio": -2.9741110073685078
+    },
+    {
+      "candidate": "lr[D](C=1.0)",
+      "kind": "lr",
+      "features": "D",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.21812760861246308,
+        0.357252196852273,
+        0.35706598068190704,
+        0.3410505126501496,
+        0.3515125512471973
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.27958594340779697,
+            "ecommerce": 0.45159922800038405,
+            "hospital_admin": 0.16325535046897746,
+            "voice_agent": 0.09905940417824818
+          },
+          {
+            "chatbot": 0.4441492931111139,
+            "ecommerce": 0.615491860769967,
+            "hospital_admin": 0.16224807877438685,
+            "voice_agent": 0.2971841225603904
+          },
+          {
+            "chatbot": 0.28137378496746923,
+            "ecommerce": 0.39367535602555775,
+            "hospital_admin": 0.17060605836831383,
+            "voice_agent": 0.2328360623437401
+          },
+          {
+            "chatbot": 0.40356121130275563,
+            "ecommerce": 0.5362208174144438,
+            "hospital_admin": 0.2875713277257792,
+            "voice_agent": 0.2128718951767156
+          },
+          {
+            "chatbot": 0.7664995295655531,
+            "ecommerce": 0.38633238892511285,
+            "hospital_admin": 0.16071753316155585,
+            "voice_agent": 0.21746491534546183
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2334632213533282,
+            "ecommerce": 0.18700535899747595,
+            "hospital_admin": 0.12746889191887728,
+            "voice_agent": 0.0902728710899181
+          },
+          {
+            "chatbot": 0.4371227285826312,
+            "ecommerce": 0.49842546932855075,
+            "hospital_admin": 0.26655985136570376,
+            "voice_agent": 0.3554696788531537
+          },
+          {
+            "chatbot": 0.3987081696410676,
+            "ecommerce": 0.3902495950646116,
+            "hospital_admin": 0.13183380638372946,
+            "voice_agent": 0.36715119336014795
+          },
+          {
+            "chatbot": 0.4826022077578788,
+            "ecommerce": 0.3660579526584195,
+            "hospital_admin": 0.4605984203281359,
+            "voice_agent": 0.2633355437086218
+          },
+          {
+            "chatbot": 0.4652295428508115,
+            "ecommerce": 0.3914621054194849,
+            "hospital_admin": 0.13171591141276676,
+            "voice_agent": 0.21477549827112646
+          }
+        ],
+        [
+          {
+            "chatbot": 0.18587064442119944,
+            "ecommerce": 0.45796411748159815,
+            "hospital_admin": 0.26636421653984155,
+            "voice_agent": 0.07562205549191173
+          },
+          {
+            "chatbot": 0.38160686546032097,
+            "ecommerce": 0.6154587820481914,
+            "hospital_admin": 0.11650916522968255,
+            "voice_agent": 0.09680046614318323
+          },
+          {
+            "chatbot": 0.7246372510330095,
+            "ecommerce": 0.7477456885233472,
+            "hospital_admin": 0.2352989671978112,
+            "voice_agent": 0.21067583527407918
+          },
+          {
+            "chatbot": 0.14648275433869978,
+            "ecommerce": 0.5308682869862442,
+            "hospital_admin": 0.11069590664007645,
+            "voice_agent": 0.2917398277640244
+          },
+          {
+            "chatbot": 0.5358320107110818,
+            "ecommerce": 0.49070125177435037,
+            "hospital_admin": 0.24286475567384033,
+            "voice_agent": 0.21455517185522247
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.7449933244325767,
+          "recall": 0.045925925925925926,
+          "calls": 126,
+          "right_calls": 124,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.18885295796081417,
+          "recall": 0.025185185185185196,
+          "calls": 91,
+          "right_calls": 68,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.68313021167415,
+          "recall": 0.13148148148148148,
+          "calls": 357,
+          "right_calls": 355,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.04790384835861963,
+          "recall": 0.04037037037037037,
+          "calls": 160,
+          "right_calls": 109,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.9154051646682246,
+      "seconds": 33.49612422499922,
+      "mean": 0.325001770008798,
+      "se": 0.02687998667604236,
+      "diff_from_best": -0.009729362321884321,
+      "diff_se": 0.026800300126222087,
+      "gap": 0.5904033946594267,
+      "ratio": -0.3630318420339207
+    },
+    {
+      "candidate": "gbm[D](l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "D",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3942054614297779,
+        0.4983782103476018,
+        0.49196001364693864,
+        0.5470257625630759,
+        0.5171309457035637
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.22128289793761097,
+            "ecommerce": 0.6255334055727696,
+            "hospital_admin": 0.39938045929833377,
+            "voice_agent": 0.22350800968577314
+          },
+          {
+            "chatbot": 0.48235234922419984,
+            "ecommerce": 0.700756625169287,
+            "hospital_admin": 0.29042866944078355,
+            "voice_agent": 0.21193305858029182
+          },
+          {
+            "chatbot": 0.2298472955535813,
+            "ecommerce": 0.6267133735001306,
+            "hospital_admin": 0.33420027837741456,
+            "voice_agent": 0.3472315152214143
+          },
+          {
+            "chatbot": 0.5183395420125154,
+            "ecommerce": 0.725119953700624,
+            "hospital_admin": 0.2099259438842278,
+            "voice_agent": 0.4927909340484028
+          },
+          {
+            "chatbot": 0.8295671544446748,
+            "ecommerce": 0.6844304832687562,
+            "hospital_admin": 0.347992817517201,
+            "voice_agent": 0.37359516934202225
+          }
+        ],
+        [
+          {
+            "chatbot": 0.34231556135296354,
+            "ecommerce": 0.5837746720395705,
+            "hospital_admin": 0.10829640898681514,
+            "voice_agent": 0.4898666175544196
+          },
+          {
+            "chatbot": 0.46078753647285553,
+            "ecommerce": 0.7382340662145542,
+            "hospital_admin": 0.314686436115373,
+            "voice_agent": 0.5143773211334587
+          },
+          {
+            "chatbot": 0.35420488819805995,
+            "ecommerce": 0.85058339352259,
+            "hospital_admin": 0.20683455860503355,
+            "voice_agent": 0.39998889591086356
+          },
+          {
+            "chatbot": 0.7438204180307472,
+            "ecommerce": 0.5606919969661781,
+            "hospital_admin": 0.8767098201950385,
+            "voice_agent": 0.37202952311280957
+          },
+          {
+            "chatbot": 0.5436532797180664,
+            "ecommerce": 0.5757645868906487,
+            "hospital_admin": 0.3311727477634958,
+            "voice_agent": 0.4720735444118116
+          }
+        ],
+        [
+          {
+            "chatbot": 0.4546753182217891,
+            "ecommerce": 0.516954892060886,
+            "hospital_admin": 0.6294925498036915,
+            "voice_agent": 0.13538474464271238
+          },
+          {
+            "chatbot": 0.4813092996229626,
+            "ecommerce": 0.6903818637335604,
+            "hospital_admin": 0.4715092923171407,
+            "voice_agent": 0.6237820061467542
+          },
+          {
+            "chatbot": 0.5128377124421487,
+            "ecommerce": 0.8698836095888907,
+            "hospital_admin": 0.43812451785762185,
+            "voice_agent": 0.7330701249855146
+          },
+          {
+            "chatbot": 0.7142557175958859,
+            "ecommerce": 0.6936930297320355,
+            "hospital_admin": 0.3568831355654829,
+            "voice_agent": 0.30004913591296345
+          },
+          {
+            "chatbot": 0.6436986031406411,
+            "ecommerce": 0.6110245690629419,
+            "hospital_admin": 0.28135544125478523,
+            "voice_agent": 0.5112429516277184
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 1.0,
+          "recall": 0.0025925925925925934,
+          "calls": 7,
+          "right_calls": 7,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9402038358992003,
+          "recall": 0.2218518518518519,
+          "calls": 602,
+          "right_calls": 599,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.16809552969993877,
+          "recall": 0.20333333333333334,
+          "calls": 582,
+          "right_calls": 549,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.3162488164340702,
+          "recall": 0.12370370370370366,
+          "calls": 351,
+          "right_calls": 334,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.933660694282488,
+      "seconds": 26.083182054004283,
+      "mean": 0.48974007873819164,
+      "se": 0.025727725994892106,
+      "diff_from_best": -0.17446767105127792,
+      "diff_se": 0.023905830151506546,
+      "gap": 0.44392061554429635,
+      "ratio": -7.298122254929639
+    },
+    {
+      "candidate": "gbm[D](l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "D",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3767204952247309,
+        0.492922942013382,
+        0.5183594205920633,
+        0.5104450388663686,
+        0.5021982071994238
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.20745850490249695,
+            "ecommerce": 0.6598526721953901,
+            "hospital_admin": 0.21448259604759898,
+            "voice_agent": 0.24581741259584616
+          },
+          {
+            "chatbot": 0.5263331836975124,
+            "ecommerce": 0.6157259973357767,
+            "hospital_admin": 0.26454736738905243,
+            "voice_agent": 0.24249377228323524
+          },
+          {
+            "chatbot": 0.3544847703712515,
+            "ecommerce": 0.7728972160688239,
+            "hospital_admin": 0.3012783219544689,
+            "voice_agent": 0.4189818674847013
+          },
+          {
+            "chatbot": 0.42116586691373636,
+            "ecommerce": 0.7413576112153688,
+            "hospital_admin": 0.2589604907389782,
+            "voice_agent": 0.3582236503399642
+          },
+          {
+            "chatbot": 0.8772392223845491,
+            "ecommerce": 0.694637013822125,
+            "hospital_admin": 0.27604447144310773,
+            "voice_agent": 0.36793991283078215
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2754357103309716,
+            "ecommerce": 0.6188645909626714,
+            "hospital_admin": 0.1620717859797975,
+            "voice_agent": 0.4402231007564957
+          },
+          {
+            "chatbot": 0.587001827263668,
+            "ecommerce": 0.7678714511675079,
+            "hospital_admin": 0.3070345143761022,
+            "voice_agent": 0.5132367181101587
+          },
+          {
+            "chatbot": 0.44350373929718356,
+            "ecommerce": 0.798581157763161,
+            "hospital_admin": 0.2993365398476908,
+            "voice_agent": 0.4027600295482436
+          },
+          {
+            "chatbot": 0.7848771677990167,
+            "ecommerce": 0.5499039741330674,
+            "hospital_admin": 0.73089576852619,
+            "voice_agent": 0.32939878728226785
+          },
+          {
+            "chatbot": 0.5539779123257005,
+            "ecommerce": 0.5393332062401368,
+            "hospital_admin": 0.29849097724377477,
+            "voice_agent": 0.4390360973561361
+          }
+        ],
+        [
+          {
+            "chatbot": 0.39616977532177816,
+            "ecommerce": 0.5438976791090662,
+            "hospital_admin": 0.6755415552438332,
+            "voice_agent": 0.08083055925082436
+          },
+          {
+            "chatbot": 0.5896490320281159,
+            "ecommerce": 0.6027712027897346,
+            "hospital_admin": 0.3482089633957297,
+            "voice_agent": 0.55020127432399
+          },
+          {
+            "chatbot": 0.6057697391800603,
+            "ecommerce": 0.7937913501181132,
+            "hospital_admin": 0.4115995995208625,
+            "voice_agent": 0.6173287159502001
+          },
+          {
+            "chatbot": 0.7474416585417,
+            "ecommerce": 0.5700973051628053,
+            "hospital_admin": 0.3255850803680418,
+            "voice_agent": 0.3074331053752859
+          },
+          {
+            "chatbot": 0.6298256694548142,
+            "ecommerce": 0.5499648507952729,
+            "hospital_admin": 0.3709577562635112,
+            "voice_agent": 0.42893139623317444
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 1.0,
+          "recall": 0.009259259259259264,
+          "calls": 25,
+          "right_calls": 25,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9679488287665312,
+          "recall": 0.28407407407407415,
+          "calls": 769,
+          "right_calls": 767,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.1622513520946008,
+          "recall": 0.2185185185185185,
+          "calls": 627,
+          "right_calls": 590,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.21589085072231143,
+          "recall": 0.09962962962962964,
+          "calls": 292,
+          "right_calls": 269,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.9807849691134964,
+      "seconds": 57.987174029003654,
+      "mean": 0.4801292207791937,
+      "se": 0.026196069351583307,
+      "diff_from_best": -0.16485681309228,
+      "diff_se": 0.025448890122921845,
+      "gap": 0.5006557483343028,
+      "ratio": -6.477956889121592
+    },
+    {
+      "candidate": "lr[C](C=0.01)",
+      "kind": "lr",
+      "features": "C",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.47921403571467197,
+        0.46779582130826763,
+        0.5275570300532496,
+        0.5245800955065628,
+        0.5029780399750607
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.4013618187979095,
+            "ecommerce": 0.7050621205585401,
+            "hospital_admin": 0.19879029109484433,
+            "voice_agent": 0.4966974801367398
+          },
+          {
+            "chatbot": 0.5014493767108597,
+            "ecommerce": 0.5739328015514379,
+            "hospital_admin": 0.15957280461259904,
+            "voice_agent": 0.42064634304415494
+          },
+          {
+            "chatbot": 0.6239456893142358,
+            "ecommerce": 0.7234250611965491,
+            "hospital_admin": 0.11753301983330475,
+            "voice_agent": 0.455022060504463
+          },
+          {
+            "chatbot": 0.5564864013888972,
+            "ecommerce": 0.6923626870817959,
+            "hospital_admin": 0.3541060492589765,
+            "voice_agent": 0.28789269762021474
+          },
+          {
+            "chatbot": 0.7927940937877317,
+            "ecommerce": 0.7057435645530499,
+            "hospital_admin": 0.30780597878257016,
+            "voice_agent": 0.45477161744051886
+          }
+        ],
+        [
+          {
+            "chatbot": 0.29880275716429244,
+            "ecommerce": 0.6777128948774261,
+            "hospital_admin": 0.1822757398069314,
+            "voice_agent": 0.6892700776992152
+          },
+          {
+            "chatbot": 0.5082849057111826,
+            "ecommerce": 0.7263466652489159,
+            "hospital_admin": 0.4163573692901074,
+            "voice_agent": 0.467271402834441
+          },
+          {
+            "chatbot": 0.5936984057247883,
+            "ecommerce": 0.7389947352320295,
+            "hospital_admin": 0.18954280739720883,
+            "voice_agent": 0.5428067783529831
+          },
+          {
+            "chatbot": 0.7446734370637603,
+            "ecommerce": 0.5624003748984115,
+            "hospital_admin": 0.5545442236151217,
+            "voice_agent": 0.46416728489175
+          },
+          {
+            "chatbot": 0.4253670157340946,
+            "ecommerce": 0.5995257723815397,
+            "hospital_admin": 0.41811770406686294,
+            "voice_agent": 0.3494990095035833
+          }
+        ],
+        [
+          {
+            "chatbot": 0.5381635466023611,
+            "ecommerce": 0.6227428066159791,
+            "hospital_admin": 0.5141080771514467,
+            "voice_agent": 0.4255808180703776
+          },
+          {
+            "chatbot": 0.6222463183872772,
+            "ecommerce": 0.552281115711063,
+            "hospital_admin": 0.26550120551444417,
+            "voice_agent": 0.3996595470827291
+          },
+          {
+            "chatbot": 0.826175917623491,
+            "ecommerce": 0.6749005301562807,
+            "hospital_admin": 0.3095902775025825,
+            "voice_agent": 0.5350490778010784
+          },
+          {
+            "chatbot": 0.7315968881706434,
+            "ecommerce": 0.7458229044985164,
+            "hospital_admin": 0.1958563946700139,
+            "voice_agent": 0.40505180292065207
+          },
+          {
+            "chatbot": 0.5920202684786617,
+            "ecommerce": 0.7552869806645361,
+            "hospital_admin": 0.29531890643121517,
+            "voice_agent": 0.3394855678763646
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.8190760711162928,
+          "recall": 0.46259259259259267,
+          "calls": 1262,
+          "right_calls": 1249,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.8645587135699122,
+          "recall": 0.5103703703703705,
+          "calls": 1395,
+          "right_calls": 1378,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.7061522773623387,
+          "recall": 0.5129629629629631,
+          "calls": 1392,
+          "right_calls": 1385,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.8648171849597012,
+          "recall": 0.40259259259259256,
+          "calls": 1091,
+          "right_calls": 1087,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.8718142269379076,
+      "seconds": 27.30356129899883,
+      "mean": 0.5004250045115626,
+      "se": 0.011917847991282298,
+      "diff_from_best": -0.18515259682464888,
+      "diff_se": 0.01000230275474651,
+      "gap": 0.371389222426345,
+      "ratio": -18.510997053832053
+    },
+    {
+      "candidate": "lr[C](C=0.1)",
+      "kind": "lr",
+      "features": "C",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3832116640706153,
+        0.37362393673414407,
+        0.4285865853856053,
+        0.43251368220150005,
+        0.4044651223607554
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.42338664548496546,
+            "ecommerce": 0.7048933148059773,
+            "hospital_admin": 0.22394282329379292,
+            "voice_agent": 0.30302069365471623
+          },
+          {
+            "chatbot": 0.4633452669382534,
+            "ecommerce": 0.5090596117784723,
+            "hospital_admin": 0.17997662826183955,
+            "voice_agent": 0.44753699477009007
+          },
+          {
+            "chatbot": 0.4482370634363402,
+            "ecommerce": 0.7115965224517977,
+            "hospital_admin": 0.13936520782274983,
+            "voice_agent": 0.39978833204621556
+          },
+          {
+            "chatbot": 0.48130993322919563,
+            "ecommerce": 0.661602388747714,
+            "hospital_admin": 0.2759673674845761,
+            "voice_agent": 0.2083958930048528
+          },
+          {
+            "chatbot": 0.6871809766389328,
+            "ecommerce": 0.5969561232243228,
+            "hospital_admin": 0.17428102510696558,
+            "voice_agent": 0.4082147997886504
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2751114233937166,
+            "ecommerce": 0.461088436820164,
+            "hospital_admin": 0.18735980354861428,
+            "voice_agent": 0.4523784513578593
+          },
+          {
+            "chatbot": 0.4126720402343756,
+            "ecommerce": 0.559840545609847,
+            "hospital_admin": 0.1714387443683147,
+            "voice_agent": 0.35258625252809395
+          },
+          {
+            "chatbot": 0.4899174726112323,
+            "ecommerce": 0.572230854762796,
+            "hospital_admin": 0.1898744029431372,
+            "voice_agent": 0.3545728239727045
+          },
+          {
+            "chatbot": 0.5858674744429382,
+            "ecommerce": 0.44533853702624393,
+            "hospital_admin": 0.509069881855401,
+            "voice_agent": 0.4531985095751791
+          },
+          {
+            "chatbot": 0.307857727106247,
+            "ecommerce": 0.4905620318612727,
+            "hospital_admin": 0.2231939707821259,
+            "voice_agent": 0.29557034126656934
+          }
+        ],
+        [
+          {
+            "chatbot": 0.34128868300545084,
+            "ecommerce": 0.5317323322857549,
+            "hospital_admin": 0.47024338590784376,
+            "voice_agent": 0.22409397528852765
+          },
+          {
+            "chatbot": 0.5002148714103701,
+            "ecommerce": 0.46355580913611877,
+            "hospital_admin": 0.26229036113237225,
+            "voice_agent": 0.1609701146415814
+          },
+          {
+            "chatbot": 0.7804021194982652,
+            "ecommerce": 0.5567894748148996,
+            "hospital_admin": 0.07943855013122682,
+            "voice_agent": 0.4208262001358993
+          },
+          {
+            "chatbot": 0.4225348471645779,
+            "ecommerce": 0.6435133205085245,
+            "hospital_admin": 0.16424208211559926,
+            "voice_agent": 0.33912395126319783
+          },
+          {
+            "chatbot": 0.5610817327824965,
+            "ecommerce": 0.7189840881589787,
+            "hospital_admin": 0.16639329116447535,
+            "voice_agent": 0.2233053604480274
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.8031217788249153,
+          "recall": 0.22444444444444447,
+          "calls": 613,
+          "right_calls": 606,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.8045893938025116,
+          "recall": 0.2711111111111112,
+          "calls": 746,
+          "right_calls": 732,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.33080465998374425,
+          "recall": 0.15074074074074076,
+          "calls": 417,
+          "right_calls": 407,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.6388003142474236,
+          "recall": 0.22259259259259256,
+          "calls": 609,
+          "right_calls": 601,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.9530454397732164,
+      "seconds": 37.41731925500062,
+      "mean": 0.40448019815052405,
+      "se": 0.011771690132151097,
+      "diff_from_best": -0.08920779046361034,
+      "diff_se": 0.010018182238403088,
+      "gap": 0.5485652416226924,
+      "ratio": -8.904588511241755
+    },
+    {
+      "candidate": "lr[C](C=1.0)",
+      "kind": "lr",
+      "features": "C",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3102073435745202,
+        0.296879627097506,
+        0.3109220932263583,
+        0.32345763242991604,
+        0.3348953421062679
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.2616214959356766,
+            "ecommerce": 0.5712496199785094,
+            "hospital_admin": 0.21015175457941812,
+            "voice_agent": 0.2307790527985838
+          },
+          {
+            "chatbot": 0.37784584236798374,
+            "ecommerce": 0.4325060244642261,
+            "hospital_admin": 0.17059991125906748,
+            "voice_agent": 0.35440623502830687
+          },
+          {
+            "chatbot": 0.3293866525178474,
+            "ecommerce": 0.4588543427600272,
+            "hospital_admin": 0.040094218806627384,
+            "voice_agent": 0.3448681982291985
+          },
+          {
+            "chatbot": 0.2854471660239801,
+            "ecommerce": 0.6807203893902197,
+            "hospital_admin": 0.194272264382024,
+            "voice_agent": 0.15254440425942728
+          },
+          {
+            "chatbot": 0.6366493779360419,
+            "ecommerce": 0.5295821727966328,
+            "hospital_admin": 0.13514221910959806,
+            "voice_agent": 0.2866308393276233
+          }
+        ],
+        [
+          {
+            "chatbot": 0.22150749394031852,
+            "ecommerce": 0.4395683565539052,
+            "hospital_admin": 0.20424354166699962,
+            "voice_agent": 0.32000965100232714
+          },
+          {
+            "chatbot": 0.33453375229946936,
+            "ecommerce": 0.4386119999029538,
+            "hospital_admin": 0.09270470122119323,
+            "voice_agent": 0.31564072742562976
+          },
+          {
+            "chatbot": 0.3026311719037115,
+            "ecommerce": 0.3896607952160548,
+            "hospital_admin": 0.19086067488469646,
+            "voice_agent": 0.18082410219801942
+          },
+          {
+            "chatbot": 0.5574271018176394,
+            "ecommerce": 0.3228589464664216,
+            "hospital_admin": 0.4877407626434412,
+            "voice_agent": 0.30858319952597507
+          },
+          {
+            "chatbot": 0.2373797154441898,
+            "ecommerce": 0.381522148201088,
+            "hospital_admin": 0.178359983880052,
+            "voice_agent": 0.1821802882712595
+          }
+        ],
+        [
+          {
+            "chatbot": 0.2607667373426147,
+            "ecommerce": 0.426122212535257,
+            "hospital_admin": 0.4643575954253954,
+            "voice_agent": 0.1121106111352364
+          },
+          {
+            "chatbot": 0.4064740894108632,
+            "ecommerce": 0.4127912029137393,
+            "hospital_admin": 0.15460452783282375,
+            "voice_agent": 0.07183651104381542
+          },
+          {
+            "chatbot": 0.6426750768577886,
+            "ecommerce": 0.42647507405459617,
+            "hospital_admin": 0.025679716157935552,
+            "voice_agent": 0.3990550951297959
+          },
+          {
+            "chatbot": 0.16000440091616874,
+            "ecommerce": 0.3995048582724296,
+            "hospital_admin": 0.0332942503896456,
+            "voice_agent": 0.29909384507162035
+          },
+          {
+            "chatbot": 0.5233477933604198,
+            "ecommerce": 0.6714474370552928,
+            "hospital_admin": 0.1346070172958887,
+            "voice_agent": 0.12189511259712853
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": null,
+          "recall": 0.0,
+          "calls": 0,
+          "right_calls": 0,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": null,
+          "recall": 0.0,
+          "calls": 0,
+          "right_calls": 0,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": null,
+          "recall": 0.0,
+          "calls": 0,
+          "right_calls": 0,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": null,
+          "recall": 0.0,
+          "calls": 0,
+          "right_calls": 0,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": true,
+      "train_pr_auc": 0.985937410896654,
+      "seconds": 58.76096923300065,
+      "mean": 0.31527240768691367,
+      "se": 0.006461160683260409,
+      "diff_from_best": 0.0,
+      "diff_se": 0.0,
+      "gap": 0.6706650032097403,
+      "ratio": 0.0
+    },
+    {
+      "candidate": "gbm[C](l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "C",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.4325833376538016,
+        0.4820369113953647,
+        0.45491693790659604,
+        0.5172409940927668,
+        0.5207777999786003
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.15621877633266415,
+            "ecommerce": 0.5694489752117453,
+            "hospital_admin": 0.4455066557558588,
+            "voice_agent": 0.2624113323239065
+          },
+          {
+            "chatbot": 0.5200122926905435,
+            "ecommerce": 0.7029462399709886,
+            "hospital_admin": 0.16437558319633652,
+            "voice_agent": 0.25697795088183817
+          },
+          {
+            "chatbot": 0.3241842591333417,
+            "ecommerce": 0.6573175064654352,
+            "hospital_admin": 0.34442000187949484,
+            "voice_agent": 0.3607183738914177
+          },
+          {
+            "chatbot": 0.4863911089385744,
+            "ecommerce": 0.6756316065558922,
+            "hospital_admin": 0.37475278076907187,
+            "voice_agent": 0.39701226228541
+          },
+          {
+            "chatbot": 0.8807144217922838,
+            "ecommerce": 0.8379222910190468,
+            "hospital_admin": 0.4363392759621093,
+            "voice_agent": 0.4306331104364634
+          }
+        ],
+        [
+          {
+            "chatbot": 0.325433970975947,
+            "ecommerce": 0.6348606706230305,
+            "hospital_admin": 0.1797093368800006,
+            "voice_agent": 0.6241370997138962
+          },
+          {
+            "chatbot": 0.5187151435629201,
+            "ecommerce": 0.7754081365852827,
+            "hospital_admin": 0.29455378033415097,
+            "voice_agent": 0.42473443245475256
+          },
+          {
+            "chatbot": 0.33451962934492935,
+            "ecommerce": 0.8575426402921653,
+            "hospital_admin": 0.10711826756022906,
+            "voice_agent": 0.5395547670048307
+          },
+          {
+            "chatbot": 0.7452355742452781,
+            "ecommerce": 0.5930167679118473,
+            "hospital_admin": 0.611971296680928,
+            "voice_agent": 0.41754716127335345
+          },
+          {
+            "chatbot": 0.43104954057976375,
+            "ecommerce": 0.5503388357911237,
+            "hospital_admin": 0.3437486344869889,
+            "voice_agent": 0.390481173091854
+          }
+        ],
+        [
+          {
+            "chatbot": 0.38723633095244403,
+            "ecommerce": 0.6578808408094395,
+            "hospital_admin": 0.6269496455054209,
+            "voice_agent": 0.3212064167612656
+          },
+          {
+            "chatbot": 0.7147975130656553,
+            "ecommerce": 0.6322006323294391,
+            "hospital_admin": 0.330951547189972,
+            "voice_agent": 0.4487696844824971
+          },
+          {
+            "chatbot": 0.5145501695478951,
+            "ecommerce": 0.7832197268249844,
+            "hospital_admin": 0.21609535303438882,
+            "voice_agent": 0.41976255990004036
+          },
+          {
+            "chatbot": 0.6399784238961641,
+            "ecommerce": 0.5599175170901646,
+            "hospital_admin": 0.3753148648369229,
+            "voice_agent": 0.3301225646295945
+          },
+          {
+            "chatbot": 0.5533361812820491,
+            "ecommerce": 0.6969942849747353,
+            "hospital_admin": 0.2548128738089356,
+            "voice_agent": 0.44296297651785
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.43591258121677495,
+          "recall": 0.030370370370370374,
+          "calls": 87,
+          "right_calls": 82,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9792233988905699,
+          "recall": 0.4433333333333334,
+          "calls": 1199,
+          "right_calls": 1197,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.30328331264808756,
+          "recall": 0.33185185185185184,
+          "calls": 921,
+          "right_calls": 896,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.9255392119503086,
+          "recall": 0.1955555555555555,
+          "calls": 529,
+          "right_calls": 528,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.9324095673778657,
+      "seconds": 44.22552646600525,
+      "mean": 0.4815111962054258,
+      "se": 0.01720457921938702,
+      "diff_from_best": -0.1662387885185122,
+      "diff_se": 0.01400218645683185,
+      "gap": 0.4508983711724399,
+      "ratio": -11.872345010618119
+    },
+    {
+      "candidate": "gbm[C](l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50)",
+      "kind": "gbm",
+      "features": "C",
+      "folds": 5,
+      "draws": 3,
+      "fold_scores": [
+        0.3967355958514697,
+        0.4565684028032173,
+        0.4880305080544642,
+        0.4908982040583461,
+        0.5035504021362724
+      ],
+      "scores": [
+        [
+          {
+            "chatbot": 0.1601157571996263,
+            "ecommerce": 0.5909227120683277,
+            "hospital_admin": 0.16399727626408084,
+            "voice_agent": 0.31768040746076964
+          },
+          {
+            "chatbot": 0.47307253691130774,
+            "ecommerce": 0.5211268989502285,
+            "hospital_admin": 0.18129772440780106,
+            "voice_agent": 0.2546257937178571
+          },
+          {
+            "chatbot": 0.3133214072611738,
+            "ecommerce": 0.7184489314183226,
+            "hospital_admin": 0.2864259337691385,
+            "voice_agent": 0.3539165351192299
+          },
+          {
+            "chatbot": 0.525490934805263,
+            "ecommerce": 0.7187078635494363,
+            "hospital_admin": 0.30851788080402703,
+            "voice_agent": 0.4097942733761511
+          },
+          {
+            "chatbot": 0.7064227011471716,
+            "ecommerce": 0.7268940976232727,
+            "hospital_admin": 0.23638846855012047,
+            "voice_agent": 0.32437774657114143
+          }
+        ],
+        [
+          {
+            "chatbot": 0.18085634931688208,
+            "ecommerce": 0.6237108181173362,
+            "hospital_admin": 0.16672686226230188,
+            "voice_agent": 0.6321215499269225
+          },
+          {
+            "chatbot": 0.5836976764244998,
+            "ecommerce": 0.7084262049768575,
+            "hospital_admin": 0.2938899548274647,
+            "voice_agent": 0.4410249704817576
+          },
+          {
+            "chatbot": 0.4168621423458744,
+            "ecommerce": 0.8584203143968759,
+            "hospital_admin": 0.26928414714585924,
+            "voice_agent": 0.44411306487791763
+          },
+          {
+            "chatbot": 0.7425987583073084,
+            "ecommerce": 0.6046332790874794,
+            "hospital_admin": 0.601490712697363,
+            "voice_agent": 0.41080938790173915
+          },
+          {
+            "chatbot": 0.5116445179184176,
+            "ecommerce": 0.6562106880353922,
+            "hospital_admin": 0.4456692840487295,
+            "voice_agent": 0.43733717346877704
+          }
+        ],
+        [
+          {
+            "chatbot": 0.4837731930848882,
+            "ecommerce": 0.5397484106148721,
+            "hospital_admin": 0.7901004178139406,
+            "voice_agent": 0.1110733960876881
+          },
+          {
+            "chatbot": 0.5970953217605929,
+            "ecommerce": 0.5562575496098311,
+            "hospital_admin": 0.326914829783949,
+            "voice_agent": 0.5413913717864605
+          },
+          {
+            "chatbot": 0.6743174381411802,
+            "ecommerce": 0.76196925260172,
+            "hospital_admin": 0.2705889032245853,
+            "voice_agent": 0.4886980263516926
+          },
+          {
+            "chatbot": 0.38691250739130284,
+            "ecommerce": 0.5639536556608478,
+            "hospital_admin": 0.3079259525290309,
+            "voice_agent": 0.309943242590205
+          },
+          {
+            "chatbot": 0.6296248035664258,
+            "ecommerce": 0.7362131672869011,
+            "hospital_admin": 0.24068213997616886,
+            "voice_agent": 0.39114003744275144
+          }
+        ]
+      ],
+      "precision_check": {
+        "chatbot": {
+          "precision": 0.4647718174539631,
+          "recall": 0.04777777777777779,
+          "calls": 136,
+          "right_calls": 129,
+          "min_precision": 0.8
+        },
+        "ecommerce": {
+          "precision": 0.9796561070084381,
+          "recall": 0.452962962962963,
+          "calls": 1225,
+          "right_calls": 1223,
+          "min_precision": 0.8
+        },
+        "hospital_admin": {
+          "precision": 0.3518761479926528,
+          "recall": 0.33111111111111113,
+          "calls": 914,
+          "right_calls": 894,
+          "min_precision": 0.8
+        },
+        "voice_agent": {
+          "precision": 0.8410412853365874,
+          "recall": 0.3329629629629629,
+          "calls": 903,
+          "right_calls": 899,
+          "min_precision": 0.8
+        }
+      },
+      "eligible": false,
+      "train_pr_auc": 0.9819614277988206,
+      "seconds": 125.25099431999115,
+      "mean": 0.467156622580754,
+      "se": 0.019229041031505415,
+      "diff_from_best": -0.15188421489384027,
+      "diff_se": 0.01657080982149852,
+      "gap": 0.5148048052180665,
+      "ratio": -9.165768995597897
+    }
+  ],
+  "learning_curve": [
+    {
+      "fraction": 0.1,
+      "folds": [
+        0.2918358369875347,
+        0.32271317690855805,
+        0.23627546253647858,
+        0.25822075907820874,
+        0.2995376851564094
+      ],
+      "by_industry": [
+        {
+          "chatbot": 0.40360742098035685,
+          "ecommerce": 0.5205593333183683,
+          "hospital_admin": 0.13017160023591476,
+          "voice_agent": 0.11300499341549866
+        },
+        {
+          "chatbot": 0.29559460797261444,
+          "ecommerce": 0.6285612712301208,
+          "hospital_admin": 0.15462240364679466,
+          "voice_agent": 0.21207442478470234
+        },
+        {
+          "chatbot": 0.3157352622154822,
+          "ecommerce": 0.25134175165821526,
+          "hospital_admin": 0.15715545848344495,
+          "voice_agent": 0.22086937778877191
+        },
+        {
+          "chatbot": 0.17256935661031922,
+          "ecommerce": 0.6340060774432251,
+          "hospital_admin": 0.08150311646168225,
+          "voice_agent": 0.1448044857976084
+        },
+        {
+          "chatbot": 0.2999850457663625,
+          "ecommerce": 0.2233004420639338,
+          "hospital_admin": 0.23768784032373225,
+          "voice_agent": 0.43717741247160896
+        }
+      ],
+      "train_pr_auc": 0.9993582920881778,
+      "seconds": 10.805240023000806,
+      "pr_auc": 0.28171658413343786
+    },
+    {
+      "fraction": 0.25,
+      "folds": [
+        0.24883479805807357,
+        0.2948250436401048,
+        0.2159570027539537,
+        0.30209006789407317,
+        0.3578575072808674
+      ],
+      "by_industry": [
+        {
+          "chatbot": 0.2394950680713842,
+          "ecommerce": 0.4046042496793779,
+          "hospital_admin": 0.2323188246136093,
+          "voice_agent": 0.11892104986792283
+        },
+        {
+          "chatbot": 0.27928848374419807,
+          "ecommerce": 0.5079338996691656,
+          "hospital_admin": 0.12412911443226168,
+          "voice_agent": 0.267948676714794
+        },
+        {
+          "chatbot": 0.247824818101345,
+          "ecommerce": 0.18697535192574777,
+          "hospital_admin": 0.08954959719924047,
+          "voice_agent": 0.33947824378948155
+        },
+        {
+          "chatbot": 0.418310799869864,
+          "ecommerce": 0.5723429155915507,
+          "hospital_admin": 0.07413029079011206,
+          "voice_agent": 0.1435762653247659
+        },
+        {
+          "chatbot": 0.37769935261644794,
+          "ecommerce": 0.4752303801408861,
+          "hospital_admin": 0.19178814855216655,
+          "voice_agent": 0.3867121478139691
+        }
+      ],
+      "train_pr_auc": 0.9955097131693398,
+      "seconds": 15.23668259599799,
+      "pr_auc": 0.2839128839254145
+    },
+    {
+      "fraction": 0.5,
+      "folds": [
+        0.2430735837372426,
+        0.32464718014098864,
+        0.30939596955003595,
+        0.32767425739167905,
+        0.4131834106227598
+      ],
+      "by_industry": [
+        {
+          "chatbot": 0.2194880699189938,
+          "ecommerce": 0.5333102935048408,
+          "hospital_admin": 0.12239031511924547,
+          "voice_agent": 0.09710565640589029
+        },
+        {
+          "chatbot": 0.3500485678973198,
+          "ecommerce": 0.4710955397481869,
+          "hospital_admin": 0.1600685293030335,
+          "voice_agent": 0.3173760836154144
+        },
+        {
+          "chatbot": 0.23382430916941757,
+          "ecommerce": 0.4735544003993969,
+          "hospital_admin": 0.14634449020406165,
+          "voice_agent": 0.3838606784272678
+        },
+        {
+          "chatbot": 0.29274768119413985,
+          "ecommerce": 0.5697864164677531,
+          "hospital_admin": 0.10379239224309834,
+          "voice_agent": 0.344370539661725
+        },
+        {
+          "chatbot": 0.6017488368934898,
+          "ecommerce": 0.48137039568957996,
+          "hospital_admin": 0.38978498699796926,
+          "voice_agent": 0.1798294229100002
+        }
+      ],
+      "train_pr_auc": 0.9944913752007754,
+      "seconds": 18.403481973000453,
+      "pr_auc": 0.3235948802885412
+    },
+    {
+      "fraction": 0.75,
+      "folds": [
+        0.244465608103901,
+        0.29993583930506784,
+        0.36759508484611253,
+        0.33946978815096973,
+        0.33434414680389546
+      ],
+      "by_industry": [
+        {
+          "chatbot": 0.28285638935942964,
+          "ecommerce": 0.4528014982501779,
+          "hospital_admin": 0.11950102980085722,
+          "voice_agent": 0.12270351500513929
+        },
+        {
+          "chatbot": 0.3166429746744312,
+          "ecommerce": 0.4636023888824299,
+          "hospital_admin": 0.14421537200042622,
+          "voice_agent": 0.2752826216629841
+        },
+        {
+          "chatbot": 0.5245533929243988,
+          "ecommerce": 0.4742331645167833,
+          "hospital_admin": 0.05276753446598678,
+          "voice_agent": 0.41882624747728114
+        },
+        {
+          "chatbot": 0.22086085103808042,
+          "ecommerce": 0.7387629970945554,
+          "hospital_admin": 0.2585575869148572,
+          "voice_agent": 0.13969771755638596
+        },
+        {
+          "chatbot": 0.5429519743107641,
+          "ecommerce": 0.5084288086514909,
+          "hospital_admin": 0.1448948388179787,
+          "voice_agent": 0.14110096543534806
+        }
+      ],
+      "train_pr_auc": 0.9898610061316472,
+      "seconds": 22.587188447003427,
+      "pr_auc": 0.3171620934419893
+    },
+    {
+      "fraction": 1.0,
+      "folds": [
+        0.318450480823047,
+        0.33383950327989603,
+        0.29330085307842513,
+        0.32824605601391277,
+        0.397001152292474
+      ],
+      "by_industry": [
+        {
+          "chatbot": 0.2616214959356766,
+          "ecommerce": 0.5712496199785094,
+          "hospital_admin": 0.21015175457941812,
+          "voice_agent": 0.2307790527985838
+        },
+        {
+          "chatbot": 0.37784584236798374,
+          "ecommerce": 0.4325060244642261,
+          "hospital_admin": 0.17059991125906748,
+          "voice_agent": 0.35440623502830687
+        },
+        {
+          "chatbot": 0.3293866525178474,
+          "ecommerce": 0.4588543427600272,
+          "hospital_admin": 0.040094218806627384,
+          "voice_agent": 0.3448681982291985
+        },
+        {
+          "chatbot": 0.2854471660239801,
+          "ecommerce": 0.6807203893902197,
+          "hospital_admin": 0.194272264382024,
+          "voice_agent": 0.15254440425942728
+        },
+        {
+          "chatbot": 0.6366493779360419,
+          "ecommerce": 0.5295821727966328,
+          "hospital_admin": 0.13514221910959806,
+          "voice_agent": 0.2866308393276233
+        }
+      ],
+      "train_pr_auc": 0.9863829305968469,
+      "seconds": 24.881822693001595,
+      "pr_auc": 0.33416760909755105
+    }
+  ],
+  "calibration": {
+    "chatbot": {
+      "examples": 2400,
+      "pool": {
+        "train": 1800,
+        "calibration": 600
+      },
+      "templates": 107,
+      "calibration": "noisy_platt",
+      "a": 0.17671887043171772,
+      "b": -0.10054578906887852,
+      "twin_a_b": [
+        0.1782534020104006,
+        -0.09335850089571092
+      ],
+      "brier_oof_noisy": 0.16474366213688826,
+      "p_clean_range": [
+        0.06436237372882729,
+        0.9282850509007332
+      ],
+      "band_cost": 6.25,
+      "label_noise": 0.04,
+      "expected_wrong_share": 0.045,
+      "lo": 0.049542464168334244,
+      "hi": 1.000001,
+      "automatic_wrong": false,
+      "lean": 0.4100198004428465,
+      "expected_cost": 2.8478611500000004,
+      "precision_wrong": null,
+      "band_share": 0.22065,
+      "review_cost": 25.0,
+      "min_precision": 0.8
+    },
+    "ecommerce": {
+      "examples": 2400,
+      "pool": {
+        "train": 1800,
+        "calibration": 600
+      },
+      "templates": 94,
+      "calibration": "noisy_platt",
+      "a": 0.204083783064699,
+      "b": 0.004398506730390794,
+      "twin_a_b": [
+        0.20428619730991038,
+        -0.0033100513176472653
+      ],
+      "brier_oof_noisy": 0.15162886569954978,
+      "p_clean_range": [
+        0.04695772520295966,
+        0.9531499216749386
+      ],
+      "band_cost": 0.1,
+      "label_noise": 0.04,
+      "expected_wrong_share": 0.073,
+      "lo": 0.006737429010055536,
+      "hi": 0.6156974132223401,
+      "automatic_wrong": true,
+      "lean": 0.34375,
+      "expected_cost": 0.09629875000000003,
+      "precision_wrong": 1.0,
+      "band_share": 0.7266500000000001,
+      "review_cost": 0.4,
+      "min_precision": 0.8
+    },
+    "hospital_admin": {
+      "examples": 2400,
+      "pool": {
+        "train": 1800,
+        "calibration": 600
+      },
+      "templates": 99,
+      "calibration": "noisy_platt",
+      "a": 0.15669104603855727,
+      "b": -0.05066645847913044,
+      "twin_a_b": [
+        0.15532375929841624,
+        -0.05874395994877825
+      ],
+      "brier_oof_noisy": 0.17142322985916011,
+      "p_clean_range": [
+        0.07569827742171194,
+        0.9145021701304014
+      ],
+      "band_cost": 7.5,
+      "label_noise": 0.04,
+      "expected_wrong_share": 0.012,
+      "lo": 1.000001,
+      "hi": 1.000001,
+      "automatic_wrong": false,
+      "lean": 0.5,
+      "expected_cost": 0.5400000000000003,
+      "precision_wrong": null,
+      "band_share": 0.0,
+      "review_cost": 30.0,
+      "min_precision": 0.8
+    },
+    "voice_agent": {
+      "examples": 2400,
+      "pool": {
+        "train": 1800,
+        "calibration": 600
+      },
+      "templates": 92,
+      "calibration": "noisy_platt",
+      "a": 0.16137775197666884,
+      "b": -0.1232033847135108,
+      "twin_a_b": [
+        0.15996594039923068,
+        -0.10750888169222475
+      ],
+      "brier_oof_noisy": 0.17422576756630642,
+      "p_clean_range": [
+        0.04548239529831727,
+        0.9126690711210758
+      ],
+      "band_cost": 6.25,
+      "label_noise": 0.04,
+      "expected_wrong_share": 0.023,
+      "lo": 0.025747585886788445,
+      "hi": 1.000001,
+      "automatic_wrong": false,
+      "lean": 0.3596418267356327,
+      "expected_cost": 3.256102083333333,
+      "precision_wrong": null,
+      "band_share": 0.21754499999999993,
+      "review_cost": 25.0,
+      "min_precision": 0.8
+    }
+  },
+  "test": {
+    "chatbot": {
+      "examples": 600,
+      "templates": 26,
+      "expected_wrong_share": 0.045,
+      "roc_auc": 0.8060388888888887,
+      "pr_auc": 0.2592325430702954,
+      "brier": 0.03934850361782075,
+      "per_class": {
+        "success": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6666666666666666,
+          "support": 300
+        },
+        "wrong": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 300
+        }
+      },
+      "confusion": {
+        "success": {
+          "success": 300,
+          "wrong": 0
+        },
+        "wrong": {
+          "success": 300,
+          "wrong": 0
+        }
+      },
+      "cascade": {
+        "transactions": 600,
+        "automatic": 0.6849166666666667,
+        "band": 0.3150833333333334,
+        "auto_accuracy": 0.9853266820781116,
+        "precision_wrong": null,
+        "recall_wrong": 0.0,
+        "misattributed": 554.9126399999998,
+        "misattributed_per_1000": 924.8543999999998
+      },
+      "guard_blocked": 21,
+      "reliability": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "predicted": 0.020668003097866913,
+          "observed": 0.02167214252188641,
+          "n": 369
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "predicted": 0.139262040266044,
+          "observed": 0.08188841201716739,
+          "n": 81
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.3,
+          "predicted": 0.26446973634948506,
+          "observed": 0.09101725163593097,
+          "n": 50
+        },
+        {
+          "lo": 0.3,
+          "hi": 0.4,
+          "predicted": 0.3277877198983222,
+          "observed": 0.4723756906077347,
+          "n": 100
+        }
+      ],
+      "intervals": {
+        "roc_auc": [
+          0.6851183543545946,
+          0.9121700650038452
+        ],
+        "pr_auc": [
+          0.1190633798154824,
+          0.648173149509445
+        ],
+        "brier": [
+          0.02673675148140229,
+          0.062377660524884755
+        ],
+        "precision_wrong": null,
+        "recall_wrong": [
+          0.0,
+          0.0
+        ],
+        "automatic": [
+          0.481009730701545,
+          0.8627180149410429
+        ],
+        "misattributed_per_1000": [
+          447.6480944037794,
+          1661.45896422822
+        ]
+      },
+      "precision_wrong_exact": {
+        "interval": [
+          0.0,
+          1.0
+        ],
+        "true_positives": 0,
+        "false_positives": 0,
+        "wrong": 300,
+        "success": 300
+      },
+      "currency": "INR",
+      "labels": "true",
+      "at": "expected wrong share",
+      "against_noisy_labels": {
+        "pr_auc": 0.2152855944643675,
+        "cascade": {
+          "transactions": 600,
+          "automatic": 0.6727833333333333,
+          "band": 0.32721666666666666,
+          "auto_accuracy": 0.9841702380657468,
+          "precision_wrong": null,
+          "recall_wrong": 0.0,
+          "misattributed": 609.9591599999999,
+          "misattributed_per_1000": 1016.5985999999998
+        }
+      },
+      "fingerprint": "624ee41b153403fa"
+    },
+    "ecommerce": {
+      "examples": 600,
+      "templates": 23,
+      "expected_wrong_share": 0.073,
+      "roc_auc": 0.9604888888888888,
+      "pr_auc": 0.8079665064360686,
+      "brier": 0.034300305646790805,
+      "per_class": {
+        "success": {
+          "precision": 0.7455919395465995,
+          "recall": 0.9866666666666667,
+          "f1": 0.8493543758967003,
+          "support": 300
+        },
+        "wrong": {
+          "precision": 0.9802955665024631,
+          "recall": 0.6633333333333333,
+          "f1": 0.7912524850894632,
+          "support": 300
+        }
+      },
+      "confusion": {
+        "success": {
+          "success": 296,
+          "wrong": 4
+        },
+        "wrong": {
+          "success": 101,
+          "wrong": 199
+        }
+      },
+      "cascade": {
+        "transactions": 600,
+        "automatic": 0.36771000000000015,
+        "band": 0.6322900000000001,
+        "auto_accuracy": 1.0,
+        "precision_wrong": null,
+        "recall_wrong": 0.0,
+        "misattributed": 0.0,
+        "misattributed_per_1000": 0.0
+      },
+      "guard_blocked": 0,
+      "reliability": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "predicted": 0.019024540039371242,
+          "observed": 0.00967504849572876,
+          "n": 299
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "predicted": 0.16348804736806602,
+          "observed": 0.14967895106027085,
+          "n": 55
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.3,
+          "predicted": 0.23592061617024915,
+          "observed": 0.1211187485186063,
+          "n": 33
+        },
+        {
+          "lo": 0.3,
+          "hi": 0.4,
+          "predicted": 0.35681684666928537,
+          "observed": 0.33277351247600756,
+          "n": 22
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.5,
+          "predicted": 0.43329805471455773,
+          "observed": 0.4147727272727272,
+          "n": 20
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.6,
+          "predicted": 0.5675833203346529,
+          "observed": 1.0,
+          "n": 171
+        }
+      ],
+      "intervals": {
+        "roc_auc": [
+          0.9023896278208627,
+          0.9937280459029746
+        ],
+        "pr_auc": [
+          0.666865632507186,
+          0.9727284561952114
+        ],
+        "brier": [
+          0.015592780822624662,
+          0.0746181705404805
+        ],
+        "precision_wrong": null,
+        "recall_wrong": [
+          0.0,
+          0.0
+        ],
+        "automatic": [
+          0.12302821786873842,
+          0.6108192369740267
+        ],
+        "misattributed_per_1000": [
+          0.0,
+          0.0
+        ]
+      },
+      "precision_wrong_exact": {
+        "interval": [
+          0.0,
+          1.0
+        ],
+        "true_positives": 0,
+        "false_positives": 0,
+        "wrong": 300,
+        "success": 300
+      },
+      "currency": "USD",
+      "labels": "true",
+      "at": "expected wrong share",
+      "against_noisy_labels": {
+        "pr_auc": 0.6216574668875744,
+        "cascade": {
+          "transactions": 600,
+          "automatic": 0.3608171979688665,
+          "band": 0.6391828020311336,
+          "auto_accuracy": 0.9986466988903798,
+          "precision_wrong": null,
+          "recall_wrong": 0.0,
+          "misattributed": 1.6113712374581939,
+          "misattributed_per_1000": 2.6856187290969897
+        }
+      },
+      "fingerprint": "35fb3098fa48047d"
+    },
+    "hospital_admin": {
+      "examples": 600,
+      "templates": 23,
+      "expected_wrong_share": 0.012,
+      "roc_auc": 0.8047166666666667,
+      "pr_auc": 0.043787545314619584,
+      "brier": 0.011895994498182252,
+      "per_class": {
+        "success": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6666666666666666,
+          "support": 300
+        },
+        "wrong": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 300
+        }
+      },
+      "confusion": {
+        "success": {
+          "success": 300,
+          "wrong": 0
+        },
+        "wrong": {
+          "success": 300,
+          "wrong": 0
+        }
+      },
+      "cascade": {
+        "transactions": 600,
+        "automatic": 0.6845200000000001,
+        "band": 0.31548000000000015,
+        "auto_accuracy": 0.9959095424531057,
+        "precision_wrong": null,
+        "recall_wrong": 0.0,
+        "misattributed": 75.6,
+        "misattributed_per_1000": 126.00000000000003
+      },
+      "guard_blocked": 323,
+      "reliability": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "predicted": 0.01945503642418243,
+          "observed": 0.012000000000000004,
+          "n": 600
+        }
+      ],
+      "intervals": {
+        "roc_auc": [
+          0.6374065146059111,
+          0.9340887047436558
+        ],
+        "pr_auc": [
+          0.01369474227898976,
+          0.2856408835344425
+        ],
+        "brier": [
+          0.00567268471394285,
+          0.022077280094763566
+        ],
+        "precision_wrong": null,
+        "recall_wrong": [
+          0.0,
+          0.0
+        ],
+        "automatic": [
+          0.4580416413501379,
+          0.8724095107146443
+        ],
+        "misattributed_per_1000": [
+          6.632090290977151,
+          340.5741206095034
+        ]
+      },
+      "precision_wrong_exact": {
+        "interval": [
+          0.0,
+          1.0
+        ],
+        "true_positives": 0,
+        "false_positives": 0,
+        "wrong": 300,
+        "success": 300
+      },
+      "currency": "INR",
+      "labels": "true",
+      "at": "expected wrong share",
+      "against_noisy_labels": {
+        "pr_auc": 0.03772588127996676,
+        "cascade": {
+          "transactions": 600,
+          "automatic": 0.6658655045524786,
+          "band": 0.33413449544752144,
+          "auto_accuracy": 0.9956329772161633,
+          "precision_wrong": null,
+          "recall_wrong": 0.0,
+          "misattributed": 85.26962457337879,
+          "misattributed_per_1000": 142.11604095563135
+        }
+      },
+      "fingerprint": "9b5e616e54bb7587"
+    },
+    "voice_agent": {
+      "examples": 600,
+      "templates": 22,
+      "expected_wrong_share": 0.023,
+      "roc_auc": 0.8227055555555556,
+      "pr_auc": 0.08959546148764547,
+      "brier": 0.02195248139790236,
+      "per_class": {
+        "success": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6666666666666666,
+          "support": 300
+        },
+        "wrong": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 300
+        }
+      },
+      "confusion": {
+        "success": {
+          "success": 300,
+          "wrong": 0
+        },
+        "wrong": {
+          "success": 300,
+          "wrong": 0
+        }
+      },
+      "cascade": {
+        "transactions": 600,
+        "automatic": 0.65463,
+        "band": 0.3453699999999999,
+        "auto_accuracy": 0.994964076399391,
+        "precision_wrong": null,
+        "recall_wrong": 0.0,
+        "misattributed": 405.49,
+        "misattributed_per_1000": 675.8166666666665
+      },
+      "guard_blocked": 14,
+      "reliability": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "predicted": 0.01819646277240119,
+          "observed": 0.010802403785076051,
+          "n": 385
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "predicted": 0.15500477907319607,
+          "observed": 0.10173197823223915,
+          "n": 215
+        }
+      ],
+      "intervals": {
+        "roc_auc": [
+          0.6896048404465571,
+          0.9370884792986671
+        ],
+        "pr_auc": [
+          0.033019394587979985,
+          0.7448258178840106
+        ],
+        "brier": [
+          0.010423033168139037,
+          0.038370108573487584
+        ],
+        "precision_wrong": null,
+        "recall_wrong": [
+          0.0,
+          0.0
+        ],
+        "automatic": [
+          0.4548683659409713,
+          0.8365955030614033
+        ],
+        "misattributed_per_1000": [
+          152.52991690611378,
+          1523.5148325329662
+        ]
+      },
+      "precision_wrong_exact": {
+        "interval": [
+          0.0,
+          1.0
+        ],
+        "true_positives": 0,
+        "false_positives": 0,
+        "wrong": 300,
+        "success": 300
+      },
+      "currency": "INR",
+      "labels": "true",
+      "at": "expected wrong share",
+      "against_noisy_labels": {
+        "pr_auc": 0.07699165810417796,
+        "cascade": {
+          "transactions": 600,
+          "automatic": 0.636632507027856,
+          "band": 0.3633674929721441,
+          "auto_accuracy": 0.9942002526551064,
+          "precision_wrong": null,
+          "recall_wrong": 0.0,
+          "misattributed": 475.3846153846153,
+          "misattributed_per_1000": 792.3076923076923
+        }
+      },
+      "fingerprint": "d2588d3a84454046"
+    }
+  },
+  "hash": "5a4fcce8fcd9efa5",
+  "seconds": 998
+}

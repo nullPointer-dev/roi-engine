@@ -32,3 +32,13 @@ cross-fitted calibration, calibrated twin):
 
 `AFTER=docs/measurements/step4c/runs PREFIX=C-chosen- uv run python docs/measurements/step4c/compare.py`
 prints the before-and-after tables for either.
+
+## The fixed selection rule (`runs/fixed-rule-*`)
+
+The selection rule was fixed (b47185e): PR-AUC per industry then averaged, the SE over the 5
+fold means, and a nested precision check applied first. Retrained once. Only one candidate
+passed the check in every industry, `lr[C](C=1.0)`, and it passed because it made no automatic
+wrong calls at all (an industry without calls passes). It fails the traffic check: no automatic
+wrong calls anywhere, and EM outside its interval in every industry. Not adopted; `models/` keeps
+the Step 4b model. Compare with `AFTER=docs/measurements/step4c/runs PREFIX=fixed-rule- uv run
+python docs/measurements/step4c/compare.py`.
