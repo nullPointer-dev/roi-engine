@@ -16,3 +16,6 @@ dist/
 htmlcov/
 coverage.xml
 data/
+
+# Local notes, never committed (session handoffs)
+*.local.md
