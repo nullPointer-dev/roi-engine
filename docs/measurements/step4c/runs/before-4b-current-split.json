@@ -1,0 +1,703 @@
+{
+  "version": "lrA-f882c3e9",
+  "hash": "39205722e650c316",
+  "note": "the Step 4b artefact scored on the current test split",
+  "test": {
+    "chatbot": {
+      "examples": 600,
+      "templates": 26,
+      "expected_wrong_share": 0.045,
+      "roc_auc": 0.9960666666666667,
+      "pr_auc": 0.9514303737417228,
+      "brier": 0.009746506171829804,
+      "per_class": {
+        "success": {
+          "precision": 0.791005291005291,
+          "recall": 0.9966666666666667,
+          "f1": 0.8820058997050148,
+          "support": 300
+        },
+        "wrong": {
+          "precision": 0.9954954954954955,
+          "recall": 0.7366666666666667,
+          "f1": 0.8467432950191571,
+          "support": 300
+        }
+      },
+      "confusion": {
+        "success": {
+          "success": 299,
+          "wrong": 1
+        },
+        "wrong": {
+          "success": 79,
+          "wrong": 221
+        }
+      },
+      "cascade": {
+        "transactions": 600,
+        "automatic": 0.9726500000000002,
+        "band": 0.02735,
+        "auto_accuracy": 0.9950307578950977,
+        "precision_wrong": 0.9168480626904659,
+        "recall_wrong": 0.7800000000000002,
+        "misattributed": 336.61999999999995,
+        "misattributed_per_1000": 561.0333333333334,
+        "misattributed_with_band": 797.7799999999999,
+        "misattributed_with_band_per_1000": 1329.6333333333334
+      },
+      "guard_blocked": 25,
+      "reliability": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "predicted": 0.0016337870583024426,
+          "observed": 0.00519094643013196,
+          "n": 331
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "predicted": 0.125306329154803,
+          "observed": 0.3413793103448276,
+          "n": 12
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.3,
+          "predicted": 0.2433185619543016,
+          "observed": 1.0,
+          "n": 13
+        },
+        {
+          "lo": 0.3,
+          "hi": 0.4,
+          "predicted": 0.3518115413588552,
+          "observed": 1.0,
+          "n": 9
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.5,
+          "predicted": 0.45427905890684284,
+          "observed": 1.0,
+          "n": 13
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.6,
+          "predicted": 0.5445256197190379,
+          "observed": 0.3202846975088968,
+          "n": 11
+        },
+        {
+          "lo": 0.6,
+          "hi": 0.7,
+          "predicted": 0.6479953570625187,
+          "observed": 1.0,
+          "n": 10
+        },
+        {
+          "lo": 0.7,
+          "hi": 0.8,
+          "predicted": 0.7581876009197724,
+          "observed": 1.0,
+          "n": 15
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.9,
+          "predicted": 0.8525043632143626,
+          "observed": 1.0,
+          "n": 15
+        },
+        {
+          "lo": 0.9,
+          "hi": 1.0,
+          "predicted": 0.9855929447452378,
+          "observed": 1.0,
+          "n": 171
+        }
+      ],
+      "intervals": {
+        "roc_auc": [
+          0.9893765220483217,
+          0.9996410493712904
+        ],
+        "pr_auc": [
+          0.8886948509475106,
+          0.99544881842017
+        ],
+        "brier": [
+          0.005979660742945751,
+          0.015913864360576034
+        ],
+        "precision_wrong": [
+          0.7487231783723983,
+          1.0
+        ],
+        "recall_wrong": [
+          0.6599148285651887,
+          0.8745888691433248
+        ],
+        "automatic": [
+          0.9449132597784856,
+          0.9905847129710288
+        ],
+        "misattributed_per_1000": [
+          84.96825700118785,
+          1583.52732804855
+        ]
+      },
+      "precision_wrong_exact": {
+        "interval": [
+          0.6507433917401564,
+          0.9978353794054176
+        ],
+        "true_positives": 234,
+        "false_positives": 1,
+        "wrong": 300,
+        "success": 300
+      },
+      "currency": "INR",
+      "labels": "true",
+      "at": "expected wrong share",
+      "against_noisy_labels": {
+        "pr_auc": 0.5433073912069404,
+        "cascade": {
+          "transactions": 600,
+          "automatic": 0.9696166666666667,
+          "band": 0.030383333333333328,
+          "auto_accuracy": 0.9673582343537824,
+          "precision_wrong": 0.5419664268585134,
+          "recall_wrong": 0.7533333333333335,
+          "misattributed": 1783.8198800000002,
+          "misattributed_per_1000": 2973.033133333334
+        }
+      },
+      "fingerprint": "624ee41b153403fa"
+    },
+    "ecommerce": {
+      "examples": 600,
+      "templates": 23,
+      "expected_wrong_share": 0.073,
+      "roc_auc": 0.9937333333333332,
+      "pr_auc": 0.9642403354040273,
+      "brier": 0.012719303593916074,
+      "per_class": {
+        "success": {
+          "precision": 0.8571428571428571,
+          "recall": 0.96,
+          "f1": 0.9056603773584904,
+          "support": 300
+        },
+        "wrong": {
+          "precision": 0.9545454545454546,
+          "recall": 0.84,
+          "f1": 0.8936170212765958,
+          "support": 300
+        }
+      },
+      "confusion": {
+        "success": {
+          "success": 288,
+          "wrong": 12
+        },
+        "wrong": {
+          "success": 48,
+          "wrong": 252
+        }
+      },
+      "cascade": {
+        "transactions": 600,
+        "automatic": 0.9171766666666669,
+        "band": 0.08282333333333335,
+        "auto_accuracy": 0.9981428514317486,
+        "precision_wrong": 1.0,
+        "recall_wrong": 0.7733333333333332,
+        "misattributed": 5.6209999999999996,
+        "misattributed_per_1000": 9.368333333333334,
+        "misattributed_with_band": 160.90800000000002,
+        "misattributed_with_band_per_1000": 268.18000000000006
+      },
+      "guard_blocked": 16,
+      "reliability": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "predicted": 0.0034944636807274776,
+          "observed": 0.006846621960413683,
+          "n": 323
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "predicted": 0.1465923305717175,
+          "observed": 0.5415430267062313,
+          "n": 16
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.3,
+          "predicted": 0.23431879256329122,
+          "observed": 0.3553546592489568,
+          "n": 8
+        },
+        {
+          "lo": 0.3,
+          "hi": 0.4,
+          "predicted": 0.34990599888227947,
+          "observed": 0.46416184971098257,
+          "n": 12
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.5,
+          "predicted": 0.45571524549393844,
+          "observed": 1.0,
+          "n": 2
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.6,
+          "predicted": 0.54490325081357,
+          "observed": 1.0,
+          "n": 8
+        },
+        {
+          "lo": 0.6,
+          "hi": 0.7,
+          "predicted": 0.6586102146110524,
+          "observed": 1.0,
+          "n": 18
+        },
+        {
+          "lo": 0.7,
+          "hi": 0.8,
+          "predicted": 0.7664621441472791,
+          "observed": 1.0,
+          "n": 20
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.9,
+          "predicted": 0.8580685665083567,
+          "observed": 1.0,
+          "n": 23
+        },
+        {
+          "lo": 0.9,
+          "hi": 1.0,
+          "predicted": 0.9810342604295972,
+          "observed": 1.0,
+          "n": 170
+        }
+      ],
+      "intervals": {
+        "roc_auc": [
+          0.9808608153757931,
+          0.9998178354506527
+        ],
+        "pr_auc": [
+          0.8979086260729502,
+          0.9982335600051813
+        ],
+        "brier": [
+          0.0031780060235047356,
+          0.033887976918368035
+        ],
+        "precision_wrong": [
+          1.0,
+          1.0
+        ],
+        "recall_wrong": [
+          0.5966798293391431,
+          0.93916134822497
+        ],
+        "automatic": [
+          0.7904358384113758,
+          0.9902664156077317
+        ],
+        "misattributed_per_1000": [
+          0.0,
+          32.783518162648456
+        ]
+      },
+      "precision_wrong_exact": {
+        "interval": [
+          0.8230244597283991,
+          1.0
+        ],
+        "true_positives": 232,
+        "false_positives": 0,
+        "wrong": 300,
+        "success": 300
+      },
+      "currency": "USD",
+      "labels": "true",
+      "at": "expected wrong share",
+      "against_noisy_labels": {
+        "pr_auc": 0.7228435906425493,
+        "cascade": {
+          "transactions": 600,
+          "automatic": 0.9145172835253724,
+          "band": 0.08548271647462748,
+          "auto_accuracy": 0.9726891987877233,
+          "precision_wrong": 0.718162017717256,
+          "recall_wrong": 0.7525083612040133,
+          "misattributed": 82.42145912732363,
+          "misattributed_per_1000": 137.36909854553937
+        }
+      },
+      "fingerprint": "35fb3098fa48047d"
+    },
+    "hospital_admin": {
+      "examples": 600,
+      "templates": 23,
+      "expected_wrong_share": 0.012,
+      "roc_auc": 0.9995,
+      "pr_auc": 0.9776561405590624,
+      "brier": 0.0016498584890535038,
+      "per_class": {
+        "success": {
+          "precision": 0.8549848942598187,
+          "recall": 0.9433333333333334,
+          "f1": 0.896988906497623,
+          "support": 300
+        },
+        "wrong": {
+          "precision": 0.9368029739776952,
+          "recall": 0.84,
+          "f1": 0.8857644991212653,
+          "support": 300
+        }
+      },
+      "confusion": {
+        "success": {
+          "success": 283,
+          "wrong": 17
+        },
+        "wrong": {
+          "success": 48,
+          "wrong": 252
+        }
+      },
+      "cascade": {
+        "transactions": 600,
+        "automatic": 0.926906666666667,
+        "band": 0.07309333333333336,
+        "auto_accuracy": 1.0,
+        "precision_wrong": 1.0,
+        "recall_wrong": 0.9466666666666667,
+        "misattributed": 0.0,
+        "misattributed_per_1000": 0.0,
+        "misattributed_with_band": 3491.8,
+        "misattributed_with_band_per_1000": 5819.666666666669
+      },
+      "guard_blocked": 21,
+      "reliability": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "predicted": 0.00113766581817439,
+          "observed": 0.0005702802520095591,
+          "n": 312
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "predicted": 0.13100427145074334,
+          "observed": 0.040776699029126215,
+          "n": 9
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.3,
+          "predicted": 0.2511318782067365,
+          "observed": 1.0,
+          "n": 11
+        },
+        {
+          "lo": 0.3,
+          "hi": 0.4,
+          "predicted": 0.3502308118322094,
+          "observed": 1.0,
+          "n": 10
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.5,
+          "predicted": 0.45746688772099414,
+          "observed": 1.0,
+          "n": 9
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.6,
+          "predicted": 0.5439306799433458,
+          "observed": 1.0,
+          "n": 13
+        },
+        {
+          "lo": 0.6,
+          "hi": 0.7,
+          "predicted": 0.650422716390673,
+          "observed": 1.0,
+          "n": 17
+        },
+        {
+          "lo": 0.7,
+          "hi": 0.8,
+          "predicted": 0.7568162357669999,
+          "observed": 1.0,
+          "n": 26
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.9,
+          "predicted": 0.8513662190396604,
+          "observed": 1.0,
+          "n": 33
+        },
+        {
+          "lo": 0.9,
+          "hi": 1.0,
+          "predicted": 0.9722434906529407,
+          "observed": 1.0,
+          "n": 160
+        }
+      ],
+      "intervals": {
+        "roc_auc": [
+          0.9986328383668982,
+          0.9999666686739489
+        ],
+        "pr_auc": [
+          0.950204654170757,
+          0.998382164225191
+        ],
+        "brier": [
+          0.0006297199242848815,
+          0.0033969386014742428
+        ],
+        "precision_wrong": [
+          1.0,
+          1.0
+        ],
+        "recall_wrong": [
+          0.8995667976839524,
+          0.9855777877697841
+        ],
+        "automatic": [
+          0.7816043262724502,
+          0.9952927756480183
+        ],
+        "misattributed_per_1000": [
+          0.0,
+          0.0
+        ]
+      },
+      "precision_wrong_exact": {
+        "interval": [
+          0.4762209597479608,
+          1.0
+        ],
+        "true_positives": 284,
+        "false_positives": 0,
+        "wrong": 300,
+        "success": 300
+      },
+      "currency": "INR",
+      "labels": "true",
+      "at": "expected wrong share",
+      "against_noisy_labels": {
+        "pr_auc": 0.2438373906573578,
+        "cascade": {
+          "transactions": 600,
+          "automatic": 0.9285434069660149,
+          "band": 0.07145659303398516,
+          "auto_accuracy": 0.9581886313834321,
+          "precision_wrong": 0.22387851619891258,
+          "recall_wrong": 0.9283276450511945,
+          "misattributed": 1068.8807461840333,
+          "misattributed_per_1000": 1781.4679103067226
+        }
+      },
+      "fingerprint": "9b5e616e54bb7587"
+    },
+    "voice_agent": {
+      "examples": 600,
+      "templates": 22,
+      "expected_wrong_share": 0.023,
+      "roc_auc": 0.9672111111111111,
+      "pr_auc": 0.8068617681349846,
+      "brier": 0.00882431643734122,
+      "per_class": {
+        "success": {
+          "precision": 0.7228915662650602,
+          "recall": 1.0,
+          "f1": 0.8391608391608391,
+          "support": 300
+        },
+        "wrong": {
+          "precision": 1.0,
+          "recall": 0.6166666666666667,
+          "f1": 0.7628865979381444,
+          "support": 300
+        }
+      },
+      "confusion": {
+        "success": {
+          "success": 300,
+          "wrong": 0
+        },
+        "wrong": {
+          "success": 115,
+          "wrong": 185
+        }
+      },
+      "cascade": {
+        "transactions": 600,
+        "automatic": 0.8311433333333332,
+        "band": 0.1688566666666666,
+        "auto_accuracy": 0.9979706669126464,
+        "precision_wrong": 1.0,
+        "recall_wrong": 0.24000000000000002,
+        "misattributed": 207.46000000000004,
+        "misattributed_per_1000": 345.76666666666665,
+        "misattributed_with_band": 1084.4500000000005,
+        "misattributed_with_band_per_1000": 1807.4166666666672
+      },
+      "guard_blocked": 0,
+      "reliability": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "predicted": 0.00702286634679288,
+          "observed": 0.004543422434317914,
+          "n": 351
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "predicted": 0.13808909397446126,
+          "observed": 0.11647675890757825,
+          "n": 33
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.3,
+          "predicted": 0.24948795104098206,
+          "observed": 1.0,
+          "n": 13
+        },
+        {
+          "lo": 0.3,
+          "hi": 0.4,
+          "predicted": 0.32128363911763236,
+          "observed": 0.3610202746893395,
+          "n": 25
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.5,
+          "predicted": 0.4394178596732003,
+          "observed": 1.0,
+          "n": 16
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.6,
+          "predicted": 0.5556207900414611,
+          "observed": 1.0,
+          "n": 17
+        },
+        {
+          "lo": 0.6,
+          "hi": 0.7,
+          "predicted": 0.6489271320331707,
+          "observed": 1.0,
+          "n": 10
+        },
+        {
+          "lo": 0.7,
+          "hi": 0.8,
+          "predicted": 0.7528446280742421,
+          "observed": 1.0,
+          "n": 26
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.9,
+          "predicted": 0.8493403413614211,
+          "observed": 1.0,
+          "n": 25
+        },
+        {
+          "lo": 0.9,
+          "hi": 1.0,
+          "predicted": 0.9631980110104112,
+          "observed": 1.0,
+          "n": 84
+        }
+      ],
+      "intervals": {
+        "roc_auc": [
+          0.9309440184465227,
+          0.9904571945052838
+        ],
+        "pr_auc": [
+          0.6357898210058858,
+          0.9308948473420484
+        ],
+        "brier": [
+          0.004171030742599209,
+          0.01615824220305
+        ],
+        "precision_wrong": [
+          1.0,
+          1.0
+        ],
+        "recall_wrong": [
+          0.1064963305245991,
+          0.3832116788321169
+        ],
+        "automatic": [
+          0.6914138096424743,
+          0.9328992838316044
+        ],
+        "misattributed_per_1000": [
+          65.60366460444553,
+          780.3933380326058
+        ]
+      },
+      "precision_wrong_exact": {
+        "interval": [
+          0.2707997927162293,
+          1.0
+        ],
+        "true_positives": 72,
+        "false_positives": 0,
+        "wrong": 300,
+        "success": 300
+      },
+      "currency": "INR",
+      "labels": "true",
+      "at": "expected wrong share",
+      "against_noisy_labels": {
+        "pr_auc": 0.32309333307635957,
+        "cascade": {
+          "transactions": 600,
+          "automatic": 0.8062476360848454,
+          "band": 0.19375236391515463,
+          "auto_accuracy": 0.9848693137892266,
+          "precision_wrong": 0.3527823073787199,
+          "recall_wrong": 0.2307692307692307,
+          "misattributed": 1541.1022233580372,
+          "misattributed_per_1000": 2568.503705596729
+        }
+      },
+      "fingerprint": "d2588d3a84454046"
+    }
+  }
+}
