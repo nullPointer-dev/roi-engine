@@ -5,7 +5,7 @@ it does. Every figure below comes from the reports in `models/`, written by the
 scripts named in each section, and this page is rendered from them by
 `scripts/ml_report.py`.
 
-Model version **lrA-f882c3e9**, file hash `641e9ecccf0b73eb`. Every result the classifier scores
+Model version **lrA-f882c3e9**, file hash `39205722e650c316`. Every result the classifier scores
 records both, as it records the config version and hash.
 
 ## The cascade
@@ -67,9 +67,10 @@ pairs differs by at most 3.2e-07 (`scripts/check_embedding_parity.py`).
 
 Every candidate (L2 logistic regression at three strengths and two regularised
 gradient-boosting settings, on each feature set, with behaviour rules as a reference)
-was scored on the **training split only**, by PR-AUC with wrong as the positive class,
-over 15 folds: the training split drawn 3 times, each cut by the 5 template folds.
-The folds are the same for every candidate, so differences are paired.
+was scored on the **training split only**, by PR-AUC with wrong as the positive class
+at each industry's expected wrong share (every example weighted as the test weights
+it), over 15 folds: the training split drawn 3 times, each cut by the 5 template
+folds. The folds are the same for every candidate, so differences are paired.
 
 The **one-standard-error rule** (Hastie, Tibshirani and Friedman, *The Elements of
 Statistical Learning*, section 7.10) takes the simplest candidate whose paired
@@ -77,66 +78,63 @@ difference from the best is within one standard error of that difference. Simple
 means feature set A before B, D and C; logistic regression before boosting; stronger
 regularisation, fewer leaves and fewer iterations first. A cross-encoder must also beat
 the best candidate without one by more than one standard error, because it costs memory
-and time at scoring; here the cross-encoder's best (lr[D](C=0.01)) beats the best without it (lr[A](C=0.01)) by -0.0087, within one standard error (0.0029).
+and time at scoring; here the cross-encoder's best (lr[D](C=0.01)) beats the best without it (lr[A](C=1.0)) by -0.0318, within one standard error (0.0139).
 
-The best by mean is `lr[A](C=0.01)`, and the rule chose **l2 logistic regression on feature set A (C=0.01)**.
+The best by mean is `lr[A](C=1.0)`, and the rule chose **l2 logistic regression on feature set A (C=1.0)**.
 
 | Learner | Features | Setting | PR-AUC, mean ± SE | Behind the best ± SE | Training PR-AUC (gap) | Seconds |
 |---|---|---|---|---|---|---|
-| L2 logistic regression **(chosen)** | A | C=0.01 | 0.9383 ± 0.0033 | 0.0000 ± 0.0000 | 0.939 (+0.001) | 40 |
-| L2 logistic regression | A | C=0.1 | 0.9382 ± 0.0035 | 0.0001 ± 0.0004 | 0.939 (+0.001) | 2 |
-| L2 logistic regression | A | C=1.0 | 0.9382 ± 0.0036 | 0.0002 ± 0.0004 | 0.939 (+0.001) | 2 |
-| L2 logistic regression | C | C=0.01 | 0.9334 ± 0.0045 | 0.0049 ± 0.0036 | 0.989 (+0.056) | 21 |
-| Gradient boosting | C | l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50 | 0.9333 ± 0.0056 | 0.0050 ± 0.0037 | 0.994 (+0.061) | 39 |
-| Gradient boosting | A | l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50 | 0.9331 ± 0.0050 | 0.0052 ± 0.0030 | 0.965 (+0.032) | 3 |
-| Gradient boosting | C | l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50 | 0.9328 ± 0.0061 | 0.0055 ± 0.0044 | 0.999 (+0.066) | 120 |
-| Gradient boosting | A | l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50 | 0.9327 ± 0.0053 | 0.0056 ± 0.0035 | 0.974 (+0.041) | 4 |
-| L2 logistic regression | D | C=0.01 | 0.9296 ± 0.0049 | 0.0087 ± 0.0029 | 0.983 (+0.053) | 122 |
-| L2 logistic regression | B | C=0.01 | 0.9295 ± 0.0049 | 0.0089 ± 0.0029 | 0.982 (+0.053) | 14 |
-| Gradient boosting | B | l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50 | 0.9284 ± 0.0060 | 0.0100 ± 0.0041 | 0.993 (+0.065) | 20 |
-| Gradient boosting | D | l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50 | 0.9276 ± 0.0063 | 0.0107 ± 0.0046 | 0.999 (+0.071) | 55 |
-| Gradient boosting | B | l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50 | 0.9266 ± 0.0060 | 0.0118 ± 0.0042 | 0.999 (+0.072) | 59 |
-| Gradient boosting | D | l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50 | 0.9265 ± 0.0068 | 0.0118 ± 0.0047 | 0.994 (+0.068) | 20 |
-| L2 logistic regression | D | C=0.1 | 0.8960 ± 0.0076 | 0.0423 ± 0.0054 | 0.991 (+0.095) | 23 |
-| L2 logistic regression | B | C=0.1 | 0.8954 ± 0.0076 | 0.0430 ± 0.0054 | 0.990 (+0.095) | 22 |
-| L2 logistic regression | C | C=0.1 | 0.8952 ± 0.0057 | 0.0432 ± 0.0051 | 0.996 (+0.101) | 37 |
-| L2 logistic regression | B | C=1.0 | 0.8571 ± 0.0086 | 0.0812 ± 0.0065 | 0.992 (+0.135) | 35 |
-| L2 logistic regression | D | C=1.0 | 0.8561 ± 0.0091 | 0.0822 ± 0.0068 | 0.993 (+0.137) | 35 |
-| L2 logistic regression | C | C=1.0 | 0.8455 ± 0.0052 | 0.0928 ± 0.0056 | 0.999 (+0.154) | 68 |
-| Rules on behaviour flags | behaviour | none | 0.7661 ± 0.0028 | 0.1722 ± 0.0035 | 0.766 (-0.000) | 1 |
+| L2 logistic regression **(chosen)** | A | C=1.0 | 0.4636 ± 0.0196 | 0.0000 ± 0.0000 | 0.444 (-0.019) | 2 |
+| L2 logistic regression | A | C=0.1 | 0.4625 ± 0.0197 | 0.0012 ± 0.0004 | 0.444 (-0.019) | 2 |
+| L2 logistic regression | C | C=0.01 | 0.4623 ± 0.0230 | 0.0013 ± 0.0196 | 0.890 (+0.427) | 23 |
+| L2 logistic regression | A | C=0.01 | 0.4562 ± 0.0193 | 0.0075 ± 0.0019 | 0.439 (-0.017) | 46 |
+| Gradient boosting | C | l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50 | 0.4507 ± 0.0241 | 0.0130 ± 0.0214 | 0.940 (+0.490) | 41 |
+| Gradient boosting | C | l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50 | 0.4449 ± 0.0261 | 0.0188 ± 0.0219 | 0.985 (+0.540) | 123 |
+| Gradient boosting | A | l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50 | 0.4328 ± 0.0219 | 0.0308 ± 0.0173 | 0.652 (+0.219) | 3 |
+| L2 logistic regression | B | C=0.01 | 0.4323 ± 0.0230 | 0.0314 ± 0.0141 | 0.802 (+0.370) | 11 |
+| L2 logistic regression | D | C=0.01 | 0.4319 ± 0.0229 | 0.0318 ± 0.0139 | 0.808 (+0.376) | 98 |
+| Gradient boosting | A | l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50 | 0.4310 ± 0.0238 | 0.0327 ± 0.0212 | 0.752 (+0.321) | 4 |
+| Gradient boosting | B | l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50 | 0.4188 ± 0.0239 | 0.0448 ± 0.0183 | 0.930 (+0.511) | 20 |
+| Gradient boosting | D | l2_regularization=1.0, learning_rate=0.1, max_iter=100, max_leaf_nodes=7, min_samples_leaf=50 | 0.4116 ± 0.0273 | 0.0521 ± 0.0196 | 0.938 (+0.526) | 21 |
+| Gradient boosting | D | l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50 | 0.4075 ± 0.0243 | 0.0561 ± 0.0191 | 0.984 (+0.576) | 61 |
+| Gradient boosting | B | l2_regularization=1.0, learning_rate=0.05, max_iter=200, max_leaf_nodes=15, min_samples_leaf=50 | 0.4051 ± 0.0213 | 0.0586 ± 0.0168 | 0.983 (+0.578) | 54 |
+| L2 logistic regression | C | C=0.1 | 0.3788 ± 0.0201 | 0.0848 ± 0.0194 | 0.964 (+0.585) | 36 |
+| L2 logistic regression | B | C=0.1 | 0.3609 ± 0.0271 | 0.1027 ± 0.0188 | 0.897 (+0.536) | 19 |
+| L2 logistic regression | D | C=0.1 | 0.3597 ± 0.0269 | 0.1039 ± 0.0188 | 0.903 (+0.543) | 21 |
+| L2 logistic regression | B | C=1.0 | 0.3028 ± 0.0247 | 0.1608 ± 0.0173 | 0.923 (+0.620) | 30 |
+| L2 logistic regression | D | C=1.0 | 0.2951 ± 0.0247 | 0.1685 ± 0.0182 | 0.929 (+0.634) | 35 |
+| L2 logistic regression | C | C=1.0 | 0.2798 ± 0.0131 | 0.1838 ± 0.0176 | 0.991 (+0.711) | 70 |
+| Rules on behaviour flags | behaviour | none | 0.1841 ± 0.0058 | 0.2795 ± 0.0163 | 0.178 (-0.006) | 1 |
 
-- **The matching features memorise.** Sets B, C and D fit their training folds far
-  better than they validate (the gap column); set A, with the cosine alone, barely
-  differs, and validates best.
-- **Weaker regularisation hurts** every rich feature set; set A is insensitive to it.
+The gap column is the training PR-AUC minus the validation PR-AUC: a large gap means
+a candidate fits the templates it has seen better than new ones.
 
 **Learning curve** (the chosen model, the first draw's folds, a growing share of
 training templates):
 
 | Training templates used | Training PR-AUC | Validation PR-AUC | Gap |
 |---|---|---|---|
-| 10% | 0.929 | 0.935 | -0.006 |
-| 25% | 0.943 | 0.936 | 0.006 |
-| 50% | 0.937 | 0.937 | 0.000 |
-| 75% | 0.938 | 0.938 | 0.000 |
-| 100% | 0.939 | 0.938 | 0.000 |
+| 10% | 0.516 | 0.457 | 0.059 |
+| 25% | 0.398 | 0.451 | -0.053 |
+| 50% | 0.433 | 0.456 | -0.023 |
+| 75% | 0.440 | 0.459 | -0.019 |
+| 100% | 0.440 | 0.459 | -0.019 |
 
 ## Calibration, the prior and thresholds
 
-**Calibration**, per industry on the calibration split: Platt scaling unless isotonic
-regression's out-of-fold Brier score is lower by more than one standard error (folds
-grouped by reply template, the error clustered by template). Platt has two parameters,
-isotonic a step for every distinct score, so isotonic must earn its place.
+**Calibration, with the label noise inside it.** The classifier learns from a balanced
+corpus with 4% of labels flipped, so a plain calibrator would learn the noisy label's
+probability, which can never pass 1 - 0.04, and undoing the noise afterwards maps a
+whole range of scores onto exactly 0 or 1. Instead, per industry on the calibration
+split, the calibrator models the noisy label directly: P(noisy label wrong | s) =
+rho + (1 - 2 rho) sigmoid(a s + b), with s the score's logit and a and b fitted by
+maximum likelihood (forward loss correction: Natarajan et al. 2013; Patrini et al.
+2017), with a light penalty on the slope. Its output, p_clean = sigmoid(a s + b), is the
+clean probability, and it approaches 0 and 1 without reaching them.
 
-**From the corpus to traffic.** The classifier learns from a balanced corpus with 4% of
-labels flipped, so its calibrated probability p is not the chance a reply in traffic is
-wrong. Two corrections, in order:
-1. **Undo the label noise.** With a share rho of labels flipped, p = rho + (1 - 2 rho)
-   p_clean, so p_clean = (p - rho) / (1 - 2 rho), clipped to [0, 1]. Without this even
-   the clearest wrong reply reads 0.96.
-2. **Shift to the expected wrong share** pi (`classification.ml.expected_wrong_share`, a
-   business assumption set from each simulation's mix): p' = pi p_clean / (pi p_clean +
-   (1 - pi)(1 - p_clean)) (Saerens, Latinne and Decaestecker 2002).
+**Shift to the expected wrong share** pi (`classification.ml.expected_wrong_share`, a
+business assumption set from each simulation's mix): p' = pi p_clean / (pi p_clean +
+(1 - pi)(1 - p_clean)) (Saerens, Latinne and Decaestecker 2002).
 
 p' is what the receipt, Review and the thresholds use. The text-only twin gets the same
 corrections.
@@ -145,21 +143,26 @@ corrections.
 its true labels (which play the part of an audited gold sample), with every example
 reweighted to pi (wrong ones by pi / 0.5, successes by (1 - pi) / 0.5). Calling a good
 reply wrong costs the swing between its value and the wrong penalty; missing a wrong
-one costs that plus the penalty; the band costs `review_cost`. Precision on automatic
+one costs that plus the penalty; the band costs `band_cost`: the judge's price per item
+plus the share it passes on to a person times `review_cost`. That share is set at 0.25
+until the judge evaluation measures it (DECISIONS.md, step 4b). Precision on automatic
 wrong calls must reach `min_precision` at pi too; if no threshold does, nothing is
 called wrong automatically. The search runs over the scores' quantiles, because at a
 low pi the useful thresholds crowd near 0. In the band the classifier **leans wrong**
 when p' times the cost of a miss is at least (1 - p') times the cost of a false call.
 
-| Industry | Expected wrong share | Calibration | Isotonic minus Platt Brier (SE) | Success below | Wrong from | Leans wrong from | Band on calibration | Review cost |
-|---|---|---|---|---|---|---|---|---|
-| chatbot | 4.5% | isotonic | -0.0043 (0.0023) | 0.633 | 0.633 | 0.41 | 0.0% | ₹25 |
-| ecommerce | 7.3% | platt | +0.0009 (0.0049) | 0.052 | 0.327 | 0.34 | 8.2% | $0.40 |
-| hospital_admin | 1.2% | platt | -0.0012 (0.0040) | 0.028 | 0.077 | 0.50 | 0.5% | ₹30 |
-| voice_agent | 2.3% | platt | -0.0048 (0.0062) | 0.019 | 0.463 | 0.37 | 8.3% | ₹25 |
+| Industry | Expected wrong share | Slope a, intercept b | Out-of-fold Brier, noisy labels | p_clean range | Success below | Wrong from | Leans wrong from | Band on calibration | Band cost (review cost) |
+|---|---|---|---|---|---|---|---|---|---|
+| chatbot | 4.5% | 2.32, 0.89 | 0.057 | 0.0000 to 1.0000 | 0.025 | 0.187 | 0.41 | 5.5% | ₹6.25 (₹25) |
+| ecommerce | 7.3% | 1.87, -0.65 | 0.073 | 0.0000 to 1.0000 | 0.028 | 0.568 | 0.34 | 10.0% | $0.10 ($0.40) |
+| hospital_admin | 1.2% | 2.00, 0.00 | 0.044 | 0.0000 to 1.0000 | 0.038 | 0.125 | 0.50 | 0.4% | ₹7.50 (₹30) |
+| voice_agent | 2.3% | 1.71, 1.16 | 0.078 | 0.0000 to 1.0000 | 0.014 | 0.927 | 0.37 | 9.0% | ₹6.25 (₹25) |
 
 **Behaviour never decides alone.** A text-only twin of the model (no behaviour columns)
-must lean the same way for an automatic call. Otherwise the transaction goes to the band.
+must point the same way for an automatic call: at 0.5 or more for a wrong call, below
+0.5 for a success. It is read at the balanced prior, because the question is which way
+the text points, not how likely a wrong reply is in traffic. Otherwise the transaction
+goes to the band.
 
 ## Results on held-out templates, at the expected share
 
@@ -169,34 +172,34 @@ on that share; precision, PR-AUC and money do. The 95% intervals come from a clu
 bootstrap that resamples reply templates (1,000 resamples). With 22 to 26 test
 reply templates per industry the intervals are wide, and they say so.
 
-| Industry | Examples (reply templates) | ROC-AUC | PR-AUC at the expected share | Precision of automatic wrong calls | Recall of wrong, automatic | Decided automatically |
+| Industry | Examples (reply templates) | ROC-AUC | PR-AUC at the expected share | Precision of automatic wrong calls (exact interval) | Recall of wrong, automatic | Decided automatically |
 |---|---|---|---|---|---|---|
-| chatbot | 600 (26) | 0.993 (0.983 to 0.999) | 0.943 (0.884 to 0.987) | 1.00 (1.00 to 1.00) | 0.33 (0.22 to 0.46) | 97% (95% to 98%) |
-| ecommerce | 600 (23) | 0.993 (0.979 to 1.000) | 0.974 (0.929 to 0.998) | 1.00 (1.00 to 1.00) | 0.71 (0.54 to 0.85) | 96% (91% to 99%) |
-| hospital_admin | 600 (23) | 0.996 (0.989 to 0.999) | 0.925 (0.845 to 0.983) | 1.00 (1.00 to 1.00) | 0.18 (0.07 to 0.33) | 98% (97% to 99%) |
-| voice_agent | 600 (22) | 0.982 (0.965 to 0.995) | 0.883 (0.809 to 0.950) | 1.00 (1.00 to 1.00) | 0.18 (0.08 to 0.28) | 86% (75% to 94%) |
+| chatbot | 600 (26) | 0.995 (0.986 to 1.000) | 0.958 (0.910 to 0.994) | 0.92 (0.67 to 1.00) | 0.84 (0.75 to 0.90) | 97% (94% to 99%) |
+| ecommerce | 600 (23) | 0.993 (0.979 to 1.000) | 0.974 (0.929 to 0.999) | 1.00 (0.84 to 1.00) | 0.84 (0.69 to 0.95) | 92% (79% to 99%) |
+| hospital_admin | 600 (23) | 0.997 (0.992 to 1.000) | 0.944 (0.892 to 0.986) | 1.00 (0.46 to 1.00) | 0.89 (0.81 to 0.94) | 93% (79% to 99%) |
+| voice_agent | 600 (22) | 0.982 (0.966 to 0.996) | 0.892 (0.821 to 0.954) | 1.00 (0.33 to 1.00) | 0.30 (0.17 to 0.43) | 83% (69% to 94%) |
 
 | Industry | Successes called wrong | Wrong replies called success | Calls the text-only guard sent to the band |
 |---|---|---|---|
-| chatbot | 1 of 300 | 33 of 300 | 168 |
-| ecommerce | 0 of 300 | 55 of 300 | 33 |
-| hospital_admin | 0 of 300 | 120 of 300 | 191 |
-| voice_agent | 0 of 300 | 122 of 300 | 117 |
+| chatbot | 1 of 300 | 60 of 300 | 13 |
+| ecommerce | 0 of 300 | 34 of 300 | 14 |
+| hospital_admin | 0 of 300 | 82 of 300 | 27 |
+| voice_agent | 0 of 300 | 77 of 300 | 1 |
 
-A precision of 1.00 with an interval of 1.00 to 1.00 means no success in the test
-split was called wrong automatically: the thresholds at a low expected share only call
-replies wrong that are wrong beyond doubt. The cost of that caution is recall: at these
-shares, sending a doubtful reply to review usually costs more than the expected loss of
-missing it, so many wrong replies are called success.
+The precision interval is exact (Clopper-Pearson intervals for the true- and
+false-positive rates, carried to precision at the expected share), because a
+percentile bootstrap cannot move off 1.00 when no success is called wrong: with 300
+test successes and none called wrong, the false-positive rate could still be about 1%,
+which at a share of 1 to 7% wrong is a real loss of precision.
 
 **Money misattributed.** Each automatic mistake books a success's value as a penalty, or
 the reverse.
 
 | Industry | Misattributed by automatic mistakes, per 1,000 replies at the expected share | 95% interval |
 |---|---|---|
-| chatbot | ₹467 | ₹234 to ₹896 |
-| ecommerce | $11 | $0 to $33 |
-| hospital_admin | ₹111 | ₹25 to ₹274 |
+| chatbot | ₹578 | ₹70 to ₹1,640 |
+| ecommerce | $8 | $0 to $28 |
+| hospital_admin | ₹44 | ₹8 to ₹109 |
 | voice_agent | ₹189 | ₹36 to ₹412 |
 
 **Reliability** for chatbot, at the expected share: p' against the share
@@ -204,10 +207,16 @@ actually wrong.
 
 | Predicted band | Mean predicted | Observed share wrong | Examples |
 |---|---|---|---|
-| 0.0 to 0.1 | 0.00 | 0.00 | 330 |
-| 0.2 to 0.3 | 0.24 | 1.00 | 2 |
-| 0.8 to 0.9 | 0.81 | 0.74 | 62 |
-| 0.9 to 1.0 | 1.00 | 1.00 | 206 |
+| 0.0 to 0.1 | 0.00 | 0.00 | 319 |
+| 0.1 to 0.2 | 0.13 | 0.44 | 18 |
+| 0.2 to 0.3 | 0.26 | 1.00 | 9 |
+| 0.3 to 0.4 | 0.36 | 1.00 | 12 |
+| 0.4 to 0.5 | 0.45 | 1.00 | 10 |
+| 0.5 to 0.6 | 0.54 | 0.19 | 6 |
+| 0.6 to 0.7 | 0.65 | 1.00 | 11 |
+| 0.7 to 0.8 | 0.75 | 1.00 | 19 |
+| 0.8 to 0.9 | 0.86 | 1.00 | 22 |
+| 0.9 to 1.0 | 0.98 | 1.00 | 174 |
 
 ## Monitoring the wrong share
 
@@ -215,27 +224,29 @@ The expected wrong share is an assumption, so each month the engine estimates it
 the replies it scored, by EM (Saerens, Latinne and Decaestecker 2002; with a calibrated
 classifier, as Alexandari, Kundaje and Shrikumar 2020 recommend): re-weight every
 reply's p_clean to the current estimate, take the mean, and repeat until it settles.
-Review shows the estimate next to the assumption and says so when they are more than 2
-points apart. On simulated traffic, against the share the simulator wrote:
+Each estimate has a 95% interval from the Fisher information of the mixture likelihood.
+Review shows the estimate and its interval next to the assumption, and warns only when
+the assumption lies more than 2 points outside the interval. On simulated traffic,
+against the share the simulator wrote:
 
-| Industry | Month | Replies the classifier read | Assumed | Estimated by EM | True share |
+| Industry | Month | Replies the classifier read | Assumed | Estimated by EM (95%) | True share |
 |---|---|---|---|---|---|
-| chatbot | 2026-09 | 13,398 | 4.5% | 8.8% | 4.4% |
-| chatbot | 2026-10 | 29,988 | 4.5% | 9.0% | 4.6% |
-| chatbot | 2026-11 | 28,590 | 4.5% | 9.0% | 4.6% |
-| chatbot | 2026-12 | 14,527 | 4.5% | 8.6% | 4.3% |
-| ecommerce | 2026-09 | 358 | 7.3% | 6.6% | 8.1% |
-| ecommerce | 2026-10 | 906 | 7.3% | 5.9% | 7.5% |
-| ecommerce | 2026-11 | 817 | 7.3% | 4.9% | 7.1% |
-| ecommerce | 2026-12 | 367 | 7.3% | 4.6% | 6.5% |
-| hospital_admin | 2026-09 | 1,472 | 1.2% | 0.9% | 1.0% |
-| hospital_admin | 2026-10 | 3,256 | 1.2% | 1.1% | 1.4% |
-| hospital_admin | 2026-11 | 2,981 | 1.2% | 0.8% | 1.1% |
-| hospital_admin | 2026-12 | 1,574 | 1.2% | 1.1% | 1.2% |
-| voice_agent | 2026-09 | 1,128 | 2.3% | 1.4% | 1.9% |
-| voice_agent | 2026-10 | 2,443 | 2.3% | 2.9% | 2.5% |
-| voice_agent | 2026-11 | 2,339 | 2.3% | 2.8% | 2.3% |
-| voice_agent | 2026-12 | 1,178 | 2.3% | 2.7% | 2.4% |
+| chatbot | 2026-09 | 13,398 | 4.5% | 7.7% (7.2% to 8.2%) | 4.4% |
+| chatbot | 2026-10 | 29,988 | 4.5% | 7.9% (7.6% to 8.3%) | 4.6% |
+| chatbot | 2026-11 | 28,590 | 4.5% | 7.9% (7.6% to 8.3%) | 4.6% |
+| chatbot | 2026-12 | 14,527 | 4.5% | 7.5% (7.0% to 7.9%) | 4.3% |
+| ecommerce | 2026-09 | 358 | 7.3% | 7.3% (4.4% to 10.3%) | 8.1% |
+| ecommerce | 2026-10 | 906 | 7.3% | 6.7% (4.9% to 8.6%) | 7.5% |
+| ecommerce | 2026-11 | 817 | 7.3% | 5.7% (3.9% to 7.4%) | 7.1% |
+| ecommerce | 2026-12 | 367 | 7.3% | 5.5% (2.9% to 8.1%) | 6.5% |
+| hospital_admin | 2026-09 | 1,472 | 1.2% | 1.0% (0.4% to 1.6%) | 1.0% |
+| hospital_admin | 2026-10 | 3,256 | 1.2% | 1.3% (0.9% to 1.7%) | 1.4% |
+| hospital_admin | 2026-11 | 2,981 | 1.2% | 1.0% (0.6% to 1.4%) | 1.1% |
+| hospital_admin | 2026-12 | 1,574 | 1.2% | 1.2% (0.6% to 1.8%) | 1.2% |
+| voice_agent | 2026-09 | 1,128 | 2.3% | 2.4% (1.1% to 3.8%) | 1.9% |
+| voice_agent | 2026-10 | 2,443 | 2.3% | 3.9% (2.8% to 4.9%) | 2.5% |
+| voice_agent | 2026-11 | 2,339 | 2.3% | 4.0% (2.9% to 5.1%) | 2.3% |
+| voice_agent | 2026-12 | 1,178 | 2.3% | 3.7% (2.3% to 5.2%) | 2.4% |
 
 ## The LLM judge
 
@@ -267,14 +278,17 @@ rules, loop detection and the classifier, against the outcome each recipe was wr
 to produce. The held-out transactions are those whose reply came from a test template,
 plus a stable quarter of those with no reply text. Its precision on wrong replies is
 checked against the test split's interval at the expected share: inside it, the
-correction from the corpus to traffic holds.
+correction from the corpus to traffic holds. Wrong calls are split by how they were made:
+automatically by the classifier (the part the check is about), as a leaning in the band
+that waits for the judge or a person, or by a rule. Traffic is already at its own share of
+wrong replies, so its precision needs no weights; its interval is Wilson's.
 
-| Industry | Held-out simulated transactions | Accuracy | Wrong: precision / recall (support) | Test split's precision interval | Inside |
-|---|---|---|---|---|---|
-| chatbot | 29,678 | 0.992 | 0.88 / 0.97 (1206) | 1.00 to 1.00 | no |
-| ecommerce | 422 | 0.986 | 1.00 / 0.78 (27) | 1.00 to 1.00 | yes |
-| hospital_admin | 1,820 | 0.997 | 1.00 / 0.76 (25) | 1.00 to 1.00 | yes |
-| voice_agent | 1,407 | 0.990 | 0.88 / 0.66 (32) | 1.00 to 1.00 | no |
+| Industry | Held-out transactions | Automatic wrong calls: right of calls | Precision (Wilson 95%) | Recall | Band leanings: right of calls | Rule-made: right of calls | Test split's exact interval | Inside |
+|---|---|---|---|---|---|---|---|---|
+| chatbot | 29,678 | 686 of 715 | 0.96 (0.94 to 0.97) | 0.57 | 9 of 22 | 437 of 437 | 0.67 to 1.00 | yes |
+| ecommerce | 422 | 22 of 22 | 1.00 (0.85 to 1.00) | 0.81 | 0 of 0 | 0 of 0 | 0.84 to 1.00 | yes |
+| hospital_admin | 1,820 | 21 of 22 | 0.95 (0.78 to 0.99) | 0.84 | 0 of 0 | 0 of 0 | 0.46 to 1.00 | yes |
+| voice_agent | 1,407 | 10 of 10 | 1.00 (0.72 to 1.00) | 0.31 | 16 of 21 | 0 of 0 | 0.33 to 1.00 | yes |
 
 ## Retraining from people's labels
 
@@ -291,9 +305,8 @@ the new version and hash.
   replace it, with the same splits and the same report.
 - The expected wrong share is an assumption per industry; the monitoring above is how
   it would be kept honest in production.
-- The review cost is one figure per industry. With the judge in front of the queue, a
-  person sees only the disagreements, so the true cost of the band is lower and the
-  thresholds are conservative.
+- The band's cost assumes a quarter of it reaches a person; the judge evaluation will
+  measure that share, and the next config versions should use it.
 
 ## Reproduce
 
@@ -305,4 +318,4 @@ uv run python scripts/evaluate_judge.py     # the judge on its sample, from the 
 uv run python scripts/ml_report.py          # this page
 ```
 
-Training took 773 seconds on a laptop.
+Training took 2979 seconds on a laptop.

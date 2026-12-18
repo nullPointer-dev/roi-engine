@@ -590,3 +590,28 @@ The shell's calls load on every page. Serving stored results never loads a model
 - **The EM estimate is uneven** (November): chatbot 9.0% against a true 4.6%; ecommerce 4.9% against a true 7.1%; hospital_admin 0.8% against a true 1.1%; voice_agent 2.8% against a true 2.3%. Chatbot's isotonic calibration makes it overestimate by about twice, so Review's warning would fire falsely there.
 
 Trade-off: the corrections make every figure honest at the traffic's share, and they expose that the chosen model and the test split are weaker than the old 50/50 figures suggested. The fixes are choices, listed in the report for Step 4.
+
+## Part B, step 4b: three bugs fixed, and the decisions
+
+**Bugs.**
+- **The noise correction clipped.** Undoing the noise after calibration mapped every calibrated p of 0.96 or more to p_clean = 1, so those replies had p' = 1.0 at any share. The calibrator now fits the noise inside its likelihood: P(noisy label wrong | s) = rho + (1 - 2 rho) sigmoid(a s + b), with a and b by maximum likelihood and a light penalty on the slope, and gives p_clean = sigmoid(a s + b), never clipped (Natarajan et al. 2013; Patrini et al. 2017). It is used for every industry; isotonic is gone, because its pure bins reach 0 and 1 the same way.
+- **The guard was judged at the share.** The text-only twin had to reach the lean threshold at the expected share, which at 4.5% takes odds of about 15 to 1. It now asks only which way the text points: an automatic wrong call needs the twin at 0.5 or more at the balanced prior, a success below 0.5.
+- **The check compared different things.** Traffic precision counted every final "wrong" (automatic calls, band leanings and rule-made ones) against an interval for automatic calls only. `evaluate.py` now splits them and checks the automatic part, with a Wilson interval; the test split's interval is exact (Clopper-Pearson for the true- and false-positive rates, carried to precision at the share), because a percentile bootstrap cannot move off 1.00 when no success is called wrong. Measured with the Step 4 model, its automatic calls were already right 99% of the time on chatbot (346 of 348, `docs/measurements/step4-automatic-calls-before.json`); its 0.88 came from band leanings.
+
+**Decisions.**
+- **Candidates are chosen at the expected share:** PR-AUC with each example weighted to its industry's share, the test's weights, with the one-SE rule kept. It chose `lr[A](C=1.0)`; the cross-encoder came out -0.0318 behind the best without it, within one standard error.
+- **The band is priced with the judge in front:** `band_cost` = the judge's price per item (0 on the free models) + 0.25 x `review_cost`, in chatbot v11, ecommerce v8, hospital_admin v6 and voice_agent v5. The 0.25 is an assumption until the new judge evaluation measures the share the judge passes on: the discarded run agreed with the classifier on about 77% of the band. `review_cost` stays a person's check. The same versions raise `judge.batch_size` to 15, so the 480 sample items take 32 requests and leave about 13 of a day's allowance for the band; a batch gets 600 output tokens per item, at least 8,192.
+- **The check is kept, fixed.** Review's headline is the precision of automatic wrong calls on held-out simulated traffic, which is already at the real share, with its Wilson interval and its source named; the test split's exact interval comes second. Review warns about the wrong share only when the EM estimate's interval misses the assumption by more than 2 points.
+
+**Before and after** (Step 4's model `3f06352` against this one; traffic at scale 1; `models/metrics.json`, `models/classifier_metrics.json`, and the measurement above):
+
+| Industry | Automatic wrong calls on traffic: precision (right of calls) | Recall | Band share (calibration) | Guard-blocked on the test split | EM estimate, November (95%) | True share |
+|---|---|---|---|---|---|---|
+| chatbot | 0.99 (346 of 348) to **0.96 (686 of 715)** | 0.29 to **0.57** | 0.0% to **5.5%** | 168 to **13** | 9.0% to **7.9% (7.6% to 8.3%)** | 4.6% |
+| ecommerce | 1.00 (21 of 21) to **1.00 (22 of 22)** | 0.78 to **0.81** | 8.2% to **10.0%** | 33 to **14** | 4.9% to **5.7% (3.9% to 7.4%)** | 7.1% |
+| hospital_admin | 1.00 (5 of 5) to **0.95 (21 of 22)** | 0.20 to **0.84** | 0.5% to **0.4%** | 191 to **27** | 0.8% to **1.0% (0.6% to 1.4%)** | 1.1% |
+| voice_agent | 1.00 (6 of 6) to **1.00 (10 of 10)** | 0.19 to **0.31** | 8.3% to **9.0%** | 117 to **1** | 2.8% to **4.0% (2.9% to 5.1%)** | 2.3% |
+
+- **Every industry's automatic precision is inside the test split's exact interval** now, and recall rose in all four, most where the guard had blocked most (hospital_admin, 0.20 to 0.84).
+- **The EM estimate is still biased for chatbot and voice_agent,** whose intervals exclude the true share; Review will warn falsely for chatbot. Removing the saturation was not enough, so the cause is elsewhere: EM assumes the replies' features given their label look the same in traffic as in the calibration corpus, and the demo's chatbot and voice replies differ from the corpus's (more turns, other behaviour). That is a finding to fix before the warning is trusted, not a reason to hide it.
+- `make train` took 2979 s this time against 773 s for Step 4's, for the same CPU work (6,660 against 6,889 CPU-seconds): the laptop gave it about 2 cores instead of 9.

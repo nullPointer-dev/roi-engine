@@ -91,30 +91,32 @@ def curve_table(rows: list[dict[str, Any]]) -> str:
 
 def calibration_table(cal: dict[str, Any], test: dict[str, Any]) -> str:
     out = [
-        "| Industry | Expected wrong share | Calibration | Isotonic minus Platt Brier (SE) | Success below | Wrong from | Leans wrong from | Band on calibration | Review cost |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Industry | Expected wrong share | Slope a, intercept b | Out-of-fold Brier, noisy labels | p_clean range | Success below | Wrong from | Leans wrong from | Band on calibration | Band cost (review cost) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, c in cal.items():
         cur = test.get(name, {}).get("currency", "")
-        hi = f2(c["hi"]) if c["automatic_wrong"] else "never"
+        hi = f3(c["hi"]) if c["automatic_wrong"] else "never"
+        lo_p, hi_p = c["p_clean_range"]
         out.append(
-            f"| {name} | {c['expected_wrong_share']:.1%} | {c['calibration']} | "
-            f"{c['isotonic_minus_platt']:+.4f} ({c['se']:.4f}) | {f3(c['lo'])} | {hi if hi == 'never' else f3(c['hi'])} | "
-            f"{f2(c['lean'])} | {c['band_share']:.1%} | {money(c['review_cost'], cur, small=True)} |"
+            f"| {name} | {c['expected_wrong_share']:.1%} | {c['a']:.2f}, {c['b']:.2f} | "
+            f"{f3(c['brier_oof_noisy'])} | {lo_p:.4f} to {hi_p:.4f} | {f3(c['lo'])} | {hi} | "
+            f"{f2(c['lean'])} | {c['band_share']:.1%} | {money(c['band_cost'], cur, small=True)} "
+            f"({money(c['review_cost'], cur, small=True)}) |"
         )
     return "\n".join(out)
 
 
 def results_table(test: dict[str, Any]) -> str:
     out = [
-        "| Industry | Examples (reply templates) | ROC-AUC | PR-AUC at the expected share | Precision of automatic wrong calls | Recall of wrong, automatic | Decided automatically |",
+        "| Industry | Examples (reply templates) | ROC-AUC | PR-AUC at the expected share | Precision of automatic wrong calls (exact interval) | Recall of wrong, automatic | Decided automatically |",
         "|---|---|---|---|---|---|---|",
     ]
     for name, t in test.items():
         i, c = t["intervals"], t["cascade"]
         out.append(
             f"| {name} | {t['examples']:,} ({t['templates']}) | {f3(t['roc_auc'])} ({ci(i['roc_auc'], f3)}) | "
-            f"{f3(t['pr_auc'])} ({ci(i['pr_auc'], f3)}) | {f2(c['precision_wrong'])} ({ci(i['precision_wrong'])}) | "
+            f"{f3(t['pr_auc'])} ({ci(i['pr_auc'], f3)}) | {f2(c['precision_wrong'])} ({ci(t['precision_wrong_exact']['interval'])}) | "
             f"{f2(c['recall_wrong'])} ({ci(i['recall_wrong'])}) | {pct(c['automatic'])} ({ci(i['automatic'], pct)}) |"
         )
     return "\n".join(out)
@@ -224,31 +226,34 @@ def judge_section(judge: dict[str, Any]) -> str:
 
 def chain_table(chain: dict[str, Any]) -> str:
     out = [
-        "| Industry | Held-out simulated transactions | Accuracy | Wrong: precision / recall (support) | Test split's precision interval | Inside |",
-        "|---|---|---|---|---|---|",
+        "| Industry | Held-out transactions | Automatic wrong calls: right of calls | Precision (Wilson 95%) | Recall | Band leanings: right of calls | Rule-made: right of calls | Test split's exact interval | Inside |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for name, m in chain.items():
-        w = m["per_class"]["wrong"]
         k = m.get("checks", {})
-        iv = k.get("test_interval_at_prior")
+        a = k.get("automatic", {})
+        b, r = k.get("band", {}), k.get("rule", {})
         out.append(
-            f"| {name} | {m['transactions']:,} | {f3(m['accuracy'])} | "
-            f"{f2(w['precision'])} / {f2(w['recall'])} ({w['support']}) | "
-            f"{ci(iv)} | {'yes' if k.get('inside') else 'no'} |"
+            f"| {name} | {m['transactions']:,} | {a.get('right', 0):,} of {a.get('calls', 0):,} | "
+            f"{f2(a.get('precision'))} ({ci(a.get('interval'))}) | {f2(a.get('recall'))} | "
+            f"{b.get('right', 0):,} of {b.get('calls', 0):,} | {r.get('right', 0):,} of {r.get('calls', 0):,} | "
+            f"{ci(k.get('test_interval_at_prior'))} | {'yes' if k.get('inside') else 'no'} |"
         )
     return "\n".join(out)
 
 
 def prior_table(chain: dict[str, Any]) -> str:
     out = [
-        "| Industry | Month | Replies the classifier read | Assumed | Estimated by EM | True share |",
+        "| Industry | Month | Replies the classifier read | Assumed | Estimated by EM (95%) | True share |",
         "|---|---|---|---|---|---|",
     ]
     for name, m in chain.items():
         for row in m.get("checks", {}).get("prior_by_month", []):
+            iv = row.get("interval")
+            rng = f" ({iv[0]:.1%} to {iv[1]:.1%})" if iv else ""
             out.append(
                 f"| {name} | {row['month']} | {row['replies']:,} | {row['assumed']:.1%} | "
-                f"{row['estimated']:.1%} | {row['true_share']:.1%} |"
+                f"{row['estimated']:.1%}{rng} | {row['true_share']:.1%} |"
             )
     return "\n".join(out)
 
@@ -369,9 +374,10 @@ pairs differs by at most {parity_gap} (`scripts/check_embedding_parity.py`).
 
 Every candidate (L2 logistic regression at three strengths and two regularised
 gradient-boosting settings, on each feature set, with behaviour rules as a reference)
-was scored on the **training split only**, by PR-AUC with wrong as the positive class,
-over {folds} folds: the training split drawn 3 times, each cut by the 5 template folds.
-The folds are the same for every candidate, so differences are paired.
+was scored on the **training split only**, by PR-AUC with wrong as the positive class
+at each industry's expected wrong share (every example weighted as the test weights
+it), over {folds} folds: the training split drawn 3 times, each cut by the 5 template
+folds. The folds are the same for every candidate, so differences are paired.
 
 The **one-standard-error rule** (Hastie, Tibshirani and Friedman, *The Elements of
 Statistical Learning*, section 7.10) takes the simplest candidate whose paired
@@ -385,10 +391,8 @@ The best by mean is `{best}`, and the rule chose **{chosen}**.
 
 {candidates}
 
-- **The matching features memorise.** Sets B, C and D fit their training folds far
-  better than they validate (the gap column); set A, with the cosine alone, barely
-  differs, and validates best.
-- **Weaker regularisation hurts** every rich feature set; set A is insensitive to it.
+The gap column is the training PR-AUC minus the validation PR-AUC: a large gap means
+a candidate fits the templates it has seen better than new ones.
 
 **Learning curve** (the chosen model, the first draw's folds, a growing share of
 training templates):
@@ -397,20 +401,19 @@ training templates):
 
 ## Calibration, the prior and thresholds
 
-**Calibration**, per industry on the calibration split: Platt scaling unless isotonic
-regression's out-of-fold Brier score is lower by more than one standard error (folds
-grouped by reply template, the error clustered by template). Platt has two parameters,
-isotonic a step for every distinct score, so isotonic must earn its place.
+**Calibration, with the label noise inside it.** The classifier learns from a balanced
+corpus with 4% of labels flipped, so a plain calibrator would learn the noisy label's
+probability, which can never pass 1 - 0.04, and undoing the noise afterwards maps a
+whole range of scores onto exactly 0 or 1. Instead, per industry on the calibration
+split, the calibrator models the noisy label directly: P(noisy label wrong | s) =
+rho + (1 - 2 rho) sigmoid(a s + b), with s the score's logit and a and b fitted by
+maximum likelihood (forward loss correction: Natarajan et al. 2013; Patrini et al.
+2017), with a light penalty on the slope. Its output, p_clean = sigmoid(a s + b), is the
+clean probability, and it approaches 0 and 1 without reaching them.
 
-**From the corpus to traffic.** The classifier learns from a balanced corpus with 4% of
-labels flipped, so its calibrated probability p is not the chance a reply in traffic is
-wrong. Two corrections, in order:
-1. **Undo the label noise.** With a share rho of labels flipped, p = rho + (1 - 2 rho)
-   p_clean, so p_clean = (p - rho) / (1 - 2 rho), clipped to [0, 1]. Without this even
-   the clearest wrong reply reads 0.96.
-2. **Shift to the expected wrong share** pi (`classification.ml.expected_wrong_share`, a
-   business assumption set from each simulation's mix): p' = pi p_clean / (pi p_clean +
-   (1 - pi)(1 - p_clean)) (Saerens, Latinne and Decaestecker 2002).
+**Shift to the expected wrong share** pi (`classification.ml.expected_wrong_share`, a
+business assumption set from each simulation's mix): p' = pi p_clean / (pi p_clean +
+(1 - pi)(1 - p_clean)) (Saerens, Latinne and Decaestecker 2002).
 
 p' is what the receipt, Review and the thresholds use. The text-only twin gets the same
 corrections.
@@ -419,7 +422,9 @@ corrections.
 its true labels (which play the part of an audited gold sample), with every example
 reweighted to pi (wrong ones by pi / 0.5, successes by (1 - pi) / 0.5). Calling a good
 reply wrong costs the swing between its value and the wrong penalty; missing a wrong
-one costs that plus the penalty; the band costs `review_cost`. Precision on automatic
+one costs that plus the penalty; the band costs `band_cost`: the judge's price per item
+plus the share it passes on to a person times `review_cost`. That share is set at 0.25
+until the judge evaluation measures it (DECISIONS.md, step 4b). Precision on automatic
 wrong calls must reach `min_precision` at pi too; if no threshold does, nothing is
 called wrong automatically. The search runs over the scores' quantiles, because at a
 low pi the useful thresholds crowd near 0. In the band the classifier **leans wrong**
@@ -428,7 +433,10 @@ when p' times the cost of a miss is at least (1 - p') times the cost of a false 
 {calibration}
 
 **Behaviour never decides alone.** A text-only twin of the model (no behaviour columns)
-must lean the same way for an automatic call. Otherwise the transaction goes to the band.
+must point the same way for an automatic call: at 0.5 or more for a wrong call, below
+0.5 for a success. It is read at the balanced prior, because the question is which way
+the text points, not how likely a wrong reply is in traffic. Otherwise the transaction
+goes to the band.
 
 ## Results on held-out templates, at the expected share
 
@@ -442,11 +450,11 @@ reply templates per industry the intervals are wide, and they say so.
 
 {confusion}
 
-A precision of 1.00 with an interval of 1.00 to 1.00 means no success in the test
-split was called wrong automatically: the thresholds at a low expected share only call
-replies wrong that are wrong beyond doubt. The cost of that caution is recall: at these
-shares, sending a doubtful reply to review usually costs more than the expected loss of
-missing it, so many wrong replies are called success.
+The precision interval is exact (Clopper-Pearson intervals for the true- and
+false-positive rates, carried to precision at the expected share), because a
+percentile bootstrap cannot move off 1.00 when no success is called wrong: with 300
+test successes and none called wrong, the false-positive rate could still be about 1%,
+which at a share of 1 to 7% wrong is a real loss of precision.
 
 **Money misattributed.** Each automatic mistake books a success's value as a penalty, or
 the reverse.
@@ -464,8 +472,10 @@ The expected wrong share is an assumption, so each month the engine estimates it
 the replies it scored, by EM (Saerens, Latinne and Decaestecker 2002; with a calibrated
 classifier, as Alexandari, Kundaje and Shrikumar 2020 recommend): re-weight every
 reply's p_clean to the current estimate, take the mean, and repeat until it settles.
-Review shows the estimate next to the assumption and says so when they are more than 2
-points apart. On simulated traffic, against the share the simulator wrote:
+Each estimate has a 95% interval from the Fisher information of the mixture likelihood.
+Review shows the estimate and its interval next to the assumption, and warns only when
+the assumption lies more than 2 points outside the interval. On simulated traffic,
+against the share the simulator wrote:
 
 {prior}
 
@@ -499,7 +509,10 @@ rules, loop detection and the classifier, against the outcome each recipe was wr
 to produce. The held-out transactions are those whose reply came from a test template,
 plus a stable quarter of those with no reply text. Its precision on wrong replies is
 checked against the test split's interval at the expected share: inside it, the
-correction from the corpus to traffic holds.
+correction from the corpus to traffic holds. Wrong calls are split by how they were made:
+automatically by the classifier (the part the check is about), as a leaning in the band
+that waits for the judge or a person, or by a rule. Traffic is already at its own share of
+wrong replies, so its precision needs no weights; its interval is Wilson's.
 
 {chain}
 
@@ -518,9 +531,8 @@ the new version and hash.
   replace it, with the same splits and the same report.
 - The expected wrong share is an assumption per industry; the monitoring above is how
   it would be kept honest in production.
-- The review cost is one figure per industry. With the judge in front of the queue, a
-  person sees only the disagreements, so the true cost of the band is lower and the
-  thresholds are conservative.
+- The band's cost assumes a quarter of it reaches a person; the judge evaluation will
+  measure that share, and the next config versions should use it.
 
 ## Reproduce
 

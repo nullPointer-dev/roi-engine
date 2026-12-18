@@ -39,14 +39,18 @@ def test_the_sample_is_full_batches_of_one_journey_from_the_frozen_split():
         for row in s["items"]:
             per_journey[row["journey"]] = per_journey.get(row["journey"], 0) + 1
         assert all(n % s["batch_size"] == 0 for n in per_journey.values())
-        assert sum(r["true_label"] == "wrong" for r in s["items"]) == 60
+        # each journey is split as evenly as its count allows between wrong and success
+        for journey, n in per_journey.items():
+            wrong = sum(r["true_label"] == "wrong" for r in s["items"] if r["journey"] == journey)
+            assert wrong in (n // 2, (n + 1) // 2)
 
 
 def test_cached_items_are_never_asked_again(models: Path):
     from judge_day import evaluation_batches
 
     before = evaluation_batches(ROOT / "configs", models, {})
-    assert sum(len(b.items) for b in before) == 480 and all(len(b.items) == 10 for b in before)
+    size = json.loads((models / "judge_sample.json").read_text())["chatbot"]["batch_size"]
+    assert sum(len(b.items) for b in before) == 480 and all(len(b.items) == size for b in before)
     assert all(len({b.policy}) == 1 for b in before)
     listed = before[0].models[0]
 
@@ -56,7 +60,9 @@ def test_cached_items_are_never_asked_again(models: Path):
     done = {it.key: by(listed) for it in before[0].items} | {before[5].items[0].key: by(listed)}
     unlisted = {before[7].items[0].key: by("some/router-pick:free")}  # asked again
     after = evaluation_batches(ROOT / "configs", models, done | unlisted)
-    assert sum(len(b.items) for b in after) == 480 - 11
+    # every item whose text is cached is skipped, duplicates of a cached text included
+    cached = sum(1 for b in before for it in b.items if it.key in done)
+    assert sum(len(b.items) for b in after) == 480 - cached and cached >= len(done)
     keys = {it.key for b in after for it in b.items}
     assert not keys & set(done) and set(unlisted) <= keys
 
@@ -69,7 +75,8 @@ def test_a_dry_run_needs_no_key_and_calls_nothing(
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.setattr(llm.LLMClient, "_request", lambda *a, **k: pytest.fail("network"))
     run("judge_day.py", "--models", str(models), "--dry-run", monkeypatch=monkeypatch)
-    assert "480 evaluation items in 48 batches" in capsys.readouterr().out
+    size = json.loads((models / "judge_sample.json").read_text())["chatbot"]["batch_size"]
+    assert f"480 evaluation items in {480 // size} batches" in capsys.readouterr().out
 
 
 def test_the_evaluation_runs_from_the_cache_alone(models: Path, monkeypatch: pytest.MonkeyPatch):
