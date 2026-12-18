@@ -590,6 +590,9 @@ class IndustryModel:
     """The corpus's label noise, undone before the prior is applied."""
     prior: float | None = None
     """The expected wrong share in traffic (`classification.ml.expected_wrong_share`)."""
+    twin_calibrator: Calibrator | None = None
+    """The text-only twin's own calibrator, fitted on the same pool: a reply the guard
+    sends to the band leans by the twin's p', as the classifier leans by its own."""
 
     def adjust(self, p: Any) -> Any:
         """Calibrated probability to p' in traffic. A noise-aware calibrator already
@@ -597,6 +600,11 @@ class IndustryModel:
         here, by clipping."""
         noise = 0.0 if self.calibrator.clean else self.noise
         return shift(p, noise, self.prior)
+
+    def twin_prime(self, raw: Any) -> Any:
+        """The twin's p' in traffic, or None when the model has no twin calibrator."""
+        tc = getattr(self, "twin_calibrator", None)  # older artefacts have none
+        return None if tc is None else shift(tc(raw), 0.0, self.prior)
 
 
 @dataclass(slots=True)
@@ -676,17 +684,21 @@ class ModelClassifier:
         )
         full, twin = self.model.raw(rows, self.encode)
         adjusted = np.zeros(len(keys))
-        twin_adjusted = np.zeros(len(keys))
+        twin_lean = np.full(len(keys), np.nan)
         for industry in {k[0] for k in keys}:  # one calibrator call per industry
             idx = np.array([i for i, k in enumerate(keys) if k[0] == industry])
             im = self.model.industries[industry]
             adjusted[idx] = im.adjust(im.calibrator(np.asarray(full)[idx]))
-            if twin is not None:  # the guard reads the twin at the balanced prior
-                twin_adjusted[idx] = np.asarray(twin)[idx]
+            if twin is not None:
+                tp = im.twin_prime(np.asarray(twin)[idx])
+                if tp is not None:
+                    twin_lean[idx] = tp
         for i, key in enumerate(keys):
             t = self.model.industries[key[0]].thresholds
-            text_p = None if twin is None else float(twin_adjusted[i])
-            self._cache[key] = self._prediction(float(adjusted[i]), text_p, t)
+            # the guard reads the twin's direction at the balanced prior (raw, 0.5)
+            text_p = None if twin is None else float(np.asarray(twin)[i])
+            lean_p = None if np.isnan(twin_lean[i]) else float(twin_lean[i])
+            self._cache[key] = self._prediction(float(adjusted[i]), text_p, t, lean_p)
 
     def predict(self, text: str, ctx: Mapping[str, Any]) -> Prediction | None:
         key = self._key(text, ctx)
@@ -696,12 +708,15 @@ class ModelClassifier:
             self.prepare([(text, ctx)])
         return self._cache[key]
 
-    def _prediction(self, p: float, text_p: float | None, t: Thresholds) -> Prediction:
+    def _prediction(
+        self, p: float, text_p: float | None, t: Thresholds, text_prime: float | None = None
+    ) -> Prediction:
         """`p` is p', the chance in traffic; `text_p` the text-only twin's probability at
-        the balanced prior. In the band the classifier leans by expected cost (t.lean),
-        not by 0.5. When the guard blocks an automatic call (behaviour pulled the score
-        across a threshold the text alone does not cross), it leans the way the text
-        points: behaviour never decides alone, and a leaning is booked in ROI."""
+        the balanced prior, and `text_prime` its calibrated p' in traffic. In the band the
+        classifier leans by expected cost (t.lean), not by 0.5. When the guard blocks an
+        automatic call (behaviour pulled the score across a threshold the text alone does
+        not cross), it leans the way the text alone leans, by the twin's p' against the
+        same t.lean: behaviour never decides alone, and a leaning is booked in ROI."""
         text_wrong = None if text_p is None else text_p >= 0.5
         wants_wrong = p >= t.hi and t.automatic_wrong
         blocked = (wants_wrong and text_wrong is False) or (p < t.lo and text_wrong is True)
@@ -710,8 +725,10 @@ class ModelClassifier:
         if blocked:
             assert text_p is not None
             assert text_wrong is not None
-            leans_wrong = text_wrong
-            text_side = text_p if leans_wrong else 1 - text_p
+            # the twin's own leaning at the share; at the balanced prior if uncalibrated
+            leans_wrong = text_wrong if text_prime is None else text_prime >= t.lean
+            q = text_p if text_prime is None else text_prime
+            text_side = q if leans_wrong else 1 - q
             which = "wrong" if leans_wrong else "a success"
             reason = (
                 f"{why}, but behaviour pulled it across; the text alone reads it as "

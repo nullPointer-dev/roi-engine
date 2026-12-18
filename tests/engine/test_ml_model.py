@@ -375,7 +375,9 @@ class Fixed:
         return np.array([self.scores[r] for r in rows.reply])
 
 
-def classifier(full: dict[str, float], text: dict[str, float]) -> ModelClassifier:
+def classifier(
+    full: dict[str, float], text: dict[str, float], twin_scale: float | None = None
+) -> ModelClassifier:
     from roi_engine.config.schema import MLFeatures
 
     class Same:  # an identity calibrator, giving clean probabilities
@@ -384,14 +386,22 @@ def classifier(full: dict[str, float], text: dict[str, float]) -> ModelClassifie
         def __call__(self, raw):
             return np.asarray(raw)
 
+    class Scaled(Same):  # a twin calibrator that shrinks the twin's probability
+        def __call__(self, raw):
+            return np.asarray(raw) * twin_scale
+
     identity = Same()
+    twin_cal = Scaled() if twin_scale is not None else None
     model = WrongModel(
         version="v-test",
         model=Fixed(full),  # type: ignore[arg-type]
         text_only=Fixed(text),  # type: ignore[arg-type]
         industries={
             "alpha": IndustryModel(
-                identity, Thresholds(0.3, 0.7, 0, 1, 0.2), MLFeatures(request="asked")
+                identity,
+                Thresholds(0.3, 0.7, 0, 1, 0.2),
+                MLFeatures(request="asked"),
+                twin_calibrator=twin_cal,  # type: ignore[arg-type]
             )
         },
         embedding=None,
@@ -426,6 +436,21 @@ def test_behaviour_alone_never_decides():
     assert "the text alone reads it as a success" in pushed.reason
     calmed = clf.predict("calmed by behaviour", ctx)
     assert calmed.outcome is Outcome.WRONG and calmed.decided is False
+    # with the twin calibrated, it leans by the twin's own p' against the same lean
+    # point: a text at 0.7 at the balanced prior may still be a likely success
+    calibrated = classifier(
+        full={"calmed by behaviour": 0.1, "pushed by behaviour": 0.9},
+        text={"calmed by behaviour": 0.7, "pushed by behaviour": 0.2},
+        twin_scale=0.8,
+    )
+    calmed2 = calibrated.predict("calmed by behaviour", ctx)  # twin p' 0.56 >= lean 0.5
+    assert calmed2.outcome is Outcome.WRONG and calmed2.decided is False
+    weak = classifier(
+        full={"calmed by behaviour": 0.1}, text={"calmed by behaviour": 0.7}, twin_scale=0.5
+    )
+    calmed3 = weak.predict("calmed by behaviour", ctx)  # twin p' 0.35 < 0.5: success
+    assert calmed3.outcome is Outcome.SUCCESS and calmed3.decided is False
+    assert calibrated.predict("pushed by behaviour", ctx).outcome is Outcome.SUCCESS
     assert clf.predict("clear ok", ctx).decided is True
     middle = clf.predict("middle", ctx)
     assert middle.decided is False and middle.p_wrong == 0.5
@@ -454,6 +479,8 @@ def test_decisions_need_the_text_only_twin_to_agree():
     lean = Thresholds(0.3, 0.7, 0, 1, 0, lean=0.4)
     assert leanings(p, twin, lean).tolist() == [1, 0, 0, 1, 1]
     assert leanings(p, None, lean).tolist() == [1, 1, 0, 0, 1]
+    # a calibrated twin leans by its p' at the share against the same lean point
+    assert leanings(p, twin, lean, twin * 0.3).tolist() == [1, 0, 0, 0, 1]
 
 
 def test_reliability_bins_and_bootstrap_interval():
@@ -525,6 +552,7 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     # cross-fitted: out-of-fold scores on the training templates join the calibration split
     n_train, n_cal = (sum(e.split == s for e in ex) for s in ("train", "calibration"))
     assert cal["pool"] == {"train": n_train, "calibration": n_cal}
+    assert cal["twin_a_b"] is not None  # the twin is calibrated on the same pool
     # the version names the learner and hashes what was fitted
     assert trained.model.version.startswith(chosen["kind"])
     assert trained.model.version == training.model_version(

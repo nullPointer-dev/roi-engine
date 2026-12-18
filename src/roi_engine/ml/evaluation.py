@@ -134,11 +134,12 @@ def decisions(p: Any, twin: Any | None, t: Thresholds) -> Any:
     return out
 
 
-def leanings(p: Any, twin: Any | None, t: Thresholds) -> Any:
+def leanings(p: Any, twin: Any | None, t: Thresholds, twin_prime: Any | None = None) -> Any:
     """1 where the classifier's outcome is wrong (an automatic call or a leaning in the
     band), else 0. In the band it leans by expected cost (`t.lean`), except when the
     guard blocked an automatic call: behaviour never decides alone, so it then leans the
-    way the text alone points."""
+    way the text alone leans, by the twin's p' in traffic (`twin_prime`) against the
+    same `t.lean` (by the twin's direction at the balanced prior if it has no p')."""
     import numpy as np
 
     p = np.asarray(p, dtype=float)
@@ -147,7 +148,8 @@ def leanings(p: Any, twin: Any | None, t: Thresholds) -> Any:
         return out
     text_wrong = np.asarray(twin, dtype=float) >= 0.5
     blocked = ((p >= t.hi) & t.automatic_wrong & ~text_wrong) | ((p < t.lo) & text_wrong)
-    out[blocked] = text_wrong[blocked].astype(int)
+    text_leans = text_wrong if twin_prime is None else np.asarray(twin_prime, dtype=float) >= t.lean
+    out[blocked] = text_leans[blocked].astype(int)
     return out
 
 

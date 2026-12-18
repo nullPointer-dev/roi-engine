@@ -307,7 +307,7 @@ def train(
     fit_seconds = time.perf_counter() - started
 
     # 4. per industry: cross-fitted calibration, the prior, and thresholds
-    pool_ex, pool_raw = _calibration_pool(best, draws[0], cal_ex, model, encode)
+    pool_ex, pool_raw, pool_twin = _calibration_pool(best, draws[0], cal_ex, model, twin, encode)
     per_industry: dict[str, IndustryModel] = {}
     cal_report: dict[str, Any] = {}
     for name in industries:
@@ -330,7 +330,13 @@ def train(
         )
         p_traffic = shift(oof, 0.0, prior)
         t = choose_thresholds(p_traffic, truth, cost, ml.min_precision, prior)
-        per_industry[name] = IndustryModel(calibrator, t, ml.features, noise, prior)
+        # the twin gets its own calibrator on the same pool, for its leaning in the band
+        twin_cal = (
+            fit_calibrator(pool_twin[idx], noisy.y, "noisy_platt", noise)
+            if pool_twin is not None
+            else None
+        )
+        per_industry[name] = IndustryModel(calibrator, t, ml.features, noise, prior, twin_cal)
         cal_report[name] = {
             "examples": len(ex),
             "pool": {
@@ -340,6 +346,7 @@ def train(
             "calibration": calibrator.method,
             "a": calibrator.fitted[0],
             "b": calibrator.fitted[1],
+            "twin_a_b": list(twin_cal.fitted) if twin_cal is not None else None,
             "brier_oof_noisy": float(np.mean((q - noisy.y) ** 2)),
             "p_clean_range": [float(np.min(oof)), float(np.max(oof))],
             "band_cost": band_cost_of(ml),
@@ -404,7 +411,13 @@ def model_version(best: Candidate, model: WrongModel) -> str:
         model.model.fitted,
         model.text_only.fitted if model.text_only is not None else None,
         {
-            n: (im.calibrator.method, im.calibrator.fitted, im.thresholds, im.prior)
+            n: (
+                im.calibrator.method,
+                im.calibrator.fitted,
+                im.thresholds,
+                im.prior,
+                im.twin_calibrator.fitted if im.twin_calibrator is not None else None,
+            )
             for n, im in sorted(model.industries.items())
         },
     )
@@ -417,30 +430,38 @@ def _calibration_pool(
     train: _Set,
     cal_ex: Sequence[Example],
     model: Candidate,
+    twin: Candidate | None,
     encode: Encoder | None,
-) -> tuple[list[Example], Any]:
-    """The examples and raw scores calibration fits on: each training example scored by
-    a copy of the chosen candidate fitted without its fold (the corpus's template folds,
-    so without its templates), and each calibration example by the final model."""
+) -> tuple[list[Example], Any, Any]:
+    """The examples and raw scores calibration fits on, for the model and its twin: each
+    training example scored by copies fitted without its fold (the corpus's template
+    folds, so without its templates), and each calibration example by the final ones."""
     import numpy as np
 
     folds = np.array([_fold_of(e, g) for e, g in zip(train.examples, train.groups, strict=True)])
     raw = np.zeros(len(train.examples))
+    twin_raw = np.zeros(len(train.examples))
     for k in range(FOLDS):
         held = np.flatnonzero(folds == k)
         fit = np.flatnonzero(folds != k)
         if not len(held):
             continue
+        rows_fit, rows_held = train.rows.take(fit.tolist()), train.rows.take(held.tolist())
         copy = Candidate(
             best.kind, dict(best.params), best.behaviour, list(best.industries), best.features
         )
-        copy.fit(train.rows.take(fit.tolist()), train.y[fit], encode)
-        raw[held] = copy.score(train.rows.take(held.tolist()), encode)
+        raw[held] = copy.fit(rows_fit, train.y[fit], encode).score(rows_held, encode)
+        if twin is not None:
+            text = best.text_only().fit(rows_fit, train.y[fit], encode)
+            twin_raw[held] = text.score(rows_held, encode)
     cal = _set(cal_ex)
-    return (
-        list(train.examples) + list(cal_ex),
-        np.concatenate([raw, np.asarray(model.score(cal.rows, encode), dtype=float)]),
+    pool_raw = np.concatenate([raw, np.asarray(model.score(cal.rows, encode), dtype=float)])
+    pool_twin = (
+        np.concatenate([twin_raw, np.asarray(twin.score(cal.rows, encode), dtype=float)])
+        if twin is not None
+        else None
     )
+    return list(train.examples) + list(cal_ex), pool_raw, pool_twin
 
 
 def evaluate_test(
@@ -470,6 +491,7 @@ def evaluate_test(
         p = np.asarray(im.adjust(im.calibrator(raw)), dtype=float)
         # the guard asks which way the text points, at the balanced prior: no shift
         twin_p = None if twin is None else np.asarray(twin, dtype=float)
+        twin_prime = None if twin is None else im.twin_prime(twin_p)
         t = im.thresholds
         d = decisions(p, twin_p, t)
         ml = configs[name].classification.ml
@@ -478,7 +500,7 @@ def evaluate_test(
         )
         y = data.y
         w = prior_weights(y, im.prior)
-        pred = leanings(p, twin_p, t)
+        pred = leanings(p, twin_p, t, twin_prime)
         guard_blocked = 0
         if twin_p is not None:
             plain = decisions(p, None, t)

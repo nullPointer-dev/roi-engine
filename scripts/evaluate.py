@@ -118,8 +118,8 @@ def checks(ind: Any, test: dict[str, Any], closed: dict[str, Any], models: Path)
     ]
     return {
         "em": {
-            "worst_gap": max(gaps) if gaps else None,
-            "misses": bool(gaps) and max(gaps) > DRIFT,
+            "worst_gap": float(max(gaps)) if gaps else None,
+            "misses": bool(gaps) and float(max(gaps)) > DRIFT,
         },
         "automatic": {
             "calls": calls,
