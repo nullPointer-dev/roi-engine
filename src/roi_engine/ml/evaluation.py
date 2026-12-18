@@ -15,20 +15,33 @@ from typing import Any
 from roi_engine.ml.model import Costs, Thresholds
 
 
-def pr_auc(y: Any, p: Any) -> float | None:
+def pr_auc(y: Any, p: Any, w: Any = None) -> float | None:
+    """Average precision, wrong as the positive class. With weights `w` (to a prior),
+    it is the PR-AUC at that prior: precision depends on how common wrong replies are."""
     import numpy as np
     from sklearn.metrics import average_precision_score
 
     y = np.asarray(y)
     if y.min() == y.max():
         return None
-    return float(average_precision_score(y, p))
+    return float(average_precision_score(y, p, sample_weight=w))
 
 
-def brier(y: Any, p: Any) -> float:
+def roc_auc(y: Any, p: Any) -> float | None:
+    """Does not depend on the prior, so it needs no weights."""
+    import numpy as np
+    from sklearn.metrics import roc_auc_score
+
+    y = np.asarray(y)
+    if y.min() == y.max():
+        return None
+    return float(roc_auc_score(y, p))
+
+
+def brier(y: Any, p: Any, w: Any = None) -> float:
     import numpy as np
 
-    return float(np.mean((np.asarray(p, dtype=float) - np.asarray(y)) ** 2))
+    return float(np.average((np.asarray(p, dtype=float) - np.asarray(y)) ** 2, weights=w))
 
 
 def per_class(y: Any, pred: Any) -> dict[str, Any]:
@@ -56,8 +69,9 @@ def per_class(y: Any, pred: Any) -> dict[str, Any]:
 
 
 def decisions(p: Any, twin: Any | None, t: Thresholds) -> Any:
-    """1 automatic wrong, 0 automatic success, -1 the band (judge or a person). The
-    text-only twin must lean the same way for an automatic call."""
+    """1 automatic wrong, 0 automatic success, -1 the band (judge or a person). `p` and
+    `twin` are both shifted to the prior; the text-only twin must lean the same way (by
+    the thresholds' expected-cost leaning) for an automatic call."""
     import numpy as np
 
     p = np.asarray(p, dtype=float)
@@ -66,43 +80,50 @@ def decisions(p: Any, twin: Any | None, t: Thresholds) -> Any:
         out[p >= t.hi] = 1
         out[p < t.lo] = 0
         return out
-    text_wrong = np.asarray(twin, dtype=float) >= 0.5
+    text_wrong = np.asarray(twin, dtype=float) >= t.lean
     out[(p >= t.hi) & text_wrong] = 1
     out[(p < t.lo) & ~text_wrong] = 0
     return out
 
 
-def cascade(y: Any, d: Any, costs: Costs) -> dict[str, Any]:
+def cascade(y: Any, d: Any, costs: Costs, w: Any = None) -> dict[str, Any]:
     """What the automatic calls get right and wrong, and the money their mistakes
-    misattribute (each mistake swaps a success's value for a penalty or back)."""
+    misattribute (each mistake swaps a success's value for a penalty or back). With
+    weights `w`, every share and the money per 1,000 are at the weights' prior."""
     import numpy as np
 
     y, d = np.asarray(y), np.asarray(d)
+    w = np.ones(len(y)) if w is None else np.asarray(w, dtype=float)
+    total = float(w.sum())
     auto = d >= 0
     called_wrong = d == 1
-    tp = int((called_wrong & (y == 1)).sum())
-    precision = tp / int(called_wrong.sum()) if called_wrong.any() else None
-    recall = tp / int((y == 1).sum()) if (y == 1).any() else None
+
+    def share(mask: Any, of: Any) -> float | None:
+        base = float(w[of].sum())
+        return float(w[mask & of].sum()) / base if base > 0 else None
+
     mistakes = auto & (d != y)
-    misattributed = float(np.asarray(costs.false_wrong)[mistakes].sum())
+    misattributed = float((np.asarray(costs.false_wrong) * w)[mistakes].sum())
     n = len(y)
     return {
         "transactions": n,
-        "automatic": float(auto.mean()) if n else 0.0,
-        "band": float((d == -1).mean()) if n else 0.0,
-        "auto_accuracy": float((d[auto] == y[auto]).mean()) if auto.any() else None,
-        "precision_wrong": precision,
-        "recall_wrong": recall,
+        "automatic": float(w[auto].sum()) / total if total else 0.0,
+        "band": float(w[d == -1].sum()) / total if total else 0.0,
+        "auto_accuracy": share(d == y, auto),
+        "precision_wrong": share(y == 1, called_wrong),
+        "recall_wrong": share(called_wrong, y == 1),
         "misattributed": misattributed,
-        "misattributed_per_1000": misattributed / n * 1000 if n else 0.0,
+        "misattributed_per_1000": misattributed / total * 1000 if total else 0.0,
     }
 
 
-def reliability(y: Any, p: Any, bins: int = 10) -> list[dict[str, float]]:
-    """Mean predicted probability against the observed share wrong, per bin."""
+def reliability(y: Any, p: Any, bins: int = 10, w: Any = None) -> list[dict[str, float]]:
+    """Mean predicted probability against the observed share wrong, per bin (weighted
+    to a prior when `w` is given)."""
     import numpy as np
 
     y, p = np.asarray(y), np.asarray(p, dtype=float)
+    w = np.ones(len(y)) if w is None else np.asarray(w, dtype=float)
     edges = np.round(np.linspace(0, 1, bins + 1), 4)
     out = []
     for lo, hi in itertools.pairwise(edges):
@@ -112,8 +133,8 @@ def reliability(y: Any, p: Any, bins: int = 10) -> list[dict[str, float]]:
                 {
                     "lo": float(lo),
                     "hi": float(hi),
-                    "predicted": float(p[inside].mean()),
-                    "observed": float(y[inside].mean()),
+                    "predicted": float(np.average(p[inside], weights=w[inside])),
+                    "observed": float(np.average(y[inside], weights=w[inside])),
                     "n": int(inside.sum()),
                 }
             )

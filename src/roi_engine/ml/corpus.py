@@ -163,11 +163,19 @@ def pairs(cfg: IndustryConfig) -> list[_Pair]:
 
 
 def generate(
-    industry: str, cfg: IndustryConfig, cc: CompiledConfig, *, seed: int = 11
+    industry: str,
+    cfg: IndustryConfig,
+    cc: CompiledConfig,
+    *,
+    seed: int = 11,
+    train_seed: int | None = None,
+    splits: Sequence[str] = SPLITS,
 ) -> list[Example]:
     """The class-balanced corpus for one industry (empty if it has no labelled recipes):
     a fixed number of examples per split, and per fold within training, each drawn
-    from its own random stream."""
+    from its own random stream. `train_seed` draws the training split again (for
+    repeated cross-validation) and leaves calibration and test as they are; `splits`
+    limits which splits are drawn."""
     sim = cfg.simulation
     spec = cfg.classification.ml.corpus
     options = pairs(cfg)
@@ -176,12 +184,15 @@ def generate(
     aligned = aligned_answers(sim, cfg.signals.ml_text)
     out: list[Example] = []
     for split, share in zip(SPLITS, SHARES, strict=True):
+        if split not in splits:
+            continue
         count = round(spec.size * share / 100)
         if split == "train":
             for fold in range(FOLDS):
                 n = count // FOLDS + (1 if fold < count % FOLDS else 0)
                 where = _templates_in(industry, sim.texts, split, aligned, fold)
-                stream = f"{seed}:{industry}:{split}:{fold}"
+                draw = seed if train_seed is None else train_seed
+                stream = f"{draw}:{industry}:{split}:{fold}"
                 out += _draw(industry, cfg, cc, options, aligned, where, split, fold, n, stream)
         else:
             where = _templates_in(industry, sim.texts, split, aligned)

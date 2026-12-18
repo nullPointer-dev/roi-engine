@@ -89,9 +89,26 @@ def make_rows(items: Sequence[tuple[str, str | None, str, Mapping[str, float]]])
     )
 
 
+FEATURE_SETS = ("A", "B", "D", "C")
+"""Feature sets, simplest first:
+- A: cosine of the request and reply embeddings, behaviour, industry;
+- B: A plus |u - v| and u * v, the matching features of InferSent (Conneau et al. 2017);
+- D: B plus a cross-encoder's relevance score for the pair;
+- C: B plus the raw embeddings u and v."""
+
+CrossScorer = Callable[[list[tuple[str, str]]], Any]
+"""(request, reply) pairs in, one relevance score each out."""
+
+
 def embedding_matrix(
-    rows: Rows, encode: Encoder, industries: Sequence[str], behaviour: bool = True
+    rows: Rows,
+    encode: Encoder,
+    industries: Sequence[str],
+    behaviour: bool = True,
+    features: str = "C",
 ) -> Any:
+    """The feature matrix for one feature set. A cross-encoder (set D) is read from the
+    encoder's `cross` attribute, so one object carries every scorer a model needs."""
     import numpy as np
 
     # Normalised as loop detection normalises turns, so a request's vector comes from
@@ -102,10 +119,51 @@ def embedding_matrix(
     req[empty] = 0.0
     cos = (req * rep).sum(axis=1, keepdims=True)
     onehot = np.array([[float(i == name) for name in industries] for i in rows.industry])
-    parts = [req, rep, cos, onehot.reshape(len(rows), len(industries))]
+    parts = [cos, onehot.reshape(len(rows), len(industries))]
     if behaviour:
         parts.append(rows.behaviour)
+    if features in ("B", "C", "D"):
+        parts += [np.abs(req - rep), req * rep]
+    if features == "C":
+        parts += [req, rep]
+    if features == "D":
+        cross: CrossScorer | None = getattr(encode, "cross", None)
+        if cross is None:
+            raise ValueError("feature set D needs a cross-encoder")
+        scores = np.asarray(cross(list(zip(rows.request, rows.reply, strict=True))), dtype=float)
+        scores[empty] = 0.0
+        parts.append(scores.reshape(-1, 1))
     return np.hstack(parts)
+
+
+class Scorers:
+    """The text encoder a model reads, callable like an Encoder, and, when a model's
+    features need one (set D), a cross-encoder as `.cross`. The cross-encoder loads on
+    first use and caches its scores by pair, as the encoder caches vectors by text."""
+
+    def __init__(self, encode: Encoder, cross_model: str | None = None) -> None:
+        self.encode = encode
+        self.cross_model = cross_model
+        self._model: Any = None
+        self._scores: dict[tuple[str, str], float] = {}
+        if cross_model is not None:
+            self.cross = self._cross
+
+    def __call__(self, texts: list[str]) -> Any:
+        return self.encode(texts)
+
+    def _cross(self, pairs: list[tuple[str, str]]) -> Any:
+        import numpy as np
+
+        todo = list(dict.fromkeys(p for p in pairs if p not in self._scores and p[0]))
+        if todo:
+            if self._model is None:
+                from fastembed.rerank.cross_encoder import TextCrossEncoder
+
+                self._model = TextCrossEncoder(str(self.cross_model))
+            got = self._model.rerank_pairs([(normalise(q), normalise(r)) for q, r in todo])
+            self._scores.update(zip(todo, (float(x) for x in got), strict=True))
+        return np.array([self._scores.get(p, 0.0) for p in pairs], dtype=float)
 
 
 # ---------------------------------------------------------------- candidates
@@ -113,21 +171,41 @@ def embedding_matrix(
 
 @dataclass(slots=True)
 class Candidate:
-    """One model family with fixed hyperparameters."""
+    """One learner on one feature set with fixed hyperparameters."""
 
-    kind: str
+    kind: str  # rules_only | lr | gbm
     params: dict[str, Any] = field(default_factory=dict)
     behaviour: bool = True
     industries: list[str] = field(default_factory=list)
+    features: str = "C"
     fitted: Any = None
 
     @property
     def name(self) -> str:
+        if self.kind == "rules_only":
+            return self.kind
         extra = ", ".join(f"{k}={v}" for k, v in sorted(self.params.items()))
-        return f"{self.kind}({extra})" if extra else self.kind
+        return f"{self.kind}[{self.features}]({extra})"
+
+    @property
+    def needs_cross(self) -> bool:
+        return self.kind != "rules_only" and self.features == "D"
+
+    def simplicity(self) -> tuple[Any, ...]:
+        """Sort key, simplest first, for the one-standard-error rule: feature set
+        A < B < D < C, logistic regression before boosting, then stronger regularisation
+        (smaller C), fewer leaves and fewer iterations."""
+        if self.kind == "rules_only":
+            return (-1,)
+        learner = 0 if self.kind == "lr" else 1
+        if self.kind == "lr":
+            knobs: tuple[float, ...] = (self.params.get("C", 1.0),)
+        else:
+            knobs = (self.params.get("max_leaf_nodes", 31), self.params.get("max_iter", 100))
+        return (FEATURE_SETS.index(self.features), learner, *knobs)
 
     def text_only(self) -> Candidate:
-        return Candidate(self.kind, dict(self.params), False, list(self.industries))
+        return Candidate(self.kind, dict(self.params), False, list(self.industries), self.features)
 
     def fit(self, rows: Rows, y: Sequence[int], encode: Encoder | None) -> Candidate:
         if self.kind == "rules_only":
@@ -145,29 +223,16 @@ class Candidate:
         return self.fitted.predict_proba(self._x(rows, encode))[:, 1]
 
     def _x(self, rows: Rows, encode: Encoder | None) -> Any:
-        if self.kind == "tfidf_lr":
-            return [
-                f"{i} | {q} | {r}"
-                for i, q, r in zip(rows.industry, rows.request, rows.reply, strict=True)
-            ]
         assert encode is not None, "embedding features need an encoder"
-        return embedding_matrix(rows, encode, self.industries, self.behaviour)
+        return embedding_matrix(rows, encode, self.industries, self.behaviour, self.features)
 
     def _estimator(self) -> Any:
         from sklearn.ensemble import HistGradientBoostingClassifier
-        from sklearn.feature_extraction.text import TfidfVectorizer
         from sklearn.linear_model import LogisticRegression
         from sklearn.pipeline import make_pipeline
         from sklearn.preprocessing import StandardScaler
 
-        from roi_engine.ml.text import clean
-
-        if self.kind == "tfidf_lr":
-            return make_pipeline(
-                TfidfVectorizer(preprocessor=clean, ngram_range=(1, 2), sublinear_tf=True),
-                LogisticRegression(alpha=1 / self.params.get("C", 1.0), max_iter=3000),
-            )
-        if self.kind == "embedding_lr":
+        if self.kind == "lr":
             return make_pipeline(
                 StandardScaler(),
                 LogisticRegression(alpha=1 / self.params.get("C", 0.1), max_iter=3000),
@@ -175,39 +240,42 @@ class Candidate:
         if self.kind == "gbm":
             return HistGradientBoostingClassifier(
                 learning_rate=self.params.get("learning_rate", 0.1),
-                max_leaf_nodes=self.params.get("max_leaf_nodes", 31),
-                min_samples_leaf=self.params.get("min_samples_leaf", 20),
-                l2_regularization=self.params.get("l2_regularization", 0.0),
-                max_iter=self.params.get("max_iter", 150),
+                max_leaf_nodes=self.params.get("max_leaf_nodes", 7),
+                min_samples_leaf=self.params.get("min_samples_leaf", 50),
+                l2_regularization=self.params.get("l2_regularization", 1.0),
+                max_iter=self.params.get("max_iter", 100),
+                early_stopping=False,
                 random_state=0,
             )
         raise ValueError(f"unknown candidate {self.kind!r}")
 
 
-def candidates(industries: Sequence[str]) -> list[Candidate]:
-    """The model families and the hyperparameters cross-validation chooses between."""
+def candidates(
+    industries: Sequence[str], feature_sets: Sequence[str] = FEATURE_SETS
+) -> list[Candidate]:
+    """Every learner on every feature set, plus behaviour rules as a reference that is
+    never chosen. Small on purpose: three L2 strengths for logistic regression, two
+    regularised boosting settings, so `make train` stays near a quarter of an hour."""
     ind = list(industries)
-    return [
-        Candidate("rules_only", industries=ind),
-        *[Candidate("tfidf_lr", {"C": c}, industries=ind) for c in (0.3, 1.0, 3.0)],
-        *[
-            Candidate("embedding_lr", {"C": c}, industries=ind)
-            for c in (0.001, 0.003, 0.01, 0.03, 0.1)
-        ],
-        *[
+    out = [Candidate("rules_only", industries=ind)]
+    for fs in feature_sets:
+        out += [Candidate("lr", {"C": c}, industries=ind, features=fs) for c in (0.01, 0.1, 1.0)]
+        out += [
             Candidate(
                 "gbm",
                 {
-                    "learning_rate": 0.1,
-                    "max_leaf_nodes": n,
-                    "min_samples_leaf": m,
-                    "l2_regularization": l2,
+                    "learning_rate": lr,
+                    "max_leaf_nodes": leaves,
+                    "max_iter": iters,
+                    "min_samples_leaf": 50,
+                    "l2_regularization": 1.0,
                 },
                 industries=ind,
+                features=fs,
             )
-            for n, m, l2 in ((15, 20, 0.0), (31, 20, 0.0), (7, 50, 1.0), (15, 50, 1.0))
-        ],
-    ]
+            for leaves, iters, lr in ((7, 100, 0.1), (15, 200, 0.05))
+        ]
+    return out
 
 
 # ---------------------------------------------------------------- calibration
@@ -247,30 +315,81 @@ def fit_calibrator(raw: Any, y: Any, method: str) -> Calibrator:
     )
 
 
-def out_of_fold(raw: Any, y: Any, method: str, folds: int = 5, seed: int = 0) -> Any:
-    """Calibrated scores where each is predicted by a calibrator that never saw it."""
+def out_of_fold(raw: Any, y: Any, method: str, groups: Sequence[str], folds: int = 5) -> Any:
+    """Calibrated scores where each is predicted by a calibrator fitted without any
+    example of its template (folds grouped by reply template)."""
     import numpy as np
-    from sklearn.model_selection import StratifiedKFold
+    from sklearn.model_selection import GroupKFold
 
     raw, y = np.asarray(raw, dtype=float), np.asarray(y)
     out = np.zeros(len(raw))
-    k = max(2, min(folds, int(np.bincount(y).min())))
-    for train, held in StratifiedKFold(k, shuffle=True, random_state=seed).split(raw, y):
+    k = max(2, min(folds, len(set(groups))))
+    for train, held in GroupKFold(k).split(raw, y, list(groups)):
         out[held] = fit_calibrator(raw[train], y[train], method)(raw[held])
     return out
 
 
-def choose_calibration(raw: Any, y: Any) -> tuple[str, dict[str, float], Any]:
-    """isotonic or platt by out-of-fold Brier score: (method, Brier of each, its scores)."""
+def choose_calibration(raw: Any, y: Any, groups: Sequence[str]) -> tuple[str, dict[str, Any], Any]:
+    """Platt unless isotonic's out-of-fold Brier score is lower by more than one
+    standard error of the paired difference: Platt has two parameters and isotonic a
+    step for every distinct score, so isotonic must earn its place.
+    Returns (method, report, the chosen method's out-of-fold scores)."""
     import numpy as np
 
-    briers: dict[str, float] = {}
-    scores: dict[str, Any] = {}
-    for method in ("isotonic", "platt"):
-        scores[method] = out_of_fold(raw, y, method)
-        briers[method] = float(np.mean((scores[method] - np.asarray(y)) ** 2))
-    best = min(briers, key=lambda m: briers[m])
-    return best, briers, scores[best]
+    y = np.asarray(y)
+    scores = {m: out_of_fold(raw, y, m, groups) for m in ("isotonic", "platt")}
+    sq = {m: (scores[m] - y) ** 2 for m in scores}
+    # per template, so the standard error respects the clusters the folds were cut by
+    keys = sorted(set(groups))
+    g = np.array([keys.index(k) for k in groups])
+    per = np.array(
+        [(sq["isotonic"][g == i] - sq["platt"][g == i]).mean() for i in range(len(keys))]
+    )
+    diff = float(np.mean(sq["isotonic"] - sq["platt"]))
+    se = float(per.std(ddof=1) / np.sqrt(len(per))) if len(per) > 1 else 0.0
+    method = "isotonic" if diff < -se else "platt"
+    report = {
+        "brier_oof": {m: float(np.mean(v)) for m, v in sq.items()},
+        "isotonic_minus_platt": diff,
+        "se": se,
+    }
+    return method, report, scores[method]
+
+
+# ---------------------------------------------------------------- the prior
+
+
+def shift(p: Any, noise: float, prior: float | None) -> Any:
+    """From the classifier's calibrated probability to the probability in traffic.
+
+    1. Undo symmetric label noise: the calibrator learned labels with a share `noise`
+       flipped, so even a certain case reads as 1 - noise. With p = noise + (1 - 2
+       noise) p_clean, p_clean = (p - noise) / (1 - 2 noise), clipped to [0, 1].
+    2. Move from the balanced training prior (0.5) to `prior`, the expected share of
+       wrong replies (Saerens, Latinne and Decaestecker 2002):
+       p' = prior p_clean / (prior p_clean + (1 - prior)(1 - p_clean)).
+    Without a prior only the noise is undone."""
+    import numpy as np
+
+    p = np.asarray(p, dtype=float)
+    clean = np.clip((p - noise) / (1 - 2 * noise), 0.0, 1.0) if noise > 0 else p
+    if prior is None:
+        return clean
+    num = prior * clean
+    den = num + (1 - prior) * (1 - clean)
+    return np.where(den > 0, num / np.where(den > 0, den, 1.0), 0.0)
+
+
+def unshift(p: Any, prior: float | None) -> Any:
+    """The inverse of the prior step: p_clean from p' (for monitoring the prior)."""
+    import numpy as np
+
+    p = np.asarray(p, dtype=float)
+    if prior is None:
+        return p
+    num = p * (1 - prior)
+    den = num + (1 - p) * prior
+    return np.where(den > 0, num / np.where(den > 0, den, 1.0), 0.0)
 
 
 # ---------------------------------------------------------------- thresholds
@@ -295,46 +414,102 @@ def costs_of(value_success: Any, value_wrong: Any, review_cost: float) -> Costs:
     )
 
 
+NO_AUTOMATIC_WRONG = 1.000001
+"""`hi` when no threshold reaches the minimum precision: nothing is called wrong
+automatically, and every reply that leans wrong goes to the judge or a person."""
+
+
 @dataclass(slots=True, frozen=True)
 class Thresholds:
     lo: float
     hi: float
     expected_cost: float
-    """Per transaction, on the calibration split."""
+    """Per transaction at the expected wrong share, on the calibration split."""
     precision_wrong: float | None
     band_share: float
+    lean: float = 0.5
+    """In the band, the classifier leans wrong from here: where p' times the cost of a
+    missed wrong reply equals (1 - p') times the cost of a false wrong call."""
+
+    @property
+    def automatic_wrong(self) -> bool:
+        return self.hi < NO_AUTOMATIC_WRONG
+
+
+def lean_of(costs: Costs) -> float:
+    """p' at which leaning wrong and leaning success cost the same on average."""
+    import numpy as np
+
+    c_false = float(np.mean(costs.false_wrong))
+    c_missed = float(np.mean(costs.missed_wrong))
+    return c_false / (c_false + c_missed) if c_false + c_missed > 0 else 0.5
+
+
+def prior_weights(y: Any, prior: float | None) -> Any:
+    """Importance weights that turn a sample's mix of wrong and success into the
+    expected share: wrong examples times prior / share, the rest times
+    (1 - prior) / (1 - share)."""
+    import numpy as np
+
+    y = np.asarray(y)
+    if prior is None:
+        return np.ones(len(y))
+    share = float(y.mean())
+    return np.where(y == 1, prior / share, (1 - prior) / (1 - share))
 
 
 def choose_thresholds(
-    p: Any, y: Any, costs: Costs, min_precision: float, grid: int = 101
+    p: Any,
+    y: Any,
+    costs: Costs,
+    min_precision: float,
+    prior: float | None = None,
+    quantiles: int = 200,
 ) -> Thresholds:
-    """(lo, hi) minimising expected cost, with precision on automatic wrong calls of at
-    least `min_precision`. Ties go to the narrower band."""
+    """(lo, hi) minimising expected cost at the expected wrong share, with precision on
+    automatic wrong calls of at least `min_precision`, measured at that share too.
+
+    `p` are out-of-fold probabilities already shifted to the prior, and `y` the labels
+    of an audited sample (the corpus's true labels play that part). Examples are
+    reweighted to the prior. The search runs over the scores' quantiles, not an even
+    grid, because at a low prior the useful thresholds crowd near 0 and 1. If no
+    threshold reaches the precision, nothing is called wrong automatically. Ties go to
+    the narrower band."""
     import numpy as np
 
     p, y = np.asarray(p, dtype=float), np.asarray(y)
-    steps = np.round(np.linspace(0.0, 1.0, grid), 4)
+    w = prior_weights(y, prior)
+    total_w = float(w.sum())
+    grid = np.unique(np.quantile(p, np.linspace(0.0, 1.0, quantiles + 1)))
+    his = [*grid.tolist(), NO_AUTOMATIC_WRONG]
+    los = [0.0, *grid.tolist(), NO_AUTOMATIC_WRONG]
+    fw = np.asarray(costs.false_wrong) * w
+    mw = np.asarray(costs.missed_wrong) * w
     best: Thresholds | None = None
-    for hi in steps:
+    for hi in his:
         auto_wrong = p >= hi
-        n_wrong = int(auto_wrong.sum())
-        precision = float(y[auto_wrong].mean()) if n_wrong else None
+        called = float(w[auto_wrong].sum())
+        precision = float(w[auto_wrong & (y == 1)].sum() / called) if called > 0 else None
         if precision is not None and precision < min_precision:
             continue
-        fp = float(costs.false_wrong[auto_wrong & (y == 0)].sum())
-        for lo in steps[steps <= hi]:
+        fp = float(fw[auto_wrong & (y == 0)].sum())
+        for lo in los:
+            if lo > hi:
+                break
             auto_ok = p < lo
-            fn = float(costs.missed_wrong[auto_ok & (y == 1)].sum())
+            fn = float(mw[auto_ok & (y == 1)].sum())
             band = (~auto_wrong) & (~auto_ok)
-            total = (fp + fn + costs.band * float(band.sum())) / len(p)
-            candidate = Thresholds(float(lo), float(hi), total, precision, float(band.mean()))
+            band_w = float(w[band].sum())
+            total = (fp + fn + costs.band * band_w) / total_w
             if (
                 best is None
                 or total < best.expected_cost - 1e-12
                 or (abs(total - best.expected_cost) <= 1e-12 and hi - lo < best.hi - best.lo)
             ):
-                best = candidate
-    assert best is not None  # hi = 1.0 with no automatic wrong calls is always allowed
+                best = Thresholds(
+                    float(lo), float(hi), total, precision, band_w / total_w, lean_of(costs)
+                )
+    assert best is not None  # no automatic wrong calls is always allowed
     return best
 
 
@@ -347,6 +522,14 @@ class IndustryModel:
     thresholds: Thresholds
     features: MLFeatures
     """The signal names the corpus was built from, read the same way at scoring time."""
+    noise: float = 0.0
+    """The corpus's label noise, undone before the prior is applied."""
+    prior: float | None = None
+    """The expected wrong share in traffic (`classification.ml.expected_wrong_share`)."""
+
+    def adjust(self, p: Any) -> Any:
+        """Calibrated (balanced, noisy) probability to p' in traffic."""
+        return shift(p, self.noise, self.prior)
 
 
 @dataclass(slots=True)
@@ -356,7 +539,9 @@ class WrongModel:
     text_only: Candidate | None
     industries: dict[str, IndustryModel]
     embedding: str | None
-    """The embedding model the features need, or None (TF-IDF, rules)."""
+    """The embedding model the features need, or None (rules)."""
+    cross: str | None = None
+    """The cross-encoder the features need (feature set D), or None."""
 
     def raw(self, rows: Rows, encode: Encoder | None) -> tuple[Any, Any]:
         """(uncalibrated score, text-only twin's score or None)."""
@@ -423,16 +608,18 @@ class ModelClassifier:
             [(k[0], k[1], k[2], dict(zip(BEHAVIOURS, k[3:], strict=True))) for k in keys]
         )
         full, twin = self.model.raw(rows, self.encode)
-        calibrated = np.zeros(len(keys))
+        adjusted = np.zeros(len(keys))
+        twin_adjusted = np.zeros(len(keys))
         for industry in {k[0] for k in keys}:  # one calibrator call per industry
             idx = np.array([i for i, k in enumerate(keys) if k[0] == industry])
-            calibrated[idx] = self.model.industries[industry].calibrator(np.asarray(full)[idx])
+            im = self.model.industries[industry]
+            adjusted[idx] = im.adjust(im.calibrator(np.asarray(full)[idx]))
+            if twin is not None:
+                twin_adjusted[idx] = im.adjust(np.asarray(twin)[idx])
         for i, key in enumerate(keys):
-            im = self.model.industries[key[0]]
-            text_leans_wrong = None if twin is None else bool(twin[i] >= 0.5)
-            self._cache[key] = self._prediction(
-                float(calibrated[i]), text_leans_wrong, im.thresholds
-            )
+            t = self.model.industries[key[0]].thresholds
+            text_leans_wrong = None if twin is None else bool(twin_adjusted[i] >= t.lean)
+            self._cache[key] = self._prediction(float(adjusted[i]), text_leans_wrong, t)
 
     def predict(self, text: str, ctx: Mapping[str, Any]) -> Prediction | None:
         key = self._key(text, ctx)
@@ -443,20 +630,23 @@ class ModelClassifier:
         return self._cache[key]
 
     def _prediction(self, p: float, text_wrong: bool | None, t: Thresholds) -> Prediction:
-        leans_wrong = p >= 0.5
+        """`p` is p', the chance in traffic. In the band the classifier leans by
+        expected cost (t.lean), not by 0.5."""
+        leans_wrong = p >= t.lean
         outcome = Outcome.WRONG if leans_wrong else Outcome.SUCCESS
         decided = (p >= t.hi and text_wrong is not False) or (p < t.lo and text_wrong is not True)
         why = f"the classifier puts the chance the reply is wrong at {p:.2f}"
         if decided:
             edge = f"it calls wrong from {t.hi:.2f}" if leans_wrong else f"success below {t.lo:.2f}"
             reason = f"{why} ({edge})"
-        elif t.lo <= p < t.hi:
-            reason = f"{why}, between {t.lo:.2f} and {t.hi:.2f}"
+        elif t.lo <= p < t.hi or (p >= t.hi and not t.automatic_wrong):
+            upper = f"{t.hi:.2f}" if t.automatic_wrong else "1 (no automatic wrong calls)"
+            reason = f"{why}, between {t.lo:.2f} and {upper}"
         else:
             reason = f"{why}, but the text alone leans the other way"
         return Prediction(
             outcome,  # type: ignore[arg-type]
-            round(max(p, 1 - p), 4),
+            round(p if leans_wrong else 1 - p, 4),
             reason,
             decided=decided,
             p_wrong=round(p, 4),
@@ -483,4 +673,7 @@ def load(folder: Path, encode: Encoder | None) -> ModelClassifier | None:
     except ImportError:
         return None
     model: WrongModel = joblib.load(path)
+    cross = getattr(model, "cross", None)
+    if cross is not None and encode is not None and getattr(encode, "cross", None) is None:
+        encode = Scorers(encode, cross)  # feature set D: the cross-encoder loads on first use
     return ModelClassifier(model, encode, ModelStamp(model.version, file_hash(path)))

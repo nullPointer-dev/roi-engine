@@ -201,12 +201,85 @@ def test_a_reply_written_for_another_type_names_other_values():
 # ---------------------------------------------------------------- calibration and thresholds
 
 
-def test_calibration_picks_the_method_with_the_lower_brier_score():
+def test_calibration_prefers_platt_unless_isotonic_is_clearly_better():
     rng = np.random.default_rng(0)
-    y = rng.integers(0, 2, 400)
-    raw = np.clip(0.5 + (y - 0.5) * 0.3 + rng.normal(0, 0.15, 400), 0.01, 0.99)
-    method, briers, oof = choose_calibration(raw, y)
-    assert briers[method] == min(briers.values()) and len(oof) == 400
+    groups = [f"t{i % 40}" for i in range(800)]
+    # a smooth logistic relation: Platt fits it, isotonic cannot do better by much
+    z = rng.normal(0, 1.5, 800)
+    y = (rng.uniform(size=800) < 1 / (1 + np.exp(-z))).astype(int)
+    raw = 1 / (1 + np.exp(-z))
+    method, report, oof = choose_calibration(raw, y, groups)
+    assert method == "platt" and len(oof) == 800
+    assert set(report["brier_oof"]) == {"isotonic", "platt"} and report["se"] >= 0
+    # a step that no logistic curve follows: isotonic wins by far more than one SE
+    step = rng.uniform(size=800)
+    y2 = ((step > 0.45) & (step < 0.55)).astype(int) | (step > 0.9).astype(int)
+    method2, report2, _ = choose_calibration(step, y2, groups)
+    assert method2 == "isotonic"
+    assert report2["isotonic_minus_platt"] < -report2["se"]
+
+
+def test_shift_undoes_label_noise_then_moves_to_the_prior():
+    from roi_engine.ml.model import shift, unshift
+
+    # with 4% of labels flipped, the most certain case calibrates to 0.96: it is certain
+    assert shift(np.array([0.96, 0.04, 0.5]), 0.04, None).tolist() == pytest.approx([1, 0, 0.5])
+    # a balanced 0.5 means the prior itself once the prior is applied
+    assert shift(np.array([0.5]), 0.04, 0.05)[0] == pytest.approx(0.05)
+    # Bayes: 0.9 at a balanced prior is 0.9*0.05 / (0.9*0.05 + 0.1*0.95) at 5%
+    assert shift(np.array([0.9]), 0.0, 0.05)[0] == pytest.approx(0.045 / (0.045 + 0.095))
+    # monitoring inverts the prior step
+    p = np.array([0.02, 0.3, 0.8])
+    assert unshift(shift(p, 0.0, 0.05), 0.05) == pytest.approx(p)
+
+
+def test_thresholds_are_weighted_to_the_prior_and_may_call_nothing_wrong():
+    rng = np.random.default_rng(2)
+    y = rng.integers(0, 2, 2000)
+    p = np.clip(np.where(y == 1, rng.uniform(0.3, 1, 2000), rng.uniform(0, 0.7, 2000)), 0, 1)
+    ok, bad = np.full(2000, 10.0), np.full(2000, -5.0)
+    cost = costs_of(ok, bad, review_cost=1.0)
+    balanced = choose_thresholds(p, y, cost, min_precision=0.8, prior=None)
+    rare = choose_thresholds(p, y, cost, min_precision=0.8, prior=0.02)
+    # at a 2% prior the same scores are far less precise, so wrong calls need more
+    assert rare.hi >= balanced.hi
+    if rare.automatic_wrong:
+        w = np.where(y == 1, 0.02 / y.mean(), 0.98 / (1 - y.mean()))
+        called = p >= rare.hi
+        assert (w[called & (y == 1)].sum() / w[called].sum()) >= 0.8
+    # scores that never separate: no threshold reaches the precision, so none is used
+    flat = choose_thresholds(np.full(2000, 0.5), y, cost, min_precision=0.9, prior=0.05)
+    assert not flat.automatic_wrong
+    # the leaning follows the money: missing a wrong reply (15 + 5) costs more than a
+    # false wrong call (15), so the classifier leans wrong from below one half
+    assert balanced.lean == pytest.approx(15 / (15 + 20))
+
+
+def test_the_one_standard_error_rule_takes_the_simplest_close_candidate():
+    from roi_engine.ml.training import one_se_choice
+
+    ind = ["x"]
+    simple = Candidate("lr", {"C": 0.01}, industries=ind, features="A")
+    rich = Candidate("gbm", {"max_leaf_nodes": 15, "max_iter": 200}, industries=ind, features="C")
+    cross = Candidate("lr", {"C": 0.1}, industries=ind, features="D")
+    # 15 fold scores; the swing (+-0.02, 8 up and 7 down) is the fold-to-fold noise
+    base = np.linspace(0.86, 0.94, 15)
+    swing = np.array([0.02 if i % 2 == 0 else -0.02 for i in range(15)])
+    scores = {
+        simple.name: list(base + swing),  # mean +0.0013: behind, within one SE
+        rich.name: list(base + 0.003),  # the best without a cross-encoder
+        cross.name: list(base + 0.004 + swing),  # better still, but only by noise
+    }
+    chosen, stats, note = one_se_choice(scores, [simple, rich, cross])
+    gap = stats[simple.name]
+    assert 0 < gap["diff_from_best"] <= gap["diff_se"]  # behind the best, within one SE
+    assert chosen.name == simple.name  # so the simplest is chosen
+    assert note is not None and "cross-encoder" in note  # D did not clear one SE
+    assert stats[rich.name]["diff_from_best"] == 0.0
+    # a clear winner is kept even though it is more complex
+    scores[rich.name] = list(base + 0.05)
+    chosen2, _, _ = one_se_choice(scores, [simple, rich, cross])
+    assert chosen2.name == rich.name
 
 
 def test_thresholds_follow_the_economics_and_respect_precision():
@@ -340,9 +413,11 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     monkeypatch.setattr(training, "evaluate_test", spy_test)
     one_of_each = [
         Candidate("rules_only", industries=["parcels"]),
-        Candidate("tfidf_lr", {"C": 1.0}, industries=["parcels"]),
-        Candidate("embedding_lr", {"C": 0.1}, industries=["parcels"]),
-        Candidate("gbm", {"max_leaf_nodes": 15, "max_iter": 60}, industries=["parcels"]),
+        Candidate("lr", {"C": 0.1}, industries=["parcels"], features="A"),
+        Candidate("lr", {"C": 0.1}, industries=["parcels"], features="B"),
+        Candidate(
+            "gbm", {"max_leaf_nodes": 7, "max_iter": 60}, industries=["parcels"], features="C"
+        ),
     ]
     trained = training.train(
         {"parcels": ex},
@@ -358,15 +433,20 @@ def test_training_chooses_on_train_calibrates_and_touches_test_once(made_up, mon
     assert seen_in_cv == {"train"}  # model choice saw the training split only
     assert tested == [sum(e.split == "test" for e in ex)]  # the test split, once
     r = trained.report
-    assert {c["kind"] for c in r["candidates"]} == {"rules_only", "tfidf_lr", "embedding_lr", "gbm"}
-    best = max(r["candidates"], key=lambda c: c["pr_auc"] or -1)
-    assert r["chosen"] == best["candidate"]
+    assert {c["kind"] for c in r["candidates"]} == {"rules_only", "lr", "gbm"}
+    rows = {c["candidate"]: c for c in r["candidates"]}
+    assert all(c["folds"] == 5 for c in rows.values())  # one draw here: 1 x 5 folds
+    chosen = rows[r["chosen"]]
+    assert chosen["kind"] != "rules_only"  # the reference is never chosen
+    assert chosen["diff_from_best"] <= chosen["diff_se"]  # within one SE of the best
     assert [p["fraction"] for p in r["learning_curve"]] == [0.5, 1.0]
     cal = r["calibration"]["parcels"]
     assert cal["calibration"] in ("isotonic", "platt") and cal["lo"] <= cal["hi"]
+    assert cal["label_noise"] == 0.04 and 0 < cal["lean"] < 1
     test = r["test"]["parcels"]
-    assert test["pr_auc"] > 0.8  # the reply answers the question or it does not
+    assert test["roc_auc"] > 0.8  # the reply answers the question or it does not
     assert set(test["intervals"]) >= {
+        "roc_auc",
         "pr_auc",
         "brier",
         "precision_wrong",

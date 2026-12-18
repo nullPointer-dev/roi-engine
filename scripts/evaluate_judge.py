@@ -203,7 +203,7 @@ def main() -> None:
     if not args.no_classifier:
         classifier = load(args.models, None)
         if classifier is not None and classifier.model.embedding:
-            encode = encoder(classifier.model.embedding)
+            encode = encoder(classifier.model.embedding, getattr(classifier.model, "cross", None))
     report: dict[str, Any] = {"prompt_version": PROMPT_VERSION, "industries": {}}
     for name, s in sorted(sample.items()):
         r = evaluate(splits[name], s["items"], cache, classifier, encode)

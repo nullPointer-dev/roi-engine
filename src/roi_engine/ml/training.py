@@ -1,22 +1,31 @@
 """Train, choose, calibrate, threshold and evaluate the wrong classifier.
 
 The order is the method's guarantee:
-1. Generate each text industry's corpus (`corpus.generate`), split by template.
-2. On the **training split only**, compare every candidate by 5-fold
-   cross-validation on PR-AUC, with the corpus's template folds (a request or reply
-   template is never on both sides of a fold), and keep the best. Its
-   learning curve (training against validation PR-AUC as the training set grows)
-   comes from the same folds.
-3. Fit the chosen model, and its text-only twin, on the whole training split.
-4. On the **calibration split**, per industry: choose isotonic or Platt by
-   out-of-fold Brier score, then the thresholds on the out-of-fold calibrated scores.
-5. Score the **test split once**, at the end, and report with bootstrap intervals.
+1. Generate each text industry's corpus (`corpus.generate`), split by template. The
+   training split is drawn three times (three seeds); calibration and test once.
+2. On the **training split only**, every candidate is scored by repeated
+   cross-validation: the 3 draws times the corpus's 5 template folds, 15 PR-AUCs, the
+   folds the same for every candidate, so differences are paired. The **one-standard-
+   error rule** (Hastie, Tibshirani and Friedman, *The Elements of Statistical
+   Learning*, section 7.10) then takes the simplest candidate whose paired difference
+   from the best is within one standard error of that difference. A cross-encoder
+   (feature set D) must beat the best candidate without one by more than one standard
+   error to be considered at all, because it costs memory and time at scoring.
+3. Fit the chosen model, and its text-only twin, on the first draw's training split.
+4. On the **calibration split**, per industry: choose Platt unless isotonic is better
+   by more than one standard error (out-of-fold Brier, folds grouped by template).
+   Undo the corpus's label noise, shift to the expected wrong share, and choose the
+   thresholds on those out-of-fold scores against the true labels (the audited
+   sample's part), weighted to the expected share.
+5. Score the **test split once**, at the end, against its true labels and at each
+   industry's expected wrong share, with cluster-bootstrap intervals.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -31,6 +40,7 @@ from roi_engine.ml.evaluation import (
     per_class,
     pr_auc,
     reliability,
+    roc_auc,
 )
 from roi_engine.ml.model import (
     Candidate,
@@ -44,6 +54,8 @@ from roi_engine.ml.model import (
     costs_of,
     fit_calibrator,
     make_rows,
+    prior_weights,
+    shift,
 )
 
 CURVE = (0.1, 0.25, 0.5, 0.75, 1.0)
@@ -88,12 +100,14 @@ def _fold_of(e: Example, group: str) -> int:
 def _cv(
     cand: Candidate, data: _Set, encode: Encoder | None, fraction: float = 1.0
 ) -> dict[str, Any]:
-    """K-fold on the corpus's template folds: mean validation PR-AUC (and training
-    PR-AUC, for the curve)."""
+    """K-fold on the corpus's template folds: per-fold validation PR-AUC, the mean
+    training PR-AUC (the gap shows memorising), and the time it took."""
     import numpy as np
 
     rng = np.random.default_rng(0)
-    val, fit = [], []
+    val: list[float | None] = []
+    fit: list[float] = []
+    started = time.perf_counter()
     folds = np.array([_fold_of(e, g) for e, g in zip(data.examples, data.groups, strict=True)])
     for k in range(FOLDS):
         train_idx = np.flatnonzero(folds != k).tolist()
@@ -106,21 +120,68 @@ def _cv(
             train_idx = [i for i in train_idx if data.groups[i] in keep]
         y_train = data.y[train_idx]
         if y_train.min() == y_train.max():
+            val.append(None)
             continue
-        c = Candidate(cand.kind, dict(cand.params), cand.behaviour, list(cand.industries))
+        c = Candidate(
+            cand.kind, dict(cand.params), cand.behaviour, list(cand.industries), cand.features
+        )
         c.fit(data.rows.take(train_idx), y_train, encode)
-        v = pr_auc(data.y[val_idx], c.score(data.rows.take(val_idx), encode))
+        val.append(pr_auc(data.y[val_idx], c.score(data.rows.take(val_idx), encode)))
         f = pr_auc(y_train, c.score(data.rows.take(train_idx), encode))
-        if v is not None:
-            val.append(v)
         if f is not None:
             fit.append(f)
     return {
-        "pr_auc": float(np.mean(val)) if val else None,
-        "pr_auc_sd": float(np.std(val)) if val else None,
+        "folds": val,
         "train_pr_auc": float(np.mean(fit)) if fit else None,
-        "folds": len(val),
+        "seconds": time.perf_counter() - started,
     }
+
+
+def one_se_choice(
+    scores: dict[str, list[float]], pool: Sequence[Candidate]
+) -> tuple[Candidate, dict[str, dict[str, float]], str | None]:
+    """The simplest candidate within one standard error of the best (paired folds).
+
+    Returns the choice; each candidate's mean, standard error, paired difference from
+    the best and that difference's standard error; and, if cross-encoder candidates
+    were set aside, why."""
+    import numpy as np
+
+    by_name = {c.name: c for c in pool}
+    arr = {n: np.asarray(v, dtype=float) for n, v in scores.items()}
+
+    def paired(a: str, b: str) -> tuple[float, float]:
+        d = arr[a] - arr[b]
+        return float(d.mean()), float(d.std(ddof=1) / np.sqrt(len(d)))
+
+    # behaviour rules are a reference, chosen only when nothing else could be trained
+    eligible = [n for n in arr if by_name[n].kind != "rules_only"] or list(arr)
+    note = None
+    with_d = [n for n in eligible if by_name[n].needs_cross]
+    without_d = [n for n in eligible if not by_name[n].needs_cross]
+    if with_d and without_d:
+        best_d = max(with_d, key=lambda n: arr[n].mean())
+        best_plain = max(without_d, key=lambda n: arr[n].mean())
+        gain, se = paired(best_d, best_plain)
+        if gain <= se:
+            eligible = without_d
+            note = (
+                f"the cross-encoder's best ({best_d}) beats the best without it "
+                f"({best_plain}) by {gain:+.4f}, within one standard error ({se:.4f})"
+            )
+    best = max(eligible, key=lambda n: arr[n].mean())
+    stats: dict[str, dict[str, float]] = {}
+    for n, v in arr.items():
+        diff, dse = paired(best, n) if n != best else (0.0, 0.0)
+        stats[n] = {
+            "mean": float(v.mean()),
+            "se": float(v.std(ddof=1) / np.sqrt(len(v))),
+            "diff_from_best": diff,
+            "diff_se": dse,
+        }
+    within = [n for n in eligible if stats[n]["diff_from_best"] <= stats[n]["diff_se"]]
+    chosen = min(within, key=lambda n: by_name[n].simplicity())
+    return by_name[chosen], stats, note
 
 
 def train(
@@ -129,47 +190,78 @@ def train(
     encode: Encoder | None,
     *,
     embedding: str | None,
+    cross: str | None = None,
+    extra_draws: Sequence[Sequence[Example]] = (),
     extra_training: Sequence[Example] = (),
     bootstrap_n: int = 1000,
     log: Any = print,
     pool: Sequence[Candidate] | None = None,
     curve: Sequence[float] = CURVE,
 ) -> Trained:
-    """`corpora` and `configs` by industry; `extra_training` (people's review labels)
-    joins the training split."""
+    """`corpora` and `configs` by industry; `extra_draws` are the training split drawn
+    under other seeds, for repeated cross-validation; `extra_training` (people's review
+    labels) joins every draw's training split. `cross` names the cross-encoder the
+    encoder carries, if any."""
+    import numpy as np
 
     industries = sorted(corpora)
     examples = [e for name in industries for e in corpora[name]]
-    train_set = _set([e for e in examples if e.split == "train"] + list(extra_training))
+    draws = [
+        _set([e for e in examples if e.split == "train"] + list(extra_training)),
+        *[_set(list(d) + list(extra_training)) for d in extra_draws],
+    ]
     cal_ex = [e for e in examples if e.split == "calibration"]
     test_ex = [e for e in examples if e.split == "test"]
 
-    # 2. choose by grouped cross-validation on the training split
+    # 2. repeated cross-validation on the training split, then the one-SE rule
+    has_cross = getattr(encode, "cross", None) is not None
     pool = [
         c
         for c in (pool if pool is not None else candidates(industries))
-        if encode is not None or c.kind in ("rules_only", "tfidf_lr")
+        if (encode is not None or c.kind == "rules_only") and (has_cross or not c.needs_cross)
     ]
-    compared = []
+    compared: dict[str, dict[str, Any]] = {}
+    scores: dict[str, list[float]] = {}
     for cand in pool:
-        result = _cv(cand, train_set, encode)
-        compared.append({"candidate": cand.name, "kind": cand.kind, **result})
+        runs = [_cv(cand, d, encode) for d in draws]
+        folds = [f for r in runs for f in r["folds"]]
+        if any(f is None for f in folds):
+            log(f"  cv {cand.name}: a fold lacked a class; left out")
+            continue
+        scores[cand.name] = [float(f) for f in folds]
+        compared[cand.name] = {
+            "candidate": cand.name,
+            "kind": cand.kind,
+            "features": cand.features if cand.kind != "rules_only" else None,
+            "folds": len(folds),
+            "train_pr_auc": float(np.mean([r["train_pr_auc"] for r in runs])),
+            "seconds": float(sum(r["seconds"] for r in runs)),
+        }
         log(
-            f"  cv {cand.name}: PR-AUC {result['pr_auc']:.3f}"
-            if result["pr_auc"]
-            else f"  cv {cand.name}: n/a"
+            f"  cv {cand.name}: PR-AUC {np.mean(folds):.4f} ({compared[cand.name]['seconds']:.0f}s)"
         )
-    best_row = max(compared, key=lambda r: r["pr_auc"] or -1)
-    best = next(c for c in pool if c.name == best_row["candidate"])
-    learning = [{"fraction": f, **_cv(best, train_set, encode, f)} for f in curve]
+    best, stats, cross_note = one_se_choice(scores, pool)
+    for name, s in stats.items():
+        compared[name].update(s)
+        compared[name]["gap"] = compared[name]["train_pr_auc"] - s["mean"]
+    top = max(stats, key=lambda n: (not n.startswith("rules"), stats[n]["mean"]))
+    log(f"  best by mean: {top}; chosen by the one-SE rule: {best.name}")
+    if cross_note:
+        log(f"  {cross_note}")
+    learning = [{"fraction": f, **_cv(best, draws[0], encode, f)} for f in curve]
+    for row in learning:
+        vals = [v for v in row["folds"] if v is not None]
+        row["pr_auc"] = float(np.mean(vals)) if vals else None
 
-    # 3. fit on the whole training split
-    model = best.fit(train_set.rows, train_set.y, encode)
+    # 3. fit on the first draw's training split
+    started = time.perf_counter()
+    model = best.fit(draws[0].rows, draws[0].y, encode)
     twin = None
-    if best.kind not in ("rules_only", "tfidf_lr"):
-        twin = best.text_only().fit(train_set.rows, train_set.y, encode)
+    if best.kind != "rules_only":
+        twin = best.text_only().fit(draws[0].rows, draws[0].y, encode)
+    fit_seconds = time.perf_counter() - started
 
-    # 4. per industry: calibration and thresholds on the calibration split
+    # 4. per industry: calibration, the prior, and thresholds, on the calibration split
     per_industry: dict[str, IndustryModel] = {}
     cal_report: dict[str, Any] = {}
     for name in industries:
@@ -177,19 +269,28 @@ def train(
         if len({e.label for e in ex}) < 2:
             log(f"  {name}: calibration split lacks a class; skipped")
             continue
-        data = _set(ex)
-        raw = model.score(data.rows, encode)
-        method, briers, oof = choose_calibration(raw, data.y)
+        noisy = _set(ex)
+        truth = _set(ex, truth=True).y
+        raw = model.score(noisy.rows, encode)
+        method, cal, oof = choose_calibration(raw, noisy.y, noisy.groups)
         ml = configs[name].classification.ml
+        noise, prior = ml.corpus.label_noise, ml.expected_wrong_share
         cost = costs_of([e.value_success for e in ex], [e.value_wrong for e in ex], ml.review_cost)
-        t = choose_thresholds(oof, data.y, cost, ml.min_precision)
-        per_industry[name] = IndustryModel(fit_calibrator(raw, data.y, method), t, ml.features)
+        p_traffic = shift(oof, noise, prior)
+        t = choose_thresholds(p_traffic, truth, cost, ml.min_precision, prior)
+        per_industry[name] = IndustryModel(
+            fit_calibrator(raw, noisy.y, method), t, ml.features, noise, prior
+        )
         cal_report[name] = {
             "examples": len(ex),
             "calibration": method,
-            "brier_oof": briers,
+            **cal,
+            "label_noise": noise,
+            "expected_wrong_share": prior,
             "lo": t.lo,
             "hi": t.hi,
+            "automatic_wrong": t.automatic_wrong,
+            "lean": t.lean,
             "expected_cost": t.expected_cost,
             "precision_wrong": t.precision_wrong,
             "band_share": t.band_share,
@@ -201,11 +302,12 @@ def train(
         json.dumps([(e.industry, e.request, e.reply, e.label) for e in examples]).encode()
     ).hexdigest()[:8]
     wrong_model = WrongModel(
-        version=f"{best.kind}-{digest}",
+        version=f"{best.kind}{best.features if best.kind != 'rules_only' else ''}-{digest}",
         model=model,
         text_only=twin,
         industries=per_industry,
-        embedding=embedding if best.kind in ("embedding_lr", "gbm") else None,
+        embedding=embedding if best.kind != "rules_only" else None,
+        cross=cross if best.needs_cross else None,
     )
 
     # 5. the test split, once
@@ -213,7 +315,12 @@ def train(
     report = {
         "version": wrong_model.version,
         "chosen": best.name,
+        "best_by_mean": top,
+        "cross_encoder": cross_note,
         "embedding": wrong_model.embedding,
+        "cross": wrong_model.cross,
+        "draws": len(draws),
+        "fit_seconds": fit_seconds,
         "corpus": {
             name: {
                 split: sum(1 for e in corpora[name] if e.split == split)
@@ -222,7 +329,7 @@ def train(
             for name in industries
         },
         "review_labels_used": len(extra_training),
-        "candidates": compared,
+        "candidates": list(compared.values()),
         "learning_curve": learning,
         "calibration": cal_report,
         "test": test_report,
@@ -237,7 +344,12 @@ def evaluate_test(
     encode: Encoder | None,
     bootstrap_n: int,
 ) -> dict[str, Any]:
-    """Per industry and overall, on the held-out templates."""
+    """Per industry, on the held-out templates, against the true labels: ROC-AUC (which
+    does not depend on the prior), and PR-AUC, Brier, precision, recall, automatic
+    share and money misattributed at the expected wrong share (importance weights),
+    each with a cluster-bootstrap interval. The figures against the noisy labels are
+    kept alongside."""
+    import numpy as np
 
     out: dict[str, Any] = {}
     by_industry: dict[str, list[Example]] = {}
@@ -249,38 +361,40 @@ def evaluate_test(
         noisy = _set(ex).y
         im = model.industries[name]
         raw, twin = model.raw(data.rows, encode)
-        p = im.calibrator(raw)
-        d = decisions(p, twin, im.thresholds)
+        p = np.asarray(im.adjust(im.calibrator(raw)), dtype=float)
+        twin_p = None if twin is None else np.asarray(im.adjust(twin), dtype=float)
+        t = im.thresholds
+        d = decisions(p, twin_p, t)
         ml = configs[name].classification.ml
         cost = costs_of([e.value_success for e in ex], [e.value_wrong for e in ex], ml.review_cost)
         y = data.y
-        pred = (p >= 0.5).astype(int)
+        w = prior_weights(y, im.prior)
+        pred = (p >= t.lean).astype(int)
         guard_blocked = 0
-        if twin is not None:
-            plain = decisions(p, None, im.thresholds)
+        if twin_p is not None:
+            plain = decisions(p, None, t)
             guard_blocked = int(((plain >= 0) & (d == -1)).sum())
-
-        cas = cascade(y, d, cost)
+        cas = cascade(y, d, cost, w)
         classes = per_class(y, pred)
-        intervals = _intervals(y, p, pred, d, cost, data.groups, bootstrap_n)
         out[name] = {
             "examples": len(ex),
             "templates": len(set(data.groups)),
-            "pr_auc": pr_auc(y, p),
-            "brier": brier(y, p),
+            "expected_wrong_share": im.prior,
+            "roc_auc": roc_auc(y, p),
+            "pr_auc": pr_auc(y, p, w),
+            "brier": brier(y, p, w),
             "per_class": {k: v for k, v in classes.items() if k != "confusion"},
             "confusion": classes["confusion"],
             "cascade": cas,
             "guard_blocked": guard_blocked,
-            "reliability": reliability(y, p),
-            "intervals": intervals,
+            "reliability": reliability(y, p, w=w),
+            "intervals": _intervals(y, p, w, d, cost, data.groups, bootstrap_n),
             "currency": configs[name].currency,
             "labels": "true",
+            "at": "expected wrong share",
             "against_noisy_labels": {
-                "pr_auc": pr_auc(noisy, p),
-                "brier": brier(noisy, p),
-                "per_class": {k: v for k, v in per_class(noisy, pred).items() if k != "confusion"},
-                "cascade": cascade(noisy, d, cost),
+                "pr_auc": pr_auc(noisy, p, prior_weights(noisy, im.prior)),
+                "cascade": cascade(noisy, d, cost, prior_weights(noisy, im.prior)),
             },
             "fingerprint": fingerprint(ex),
         }
@@ -288,18 +402,19 @@ def evaluate_test(
 
 
 def _intervals(
-    y: Any, p: Any, pred: Any, d: Any, cost: Any, groups: list[str], n: int
+    y: Any, p: Any, w: Any, d: Any, cost: Any, groups: list[str], n: int
 ) -> dict[str, tuple[float, float] | None]:
-    """95% cluster-bootstrap intervals (resampling reply templates) for the key figures."""
+    """95% cluster-bootstrap intervals (resampling reply templates) for the key figures,
+    at the expected wrong share."""
     import numpy as np
 
     def at(i: Any) -> dict[str, Any]:
-        return cascade(y[i], d[i], _take(cost, i))
+        return cascade(y[i], d[i], _take(cost, i), w[i])
 
     figures: dict[str, Any] = {
-        "pr_auc": lambda i: pr_auc(y[i], p[i]),
-        "brier": lambda i: brier(y[i], p[i]),
-        "f1_wrong": lambda i: per_class(y[i], pred[i])["wrong"]["f1"],
+        "roc_auc": lambda i: roc_auc(y[i], p[i]),
+        "pr_auc": lambda i: pr_auc(y[i], p[i], w[i]),
+        "brier": lambda i: brier(y[i], p[i], w[i]),
         "precision_wrong": lambda i: at(i)["precision_wrong"],
         "recall_wrong": lambda i: at(i)["recall_wrong"],
         "automatic": lambda i: at(i)["automatic"],

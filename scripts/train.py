@@ -6,8 +6,10 @@
 For every text industry (its latest config uses the `sklearn` classifier and names
 `features.request`), a labelled corpus is generated from the config's templates and
 split by template into train, calibration and test. The candidates are compared by
-cross-validation on the training split's template folds; the best is calibrated and
-thresholded per industry on the calibration split; the test split is scored once.
+repeated cross-validation on the training split (3 draws x 5 template folds) and chosen
+by the one-standard-error rule; the choice is calibrated, shifted to each industry's
+expected wrong share and thresholded on the calibration split; the test split is
+scored once.
 The report goes to models/classifier_metrics.json (see docs/ml.md).
 """
 
@@ -32,7 +34,7 @@ METRICS = "classifier_metrics.json"
 
 
 def text_industries(
-    configs: Path, size: int | None = None
+    configs: Path, size: int | None = None, train_seed: int | None = None
 ) -> dict[str, tuple[IndustryConfig, list[Example]]]:
     source = load_dir(configs)
     out = {}
@@ -48,16 +50,28 @@ def text_industries(
             cfg = cfg.model_copy(
                 update={"classification": cfg.classification.model_copy(update={"ml": ml})}
             )
-        examples = generate(name, cfg, compile_config(rc))
+        if train_seed is None:
+            examples = generate(name, cfg, compile_config(rc))
+        else:  # another draw of the training split only, for repeated cross-validation
+            examples = generate(
+                name, cfg, compile_config(rc), train_seed=train_seed, splits=("train",)
+            )
         if examples:
             out[name] = (cfg, examples)
     return out
 
 
-def encoder(model: str):  # type: ignore[no-untyped-def]
-    from roi_engine.loops.embedding import EmbeddingSimilarity, onnx_encoder
+CROSS = "Xenova/ms-marco-MiniLM-L-6-v2"
+"""The cross-encoder feature set D is scored with (fastembed, ONNX)."""
+DRAW_SEEDS = (12, 13)
+"""Two more draws of the training split; with the first, 3 x 5 folds."""
 
-    return EmbeddingSimilarity(onnx_encoder(model)).vectors
+
+def encoder(model: str, cross: str | None = None):  # type: ignore[no-untyped-def]
+    from roi_engine.loops.embedding import EmbeddingSimilarity, onnx_encoder
+    from roi_engine.ml.model import Scorers
+
+    return Scorers(EmbeddingSimilarity(onnx_encoder(model)).vectors, cross)
 
 
 def main() -> None:
@@ -68,7 +82,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("models"))
     parser.add_argument("--with-reviews", action="store_true", help="add review labels")
     parser.add_argument("--bootstrap", type=int, default=1000)
-    parser.add_argument("--no-embeddings", action="store_true", help="TF-IDF and rules only")
+    parser.add_argument("--no-embeddings", action="store_true", help="behaviour rules only")
+    parser.add_argument("--no-cross", action="store_true", help="leave out feature set D")
+    parser.add_argument("--draws", type=int, default=3, help="draws of the training split")
     parser.add_argument("--size", type=int, default=None, help="examples per industry")
     args = parser.parse_args()
 
@@ -76,15 +92,26 @@ def main() -> None:
     found = text_industries(args.configs, args.size)
     configs = {n: c for n, (c, _) in found.items()}
     corpora = {n: ex for n, (_, ex) in found.items()}
+    draws = [
+        [
+            e
+            for _, (_, ex) in sorted(text_industries(args.configs, args.size, seed).items())
+            for e in ex
+        ]
+        for seed in DRAW_SEEDS[: max(0, args.draws - 1)]
+    ]
     for name, ex in corpora.items():
         print(f"{name}: {len(ex):,} examples ({sum(e.label == 'wrong' for e in ex):,} wrong)")
     extra = review_examples(configs) if args.with_reviews else []
-    encode = None if args.no_embeddings else encoder(MODEL)
+    cross = None if args.no_cross else CROSS
+    encode = None if args.no_embeddings else encoder(MODEL, cross)
     trained = train(
         corpora,
         configs,
         encode,
         embedding=MODEL,
+        cross=cross,
+        extra_draws=draws,
         extra_training=extra,
         bootstrap_n=args.bootstrap,
     )
@@ -92,11 +119,13 @@ def main() -> None:
     report = {**trained.report, "hash": file_hash(path), "seconds": round(time.time() - started)}
     (args.out / METRICS).write_text(json.dumps(report, indent=2) + "\n")
     print(f"chose {report['chosen']}; wrote {path} ({report['hash']}) and {args.out / METRICS}")
+    print(f"took {report['seconds']} s")
     for name, r in report["test"].items():
+        c = r["cascade"]
         print(
-            f"  {name}: PR-AUC {r['pr_auc']:.3f}, Brier {r['brier']:.3f}, "
-            f"automatic {r['cascade']['automatic']:.0%}, "
-            f"precision on wrong calls {r['cascade']['precision_wrong'] or 0:.2f}"
+            f"  {name} at {r['expected_wrong_share'] or 0:.1%} wrong: ROC-AUC {r['roc_auc']:.3f}, "
+            f"PR-AUC {r['pr_auc']:.3f}, automatic {c['automatic']:.0%}, "
+            f"precision on wrong calls {c['precision_wrong'] or 0:.2f}"
         )
 
 

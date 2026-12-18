@@ -26,6 +26,8 @@ def test_train_then_evaluate_write_models_and_metrics(
         "--out",
         str(tmp_path),
         "--no-embeddings",
+        "--draws",
+        "1",
         "--size",
         "300",
         "--bootstrap",
@@ -34,7 +36,7 @@ def test_train_then_evaluate_write_models_and_metrics(
     )
     assert (tmp_path / "wrong_model.joblib").exists()
     report = json.loads((tmp_path / "classifier_metrics.json").read_text())
-    assert report["chosen"].startswith(("tfidf_lr", "rules_only"))
+    assert report["chosen"] == "rules_only"  # the only candidate without embeddings
     assert set(report["test"]) == {"chatbot", "ecommerce", "hospital_admin", "voice_agent"}
     assert report["corpus"]["chatbot"]["test"] > 0 and len(report["hash"]) == 16
     run("evaluate.py", "--models", str(tmp_path), "--scale", "0.03", monkeypatch=monkeypatch)
