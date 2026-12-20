@@ -99,7 +99,12 @@ def create_app(
     settings = get_settings()
     factory = factory or session_factory(make_engine(settings.database_url))
     every = settings.sweep_seconds if sweep_seconds is None else sweep_seconds
-    hub = Hub(factory, settings.live_rate, settings.live_linger)
+    hub = Hub(
+        factory,
+        settings.live_rate,
+        settings.live_linger,
+        demo_day=settings.demo_end_date if settings.demo_clock else None,
+    )
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

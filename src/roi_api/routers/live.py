@@ -47,7 +47,15 @@ async def stream(
         sent = 0
         try:
             yield "retry: 3000\n\n"
-            yield _event("hello", {"industry": industry, "rate": hub.rate})
+            yield _event(
+                "hello",
+                {
+                    "industry": industry,
+                    "rate": hub.rate,
+                    # the demo clock's day, when live transactions are stamped on it
+                    "demo_day": hub.demo_day.isoformat() if hub.demo_day else None,
+                },
+            )
             while limit is None or sent < limit:
                 try:
                     item = await asyncio.wait_for(queue.get(), timeout=beat)

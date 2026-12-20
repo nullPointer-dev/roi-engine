@@ -22,8 +22,9 @@ import logging
 import random
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -50,6 +51,14 @@ def live_config(session: Session, industry: str) -> Any:
     if live.config.simulation is None:
         raise NoSimulationError(f"{industry} has no simulation block, so it cannot run live")
     return live.config
+
+
+def demo_now(day: date, timezone: str, now: datetime | None = None) -> datetime:
+    """The demo clock: `day` (the seeded window's last day) at the current time of day
+    in the industry's timezone, so live transactions extend the seeded month."""
+    zone = ZoneInfo(timezone)
+    local = (now or datetime.now(UTC)).astimezone(zone)
+    return datetime.combine(day, local.time(), zone).astimezone(UTC)
 
 
 def payload(result: Any, currency: str) -> dict[str, Any]:
@@ -82,10 +91,18 @@ class Simulator:
 
 
 class Hub:
-    def __init__(self, factory: sessionmaker[Session], rate: float, linger: float = 120.0) -> None:
+    def __init__(
+        self,
+        factory: sessionmaker[Session],
+        rate: float,
+        linger: float = 120.0,
+        demo_day: date | None = None,
+    ) -> None:
         self.factory = factory
         self.rate = rate
         self.linger = linger
+        self.demo_day = demo_day
+        """With the demo clock on: the day live transactions are stamped on."""
         self.sims: dict[str, Simulator] = {}
         self.lock = asyncio.Lock()
 
@@ -158,8 +175,9 @@ class Hub:
         with self.factory() as session:
             cfg = live_config(session, industry)
             txn = f"live-{uuid.uuid4().hex[:12]}"
-            raw = live_transaction(industry, cfg, now=datetime.now(UTC), txn_id=txn, rng=rng)
-            summary = scoring.ingest(session, [Event.model_validate(e) for e in raw])
+            now = demo_now(self.demo_day, cfg.timezone) if self.demo_day else datetime.now(UTC)
+            raw = live_transaction(industry, cfg, now=now, txn_id=txn, rng=rng)
+            summary = scoring.ingest(session, [Event.model_validate(e) for e in raw], now=now)
             result = next(r for r in summary.results if r.transaction_id == txn)
             return payload(result, cfg.currency)
 

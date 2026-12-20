@@ -50,7 +50,7 @@ def test_an_industry_published_from_yaml_a_minute_ago_streams_and_is_scored(clie
     assert client.post("/configs/beekeeping/publish", json={"version": 1}).status_code == 200
 
     got = events(client, "beekeeping", 4)
-    assert got[0] == ("hello", {"industry": "beekeeping", "rate": 50})
+    assert got[0] == ("hello", {"industry": "beekeeping", "rate": 50, "demo_day": None})
     txns = [d for name, d in got if name == "transaction"]
     assert len(txns) == 4
     started = time.time()
@@ -108,3 +108,24 @@ def test_an_industry_without_a_simulation_block_cannot_stream(client: TestClient
     r = client.get("/stream", params={"industry": "beekeeping"})
     assert r.status_code == 404 and "simulation" in r.json()["detail"]
     assert client.get("/stream", params={"industry": "nobody"}).status_code == 404
+
+
+def test_the_demo_clock_stamps_live_transactions_on_the_seeded_last_day(client: TestClient):
+    from datetime import UTC, date, datetime
+
+    from roi_api.services.live import demo_now
+
+    at = datetime(2026, 12, 20, 8, 32, tzinfo=UTC)  # 14:02 in Kolkata
+    assert demo_now(date(2026, 12, 15), "Asia/Kolkata", at) == datetime(
+        2026, 12, 15, 8, 32, tzinfo=UTC
+    )
+    client.app.state.live.rate = 50
+    client.app.state.live.demo_day = date(2026, 12, 15)
+    got = events(client, "chatbot", 2)
+    assert got[0][1]["demo_day"] == "2026-12-15"
+    for name, t in got[1:]:
+        assert name == "transaction"
+        assert datetime.fromisoformat(t["ts"]).astimezone(UTC).date() in (
+            date(2026, 12, 14),
+            date(2026, 12, 15),
+        )  # the last day, in the industry's own timezone

@@ -135,6 +135,22 @@ describe("live mode", () => {
     expect(await within(strip).findByText("Wrong, decided by the judge")).toBeInTheDocument();
   });
 
+  it("says when the demo clock stamps live transactions on the seeded last day", async () => {
+    serve();
+    renderApp("/?industry=alpha_ops&period=2026-12&live=1");
+    await waitFor(() => expect(FakeSource.all).toHaveLength(1));
+    const source = FakeSource.all[0]!;
+    act(() => {
+      source.send("hello", { industry: "alpha_ops", rate: 0.3, demo_day: "2026-12-15" });
+      source.send("transaction", txn("live-a", 30));
+    });
+    expect(
+      await screen.findByText(
+        /stamped on 15 December at the current time of day \(the demo clock\), so they count in December, the period shown here/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("refetches the page's figures at most every 5 seconds while transactions arrive", async () => {
     serve();
     renderApp("/?industry=alpha_ops&period=2026-11&live=1");

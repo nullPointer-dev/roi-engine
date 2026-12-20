@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 
-import { monthName } from "../lib/dates";
+import { dayLabel, monthName } from "../lib/dates";
 import { count, money, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import { label, outcomeMark } from "../lib/labels";
@@ -64,9 +64,12 @@ export function LiveStrip() {
   const live = useLive();
   const loc = g.money.locale;
   useThrottledRefetch(live.count);
-  const today = monthIn(g.timezone);
+  // with the demo clock, the server stamps them on the seeded window's last day
+  const today = live.demoDay ? live.demoDay.slice(0, 7) : monthIn(g.timezone);
   const shown = g.period === today;
-  const where = `Live transactions are dated now, so they count in ${monthName(today, loc)}`;
+  const where = live.demoDay
+    ? `Live transactions are stamped on ${dayLabel(live.demoDay, loc)} at the current time of day (the demo clock), so they count in ${monthName(today, loc)}`
+    : `Live transactions are dated now, so they count in ${monthName(today, loc)}`;
   const status =
     live.status === "open"
       ? "Connected."

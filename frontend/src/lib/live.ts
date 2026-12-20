@@ -35,20 +35,32 @@ export type LiveState = {
   /** Every session transaction's cost and net, so an update (the judge decided it)
    * corrects the sums. */
   seen: Record<string, { cost: number; net: number }>;
+  /** The demo clock's day (YYYY-MM-DD) when the server stamps live transactions on it. */
+  demoDay: string | null;
 };
 
 export const LATEST = 5;
 
-export const OFF: LiveState = { status: "off", count: 0, cost: 0, net: 0, latest: [], seen: {} };
+export const OFF: LiveState = {
+  status: "off",
+  count: 0,
+  cost: 0,
+  net: 0,
+  latest: [],
+  seen: {},
+  demoDay: null,
+};
 
 type Action =
   | { type: "status"; status: LiveStatus }
   | { type: "txn"; txn: LiveTxn }
   | { type: "update"; txn: LiveTxn }
+  | { type: "hello"; demoDay: string | null }
   | { type: "reset"; status: LiveStatus };
 
 export function reduce(state: LiveState, a: Action): LiveState {
   if (a.type === "reset") return { ...OFF, status: a.status };
+  if (a.type === "hello") return { ...state, demoDay: a.demoDay };
   if (a.type === "status")
     return state.status === a.status ? state : { ...state, status: a.status };
   const id = a.txn.transaction_id;
@@ -72,6 +84,7 @@ export function reduce(state: LiveState, a: Action): LiveState {
     net: state.net + a.txn.net_value,
     latest: [a.txn, ...state.latest].slice(0, LATEST),
     seen: { ...state.seen, [id]: { cost: a.txn.cost_to_serve, net: a.txn.net_value } },
+    demoDay: state.demoDay,
   };
 }
 
@@ -95,6 +108,10 @@ export function useLiveStream(industry: string, on: boolean): LiveState {
     source.onerror = () => dispatch({ type: "status", status: "retrying" });
     source.addEventListener("transaction", (e) => {
       dispatch({ type: "txn", txn: JSON.parse((e as MessageEvent<string>).data) as LiveTxn });
+    });
+    source.addEventListener("hello", (e) => {
+      const hello = JSON.parse((e as MessageEvent<string>).data) as { demo_day?: string | null };
+      dispatch({ type: "hello", demoDay: hello.demo_day ?? null });
     });
     source.addEventListener("update", (e) => {
       dispatch({ type: "update", txn: JSON.parse((e as MessageEvent<string>).data) as LiveTxn });
