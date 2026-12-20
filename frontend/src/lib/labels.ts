@@ -7,8 +7,20 @@
 
 export type Labels = Record<string, string>;
 
-/** What an empty dimension (no team, no handling mode) reads as. */
+/** What an empty dimension (no team, no journey) reads as. */
 export const NOT_SET = "Not set";
+
+/** A transaction no handling-mode rule matched: neither the AI nor a person worked on it. */
+export const NOT_HANDLED = "Not handled";
+
+/** Why "Not handled" appears, for the note under a table that shows it. */
+export const NOT_HANDLED_NOTE =
+  "Not handled means no one took them: neither the AI nor a person worked on them, so the rules closed them, usually as no answer.";
+
+/** A handling mode's name; none reads "Not handled". */
+export function modeLabel(value: string | null | undefined, labels: Labels = {}): string {
+  return value == null || value === "" ? NOT_HANDLED : label(value, labels);
+}
 
 type ValueRuleLike = {
   type: string;

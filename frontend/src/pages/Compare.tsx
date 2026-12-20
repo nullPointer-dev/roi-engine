@@ -40,7 +40,15 @@ import {
   unitName,
 } from "../lib/format";
 import { useGlobal } from "../lib/global";
-import { humanise, inline, label, outcomeMark, OUTCOMES } from "../lib/labels";
+import {
+  humanise,
+  inline,
+  label,
+  modeLabel,
+  NOT_HANDLED_NOTE,
+  outcomeMark,
+  OUTCOMES,
+} from "../lib/labels";
 
 /** The two outcomes the problem statement compares against. */
 const BASELINES = ["errored", "no_answer"] as const;
@@ -205,7 +213,12 @@ function Pivot({
           ? pivotHeadline(cells, rows, cols, metric, name, fmt.words)
           : `${dim(rows).name} by ${dim(cols).name.toLowerCase()}`
       }
-      note={`${what}. Pick any two dimensions; each cell opens its transactions.`}
+      note={`${what}. Pick any two dimensions; each cell opens its transactions.${
+        (rows === "handling_mode" || cols === "handling_mode") &&
+        cells.some((c) => (rows === "handling_mode" ? c.row : c.col) == null)
+          ? ` ${NOT_HANDLED_NOTE}`
+          : ""
+      }`}
       tools={pickers}
     >
       <Region
@@ -285,12 +298,12 @@ function Pivot({
                       {colKeys.map((c) => (
                         <td key={String(c)} className="fig">
                           <Link to={link(undefined, c)}>
-                            {fmt.cell(colTotal.get(c) ?? null) || "None"}
+                            {fmt.cell(colTotal.get(c) ?? null) || "n/a"}
                           </Link>
                         </td>
                       ))}
                       <td className="fig">
-                        <Link to={g.linkTo("/transactions")}>{fmt.cell(all) || "None"}</Link>
+                        <Link to={g.linkTo("/transactions")}>{fmt.cell(all) || "n/a"}</Link>
                       </td>
                     </tr>
                   </tfoot>
@@ -493,7 +506,7 @@ function HandlingModes() {
   const title = !modes.data
     ? "Handling modes"
     : recommended
-      ? `${jName}: ${label(recommended.handling_mode, g.labels)} returns the most per transaction`
+      ? `${jName}: ${modeLabel(recommended.handling_mode, g.labels)} returns the most per transaction`
       : `${jName} is handled one way`;
 
   return (
@@ -506,7 +519,7 @@ function HandlingModes() {
         `${jName}, ${count(
           modes.data.rows.reduce((s, r) => s + r.totals.count, 0),
           m.locale,
-        )} transactions`
+        )} transactions.${modes.data.rows.some((r) => r.handling_mode == null) ? ` ${NOT_HANDLED_NOTE}` : ""}`
       }
       tools={
         list.length > 0 && (
@@ -558,7 +571,7 @@ function HandlingModes() {
                 {h.rows.map((r) => (
                   <tr key={String(r.handling_mode)}>
                     <th scope="row">
-                      {label(r.handling_mode, g.labels)}
+                      {modeLabel(r.handling_mode, g.labels)}
                       {r.recommended && (
                         <>
                           {" "}
@@ -577,9 +590,7 @@ function HandlingModes() {
                       </Link>
                     </td>
                     <td className="r fig">{percent(r.success_rate, m.locale)}</td>
-                    <td className="r fig">
-                      {money(r.totals.cost_per_success, m, exact) || "None"}
-                    </td>
+                    <td className="r fig">{money(r.totals.cost_per_success, m, exact) || "n/a"}</td>
                     <td className="r fig">
                       {money(r.totals.net_per_transaction, m, { ...exact, sign: true })}
                     </td>

@@ -96,6 +96,38 @@ describe("compare", () => {
     expect(within(table).getByRole("rowheader", { name: "All journeys" })).toBeInTheDocument();
   });
 
+  it("names transactions no one took 'Not handled', and a cost per success with no successes n/a", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/roi/handling-modes`, () =>
+        HttpResponse.json({
+          industry: "alpha_ops",
+          currency: "INR",
+          rows: [
+            {
+              handling_mode: "ai_only",
+              totals: totals(gain),
+              success_rate: 0.9,
+              recommended: true,
+            },
+            {
+              handling_mode: null,
+              totals: totals({ ...loss, successes: 0 }),
+              success_rate: 0,
+              recommended: false,
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp("/compare?industry=alpha_ops&period=2026-11");
+    const row = (await screen.findByRole("rowheader", { name: "Not handled" })).closest("tr")!;
+    expect(row).toHaveTextContent("n/a"); // per success, with none
+    expect(row).not.toHaveTextContent("None");
+    expect(screen.queryByRole("rowheader", { name: "Not set" })).toBeNull();
+    expect(screen.getByText(/Not handled means no one took them/)).toBeInTheDocument();
+  });
+
   it("swaps rows and columns rather than grouping one dimension twice", async () => {
     const seen = serve();
     const { router } = renderApp("/compare?industry=alpha_ops&period=2026-11");

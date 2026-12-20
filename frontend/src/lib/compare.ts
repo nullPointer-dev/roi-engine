@@ -5,7 +5,7 @@
  */
 import type { S } from "../api/client";
 import { bucketLabel } from "./dates";
-import { label, type Labels, NOT_SET } from "./labels";
+import { label, type Labels, modeLabel, NOT_SET } from "./labels";
 
 export const DIMENSIONS = [
   { key: "journey", name: "Journey", plural: "journeys", filter: "journey" },
@@ -45,6 +45,7 @@ export function metricOf(t: S["TotalsOut"], m: Metric): number | null {
 }
 
 export function valueLabel(d: Dim, value: string | null, labels: Labels, locale: string): string {
+  if (d === "handling_mode") return modeLabel(value, labels);
   if (value == null) return NOT_SET;
   if (d === "week") return `Week of ${bucketLabel(value, locale)}`;
   return label(value, labels);
