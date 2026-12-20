@@ -127,24 +127,40 @@ export function TransactionsPage() {
   // Only results for the current filters count: while they load, the previous list is
   // still on screen, and its rows must not be selected.
   const settled = list.data && !list.isPlaceholderData ? list.data.items : null;
+  // A selection the new results leave out moves to their first row, or to none.
+  const [fix, setFix] = useState<{ to: string | null } | null>(null);
+  if (recheck && settled) {
+    setRecheck(false);
+    if (selected && !settled.some((r) => r.transaction_id === selected)) {
+      setFix({ to: settled[0]?.transaction_id ?? null });
+    }
+  }
   useEffect(() => {
-    if (!settled) return;
-    const first = settled[0];
-    const stale = recheck && selected && !settled.some((r) => r.transaction_id === selected);
-    if (recheck) setRecheck(false);
-    // Open the first receipt by default, as the design does; none when nothing matches.
-    if ((!selected || stale) && (first || stale)) {
+    if (!fix) return;
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (fix.to) next.set("txn", fix.to);
+        else next.delete("txn");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [fix, setParams]);
+  const first = settled?.[0];
+  useEffect(() => {
+    // Open the first receipt by default, as the design does.
+    if (!selected && first) {
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          if (first) next.set("txn", first.transaction_id);
-          else next.delete("txn");
+          next.set("txn", first.transaction_id);
           return next;
         },
         { replace: true },
       );
     }
-  }, [settled, selected, recheck, setParams]);
+  }, [selected, first, setParams]);
   const chosen = list.data?.items.find((r) => r.transaction_id === selected);
 
   const set = (key: string, value: string) =>
