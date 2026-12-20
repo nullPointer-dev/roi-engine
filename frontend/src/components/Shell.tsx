@@ -72,13 +72,17 @@ function useResolvedGlobal(): {
 
   const global = useMemo<Global | null>(() => {
     if (!config || !industry || !resolved) return null;
-    // The latest month may end before its last day: then it is a month to date.
+    // The latest month may end before its last day: then it is a month to date. The
+    // first month may start after its first day: then it starts where the data does.
     const lastDay = dims.data?.last_day ?? null;
+    const firstDay = dims.data?.first_day ?? null;
     const full = period ? monthRange(period) : null;
-    const range =
-      full && lastDay && lastDay < full.to && lastDay >= full.from
-        ? { from: full.from, to: lastDay }
-        : full;
+    const range = full
+      ? {
+          from: firstDay && firstDay > full.from && firstDay <= full.to ? firstDay : full.from,
+          to: lastDay && lastDay < full.to && lastDay >= full.from ? lastDay : full.to,
+        }
+      : null;
     const keep = compact({
       industry,
       period,

@@ -922,6 +922,8 @@ export interface components {
             config_versions: number[];
             /** Custom Labels */
             custom_labels: string[];
+            /** First Day */
+            first_day?: string | null;
             /** Handling Modes */
             handling_modes: string[];
             /** Journeys */

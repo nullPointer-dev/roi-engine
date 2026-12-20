@@ -198,6 +198,8 @@ class Dimensions:
     months: list[str]
     config_versions: list[int]
     last_day: str | None
+    first_day: str | None = None
+    """The earliest day with transactions: where the data starts."""
 
 
 def dimensions(session: Session, f: Filters) -> Dimensions:
@@ -225,6 +227,7 @@ def dimensions(session: Session, f: Filters) -> Dimensions:
         weeks=distinct_values(ResultRow.week),
         months=distinct_values(ResultRow.month),
         last_day=session.scalar(f.apply(select(func.max(ResultRow.day)))),
+        first_day=session.scalar(f.apply(select(func.min(ResultRow.day)))),
         config_versions=sorted(
             int(v) for (v,) in session.execute(f.apply(select(ResultRow.config_version).distinct()))
         ),

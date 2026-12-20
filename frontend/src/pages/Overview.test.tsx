@@ -74,6 +74,32 @@ describe("overview", () => {
     expect(within(statement).queryByText("None")).toBeNull();
   });
 
+  it("says the range the data covers, with no comparison when there is no month before", async () => {
+    serve();
+    server.use(...shellHandlers({ dims: dimensions({ first_day: "2026-10-17" }) }));
+    const seen: URLSearchParams[] = [];
+    server.use(
+      http.get(`${API}/roi/summary`, ({ request }) => {
+        seen.push(new URL(request.url).searchParams);
+        return HttpResponse.json(summary());
+      }),
+    );
+    renderApp("/?industry=alpha_ops&period=2026-10");
+    expect(
+      await screen.findByText("Alpha ops transactions from 17 to 31 October 2026."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/compared with September/)).toBeNull();
+    await waitFor(() => expect(seen.some((q) => q.get("from") === "2026-10-17")).toBe(true));
+  });
+
+  it("compares with the month before when it has transactions", async () => {
+    serve();
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    expect(
+      await screen.findByText(/from 1 to 30 November 2026, compared with October/),
+    ).toBeInTheDocument();
+  });
+
   it("compares with the previous month at the current prices, and as booked", async () => {
     serve();
     server.use(

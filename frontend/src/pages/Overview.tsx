@@ -79,6 +79,8 @@ function Overview({
   const g = useGlobal();
   const [params, setParams] = useSearchParams();
   const basis = useSummary(g.scope()).data?.previous_basis;
+  // no comparison when the previous month has no transactions
+  const hasBefore = g.period != null && g.months.includes(previousMonth(g.period));
 
   const setBucket = (b: Bucket) =>
     setParams((prev) => {
@@ -92,7 +94,9 @@ function Overview({
     <main className="page">
       <PageHead
         title="Overview"
-        sub={`${g.config.label} transactions from ${rangeLabel(range.from, range.to, g.money.locale)}, compared with ${comparedWith(before, basis)}.`}
+        sub={`${g.config.label} transactions from ${rangeLabel(range.from, range.to, g.money.locale)}${
+          hasBefore ? `, compared with ${comparedWith(before, basis)}` : ""
+        }.`}
         tools={
           <Seg
             label="Time bucket"

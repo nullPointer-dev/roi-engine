@@ -380,6 +380,8 @@ class DimensionsOut(BaseModel):
     """The config versions that scored these transactions."""
     last_day: str | None
     """The latest day with transactions: a month that ends before its last day is to date."""
+    first_day: str | None = None
+    """The earliest day with transactions: a month that starts after its first day says so."""
 
 
 class GroupRow(BaseModel):

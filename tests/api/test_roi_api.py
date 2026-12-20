@@ -209,12 +209,14 @@ def test_handling_modes_teams_and_dimensions(client: TestClient, data):
     assert dims["config_versions"] == [
         latest_version("chatbot")
     ]  # which versions scored these transactions
-    assert dims["last_day"] == max(
+    days = [
         r["day"]
         for r in client.get("/transactions", params={"industry": "chatbot", "limit": 500}).json()[
             "items"
         ]
-    )
+    ]
+    assert dims["last_day"] == max(days)
+    assert dims["first_day"] == min(days)  # where the data starts
 
 
 def test_previous_window_is_the_previous_calendar_month_for_whole_months():

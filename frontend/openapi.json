@@ -781,6 +781,17 @@
             "title": "Custom Labels",
             "type": "array"
           },
+          "first_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
           "handling_modes": {
             "items": {
               "type": "string"
