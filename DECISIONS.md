@@ -775,3 +775,42 @@ hospital_admin's band figure falls most, from 5,820 to 103. The Step 4b artefact
 | 0.2 | 1.417 a second | 9.1%, saturated | 332 MiB | 5.00 s |
 
 0.1 keeps up with CPU to spare and stays under the 450 MB ceiling. The Dockerfile's deploy stage sets it; docker compose keeps the default of 1.0.
+
+## Part B, 20 Dec: a local deliverable, and the judge at run time
+
+**The scope changed: no deployment.** The deliverables are the repo, a one-page approach document and a 5-minute recorded demo of the local stack (docker compose: Postgres, the API, the web app).
+- **Kept as reference:** the Dockerfile's deploy stage and `render.yaml` stay as a tested free-plan setup, not a running site. The deploy stage is also the self-contained image CI and the end-to-end tests use. The live URLs are gone from the docs.
+- **The model choice is not reopened.** The free plan's memory ceiling is what set A+X aside, but its gain (+0.0082 ± 0.0028 in cross-validation, most of it in chatbot) changes no decision: automatic wrong calls would be off in the same two industries. Adopting it now would mean re-seeding and re-judging.
+
+**The first judge run, and a fix to its evaluation** (20 Dec, `models/judge_metrics.json`):
+- **The run:** 660 verdicts, all from nvidia/nemotron-3.5-super-vl:free (480 for the evaluation sample, 180 for the band).
+- **The fix:** `evaluate_judge.py` compared the classifier's thresholds with its probability before the shift to the expected share, so at hospital_admin's 1.2% it showed automatic wrong calls right only 22% of the time. It now reads p' at the share and leans as the model does, as training's test evaluation always did.
+
+On the 120-item evaluation sample in each industry, at the expected share:
+
+| Industry | Judge accuracy | F1 on wrong | Decided without a person: classifier alone, then with the judge | Left for a person |
+|---|---|---|---|---|
+| chatbot | 0.983 | 0.981 | 92.6%, then 98.8% | 1.2% |
+| ecommerce | 1.000 | 1.000 | 87.6%, then 99.0% | 1.0% |
+| hospital_admin | 1.000 | 1.000 | 87.2%, then 99.9% | 0.1% |
+| voice_agent | 1.000 | 1.000 | 83.7%, then 98.8% | 1.2% |
+
+**The judge at run time.** New band items, from Live mode or any ingest, are judged by the API itself, by the same cache key, prompt, policy, free models and JSON schema as `judge_day.py`:
+- **Batching:** up to five items of one policy per request, flushed every 15 s, with a 30 s timeout.
+- **Storage:** each verdict is stored with its provenance (model, time, latency, live) and its transactions are re-scored like any judge decision. Live mode sends an `update`, so the strip turns "waiting" into "decided by the judge".
+- **On request:** "Ask the judge now" makes one request for one waiting transaction.
+- **Provenance everywhere:** batch answers carry theirs too (older ones only the date). Receipts say "judged in the 20 Dec batch by ..." or "judged live at 14:02 by ... in 3.4 s", and Review counts batch and live decisions apart.
+- **Budget:** the 50 free requests a day are per account and shared with judge-day. Before each call the API reads the remaining count from `/key` (cached for a minute and counted down per request), and stops at `JUDGE_RESERVE` (3) left or `JUDGE_MAX_PER_HOUR` (20). Stopped, failed or timed out, an item stays waiting for the judge or a person; Review shows the requests left today.
+- **Kept through resets:** bought verdicts sit in `judge_verdicts` and survive a reseed and `make demo-reset`, since each cost a request and stays valid for any data.
+
+**The key now reaches the local API container,** at run time only, through docker compose's variable substitution from `.env`.
+- **Never** baked into an image, logged, returned or sent to the browser, and never given to CI.
+- **A fourth network place:** the API's live judge worker joins `llm_status.py`, `judge_day.py` and `summarise_week.py` as a place allowed to call the network, and only with `JUDGE_LIVE` on (docker compose) and a key. Tests and CI use a fake judge.
+- **Tested:** a test checks the key never appears in logs or responses.
+- **Trade-off:** a local demo that judges live, against the rule that only scripts call the network. The worker's budget rules are the guard.
+
+**Demo tooling.**
+- **The demo clock** (`DEMO_CLOCK`, on in docker compose) stamps live transactions on the seeded window's last day at the current time of day, so December reads as one month with no empty days before them. The live strip says so.
+- **`make demo`** starts the stack with the key, the seeded data and the judge cache, at `LIVE_RATE` 0.3 a second per industry, so live judging fits in a day's budget. The first time, it snapshots the freshly seeded database (`roi seed --fresh`, then `pg_dump`).
+- **`make demo-reset`** restores that snapshot in seconds for a retake, keeping bought verdicts.
+- **`make demo-check`** reports the API's health and model version, whether the verdicts are applied, the judge requests left today (from `/key`, not a model request) and whether live judging is on.

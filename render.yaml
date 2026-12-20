@@ -1,4 +1,7 @@
-# Render Blueprint: the API and the web app, both on the free plan.
+# Render Blueprint: the API and the web app, both on the free plan. A tested free-plan
+# setup, kept for reference: it is not a running site, and the deliverable is the local
+# stack (docker compose; make demo). The deploy stage it builds is also the
+# self-contained image CI and the end-to-end tests use.
 #
 # roi-engine-api   Docker, the Dockerfile's last stage ("deploy"): the demo database
 #                  is seeded and pre-computed at build time, so the free instance
@@ -7,17 +10,17 @@
 #                  made in the demo are not kept, by design.
 # roi-engine       A static site (never sleeps): the built React app. /api/* is
 #                  rewritten to the API, so the app calls it on its own origin.
-#                  Live: https://roi-engine-emzt.onrender.com (API: https://roi-engine-api.onrender.com)
 #
-# No secrets: the API never calls a model (the judge reads its committed cache), and
-# OPENROUTER_API_KEY is never set here.
+# No secrets: this setup's API never calls a model (the judge reads its committed cache;
+# live judging is off without JUDGE_LIVE and a key), and OPENROUTER_API_KEY is never set
+# here.
 #
 # If Render gives either service a different URL (a name already taken), change the
 # three URLs below to match: CORS_ORIGINS on the API, VITE_STREAM_BASE and the /api/*
 # rewrite on the static site.
 #
-# Render's docs do not say whether a rewrite keeps the query string; checked on the
-# live site on 2026-12-18, it does (/api/transactions?industry=... filters as asked).
+# Render's docs do not say whether a rewrite keeps the query string; checked on 18 Dec
+# 2026, when this setup ran, it did (/api/transactions?industry=... filtered as asked).
 services:
   - type: web
     name: roi-engine-api
