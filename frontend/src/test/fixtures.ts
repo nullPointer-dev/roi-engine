@@ -431,6 +431,7 @@ export function mlMetrics(over: Partial<S["MlMetricsOut"]> = {}): S["MlMetricsOu
     },
     decided_by: { rule: 864, ml: 80, judge: 49, human: 7 },
     waiting: { ml: 30 },
+    judged_live: 9,
     needs_review: 2,
     labels: 412,
     judge_cost: 1870,

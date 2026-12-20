@@ -12,6 +12,20 @@ function serve(posts: { url: string; body: unknown }[] = [], metrics = mlMetrics
     ...shellHandlers(),
     http.get(`${API}/ml/metrics`, () => HttpResponse.json(metrics)),
     http.get(`${API}/review`, () => HttpResponse.json(reviewQueue())),
+    http.get(`${API}/judge/status`, () =>
+      HttpResponse.json({
+        live: true,
+        key_set: true,
+        remaining: 17,
+        limit: 50,
+        used: 33,
+        reserve: 3,
+        max_per_hour: 20,
+        sent_last_hour: 2,
+        pending: 0,
+        stopped: null,
+      }),
+    ),
     http.get(`${API}/data-quality`, () => HttpResponse.json(dataQuality({ needs_review: 2 }))),
     http.post(`${API}/review/:id`, async ({ request }) => {
       posts.push({ url: request.url, body: await request.json() });
@@ -96,8 +110,14 @@ describe("review", () => {
     const held = await within(who).findByRole("region", { name: "Held-out test set" });
     expect(within(held).getByText("94.3%")).toBeInTheDocument();
     const live = within(who).getByRole("region", { name: "November’s transactions" });
-    expect(within(live).getByText("Decided by the judge")).toBeInTheDocument();
-    expect(within(live).getByText("4.9%")).toBeInTheDocument(); // 49 of 1,000
+    // the judge's 49: 40 from batch runs, 9 live
+    expect(within(live).getByText("Decided by the judge, in batch runs")).toBeInTheDocument();
+    expect(within(live).getByText("4.0%")).toBeInTheDocument();
+    expect(within(live).getByText("Decided by the judge, live")).toBeInTheDocument();
+    expect(within(live).getByText("0.9%")).toBeInTheDocument();
+    expect(
+      await within(live).findByText(/Judge requests left today: 17\. Live judging is on/),
+    ).toBeInTheDocument();
     // the classifier's 80: 50 decided on its own, 30 provisional leanings waiting
     expect(within(live).getByText("Decided by the classifier on its own")).toBeInTheDocument();
     expect(within(live).getByText("5.0%")).toBeInTheDocument();

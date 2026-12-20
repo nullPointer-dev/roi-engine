@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { ApiError, post, type S } from "../api/client";
-import { useMlMetrics, useReview } from "../api/queries";
+import { useJudgeStatus, useMlMetrics, useReview } from "../api/queries";
 import { Bar, StatRow, Swatch } from "../components/marks";
 import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
@@ -64,6 +64,26 @@ function NoModel() {
   );
 }
 
+/** The judge at run time: requests left today, and whether it judges live. */
+function JudgeBudget() {
+  const g = useGlobal();
+  const s = useJudgeStatus().data;
+  if (!s) return null;
+  const left =
+    s.remaining != null ? `Judge requests left today: ${count(s.remaining, g.money.locale)}.` : "";
+  const live = s.live
+    ? s.stopped
+      ? ` Live judging has paused: ${s.stopped}; new band items wait for the judge or a person.`
+      : ` Live judging is on: new band items are asked in batches of up to five (at most ${count(s.max_per_hour, g.money.locale)} requests an hour, stopping with ${count(s.reserve, g.money.locale)} left).`
+    : " Live judging is off: new band items wait for the judge or a person.";
+  return (
+    <p className="note" aria-label="The judge's budget">
+      {left}
+      {live}
+    </p>
+  );
+}
+
 function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
   const g = useGlobal();
   const loc = g.money.locale;
@@ -93,7 +113,11 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
                     { label: "Decided by a rule", value: share("rule") },
                     { label: "Decided by the classifier on its own", value: automatic },
                     { label: "Leaning, waiting for the judge or a person", value: provisional },
-                    { label: "Decided by the judge", value: share("judge") },
+                    {
+                      label: "Decided by the judge, in batch runs",
+                      value: ofTotal((m.decided_by.judge ?? 0) - (m.judged_live ?? 0)),
+                    },
+                    { label: "Decided by the judge, live", value: ofTotal(m.judged_live ?? 0) },
                     { label: "Decided by a person", value: share("human") },
                     ...(m.decided_by.fallback
                       ? [{ label: "Left to the fallback", value: share("fallback") }]
@@ -104,6 +128,7 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
                     },
                   ]}
                 />
+                <JudgeBudget />
               </section>
               {e ? (
                 <section className="statgroup" aria-label="Held-out test set">

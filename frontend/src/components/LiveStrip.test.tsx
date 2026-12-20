@@ -130,6 +130,9 @@ describe("live mode", () => {
     expect(first).toHaveTextContent("Wrong, waiting for the judge or a person");
     expect(first.getAttribute("href")).toContain("txn=live-b");
     expect(first.getAttribute("href")).toContain("period=2026-12");
+    // the judge decides it while we watch: the strip changes from waiting to decided
+    act(() => source.send("update", { ...txn("live-b", 10, "final", "wrong"), method: "judge" }));
+    expect(await within(strip).findByText("Wrong, decided by the judge")).toBeInTheDocument();
   });
 
   it("refetches the page's figures at most every 5 seconds while transactions arrive", async () => {

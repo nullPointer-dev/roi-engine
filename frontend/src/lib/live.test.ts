@@ -37,6 +37,19 @@ describe("live", () => {
     expect(liveRoi(OFF)).toBeNull();
   });
 
+  it("applies an update when the judge decides a session transaction", () => {
+    let s = reduce(OFF, { type: "txn", txn: { ...txn("a", 10, -15), status: "needs_review" } });
+    s = reduce(s, { type: "txn", txn: txn("b", 10, 5) });
+    const judged = { ...txn("a", 10.01, 4.99), method: "judge", status: "final" };
+    s = reduce(s, { type: "update", txn: judged });
+    expect(s.count).toBe(2); // an update is not a new transaction
+    expect(s.net).toBeCloseTo(9.99);
+    expect(s.cost).toBeCloseTo(20.01);
+    expect(s.latest.find((t) => t.transaction_id === "a")?.method).toBe("judge");
+    // another session's transaction is ignored
+    expect(reduce(s, { type: "update", txn: txn("zz", 1, 1) })).toBe(s);
+  });
+
   it("opens the stream for the industry and dates live months in the config's timezone", () => {
     expect(streamUrl("alpha ops")).toBe("/api/stream?industry=alpha%20ops");
     const late = new Date("2026-11-30T20:00:00Z"); // already 1 December in Kolkata

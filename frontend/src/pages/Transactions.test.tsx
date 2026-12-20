@@ -205,6 +205,79 @@ describe("transactions", () => {
     ).toBeInTheDocument();
   });
 
+  it("asks the judge now for a transaction in the band, and shows who judged and when", async () => {
+    serve();
+    let judged = false;
+    server.use(
+      http.get(`${API}/transactions/:id`, ({ params }) =>
+        HttpResponse.json({
+          ...receipt(String(params.id)),
+          ...(judged
+            ? {
+                status: "final",
+                method: "judge",
+                judge: {
+                  model: "vendor/judge:free",
+                  at: "2026-12-22T08:32:10+00:00",
+                  live: true,
+                  latency_s: 3.42,
+                },
+              }
+            : { status: "needs_review", method: "ml", judge: null }),
+        }),
+      ),
+      http.post(`${API}/transactions/:id/judge`, () => {
+        judged = true;
+        return HttpResponse.json({ status: "judged", detail: null, receipt: null });
+      }),
+    );
+    renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+    await screen.findByRole("button", { name: "t-1-2" }); // the list, then its receipt
+    await userEvent.click(await screen.findByRole("button", { name: "Ask the judge now" }));
+    expect(
+      await screen.findByText("Judged live at 14:02 by vendor/judge:free in 3.4 s."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask the judge now" })).toBeNull();
+  });
+
+  it("says a batch verdict came from the batch, and keeps waiting when the judge cannot answer", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/transactions/:id`, ({ params }) =>
+        HttpResponse.json({
+          ...receipt(String(params.id)),
+          status: params.id === "t-1-1" ? "final" : "needs_review",
+          method: params.id === "t-1-1" ? "judge" : "ml",
+          judge:
+            params.id === "t-1-1"
+              ? { model: "vendor/judge:free", at: "2026-12-20", live: false, latency_s: null }
+              : null,
+        }),
+      ),
+      http.post(`${API}/transactions/:id/judge`, () =>
+        HttpResponse.json({
+          status: "waiting",
+          detail: "only 3 free requests left today (reserve 3)",
+          receipt: null,
+        }),
+      ),
+    );
+    const { unmount } = renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+    await screen.findByRole("button", { name: "t-1-2" });
+    expect(
+      await screen.findByText("Judged in the 20 Dec batch by vendor/judge:free."),
+    ).toBeInTheDocument();
+    unmount();
+    renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-2");
+    await screen.findByRole("button", { name: "t-1-1" });
+    await userEvent.click(await screen.findByRole("button", { name: "Ask the judge now" }));
+    expect(
+      await screen.findByText(
+        "Still waiting for the judge or a person: only 3 free requests left today (reserve 3).",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("pages forward and back", async () => {
     serve();
     renderApp("/transactions?industry=alpha_ops&period=2026-11");

@@ -271,6 +271,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/judge/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Whether the API judges new band items now, and the day's free requests left
+         *     (read from OpenRouter's /key, which is not a model request; cached for a minute).
+         *     The key itself is never returned.
+         */
+        get: operations["status_judge_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ml/metrics": {
         parameters: {
             query?: never;
@@ -559,8 +581,9 @@ export interface paths {
          *     every viewer (started by the first, stopped two minutes after the last leaves).
          *
          *     Events: `hello` once (the industry and the rate), `transaction` per scored
-         *     transaction (id, time, outcome, status, cost to serve, net return, ROI), and
-         *     `heartbeat` when nothing else was sent for a while. `retry` asks the browser to
+         *     transaction (id, time, outcome, status, cost to serve, net return, ROI), `update`
+         *     when one is re-scored (the judge decided it, live), and `heartbeat` when nothing
+         *     else was sent for a while. `retry` asks the browser to
          *     reconnect after 3 s if the connection drops.
          */
         get: operations["stream_stream_get"];
@@ -648,6 +671,27 @@ export interface paths {
         get: operations["receipt_transactions__transaction_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transactions/{transaction_id}/judge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Now
+         * @description One request to the judge for one transaction waiting for review. If the judge is
+         *     off, out of budget, fails or times out, it stays waiting for the judge or a person.
+         */
+        post: operations["ask_now_transactions__transaction_id__judge_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1222,6 +1266,51 @@ export interface components {
             /** Review Share */
             review_share: number;
         };
+        /** JudgeNowOut */
+        JudgeNowOut: {
+            /** Detail */
+            detail?: string | null;
+            receipt?: components["schemas"]["Receipt"] | null;
+            /** Status */
+            status: string;
+        };
+        /** JudgeProvenance */
+        JudgeProvenance: {
+            /** At */
+            at: string | null;
+            /** Latency S */
+            latency_s: number | null;
+            /** Live */
+            live: boolean;
+            /** Model */
+            model: string;
+        };
+        /**
+         * JudgeStatusOut
+         * @description Live judging and the day's budget. The key itself is never returned.
+         */
+        JudgeStatusOut: {
+            /** Key Set */
+            key_set: boolean;
+            /** Limit */
+            limit: number | null;
+            /** Live */
+            live: boolean;
+            /** Max Per Hour */
+            max_per_hour: number;
+            /** Pending */
+            pending: number;
+            /** Remaining */
+            remaining: number | null;
+            /** Reserve */
+            reserve: number;
+            /** Sent Last Hour */
+            sent_last_hour: number;
+            /** Stopped */
+            stopped: string | null;
+            /** Used */
+            used: number | null;
+        };
         /** MlMetricsOut */
         MlMetricsOut: {
             classifier?: components["schemas"]["ClassifierEval"] | null;
@@ -1237,6 +1326,11 @@ export interface components {
              * @default 0
              */
             judge_cost: number;
+            /**
+             * Judged Live
+             * @default 0
+             */
+            judged_live: number;
             /** Labels */
             labels: number;
             /** Needs Review */
@@ -1518,6 +1612,7 @@ export interface components {
             infra: number;
             /** Journey */
             journey: string | null;
+            judge?: components["schemas"]["JudgeProvenance"] | null;
             /** Labour */
             labour: number;
             /** Last Ts */
@@ -2538,6 +2633,26 @@ export interface operations {
             };
         };
     };
+    status_judge_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeStatusOut"];
+                };
+            };
+        };
+    };
     ml_metrics_ml_metrics_get: {
         parameters: {
             query: {
@@ -3343,6 +3458,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_now_transactions__transaction_id__judge_post: {
+        parameters: {
+            query?: {
+                tenant?: string;
+            };
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeNowOut"];
                 };
             };
             /** @description Validation Error */

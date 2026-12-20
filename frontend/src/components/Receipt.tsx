@@ -4,7 +4,12 @@
  * value rule that priced it, its signals, and the config version and hash.
  */
 import type { S } from "../api/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { post } from "../api/client";
 import { useReceipt } from "../api/queries";
+import { provenance } from "../lib/judge";
 import { instantLabel } from "../lib/dates";
 import { unitsText } from "../lib/receipt";
 import { money, NO_SCALE, percent } from "../lib/format";
@@ -144,6 +149,10 @@ function Body({ r }: { r: S["Receipt"] }) {
             maximumFractionDigits: 2,
           }).format(r.confidence)}
         </p>
+        {r.judge && <p className="note">{provenance(r.judge, m.locale, g.timezone)}</p>}
+        {r.status === "needs_review" && r.method === "ml" && (
+          <AskJudge id={r.transaction_id} tenant={r.tenant} />
+        )}
       </div>
       <Statement
         lines={r.cost_lines.map((l, i) => ({
@@ -211,5 +220,49 @@ function Body({ r }: { r: S["Receipt"] }) {
         {extends_.length > 0 && `, extending ${extends_.join(" and ")}`}
       </p>
     </>
+  );
+}
+
+/** "Ask the judge now": one request for this transaction, the verdict shown when it lands. */
+function AskJudge({ id, tenant }: { id: string; tenant: string }) {
+  const client = useQueryClient();
+  const [state, setState] = useState<"idle" | "asking" | "waiting">("idle");
+  const [detail, setDetail] = useState<string | null>(null);
+  const ask = async () => {
+    setState("asking");
+    setDetail(null);
+    try {
+      const out = await post<S["JudgeNowOut"]>(
+        `/transactions/${encodeURIComponent(id)}/judge?tenant=${encodeURIComponent(tenant)}`,
+        {},
+      );
+      if (out.status === "judged") {
+        setState("idle");
+        await client.invalidateQueries();
+        return;
+      }
+      setState("waiting");
+      setDetail(out.detail ?? null);
+    } catch {
+      setState("waiting");
+      setDetail("the judge did not answer");
+    }
+  };
+  return (
+    <div className="tools">
+      <button
+        className="btn"
+        type="button"
+        disabled={state === "asking"}
+        onClick={() => void ask()}
+      >
+        {state === "asking" ? "Asking the judge" : "Ask the judge now"}
+      </button>
+      {state === "waiting" && (
+        <p className="note" role="status">
+          Still waiting for the judge or a person{detail ? `: ${detail}` : ""}.
+        </p>
+      )}
+    </div>
   );
 }

@@ -106,7 +106,11 @@ export function LiveStrip() {
               <Link to={g.linkTo("/transactions", { period: today, txn: t.transaction_id })}>
                 <Swatch mark={t.status === "open" ? "m-ctx" : outcomeMark(t.outcome)} />
                 {t.status === "open" ? "Still open" : label(t.custom_label ?? t.outcome, g.labels)}
-                {t.status === "needs_review" ? ", waiting for the judge or a person" : ""}
+                {t.status === "needs_review"
+                  ? ", waiting for the judge or a person"
+                  : t.method === "judge"
+                    ? ", decided by the judge"
+                    : ""}
               </Link>
               <span className="fig">{money(t.net_value, g.money, { sign: true })}</span>
             </li>

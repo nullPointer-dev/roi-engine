@@ -1718,6 +1718,169 @@
         "title": "JudgeEval",
         "type": "object"
       },
+      "JudgeNowOut": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Receipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "JudgeNowOut",
+        "type": "object"
+      },
+      "JudgeProvenance": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "latency_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency S"
+          },
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "at",
+          "live",
+          "latency_s"
+        ],
+        "title": "JudgeProvenance",
+        "type": "object"
+      },
+      "JudgeStatusOut": {
+        "description": "Live judging and the day's budget. The key itself is never returned.",
+        "properties": {
+          "key_set": {
+            "title": "Key Set",
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "max_per_hour": {
+            "title": "Max Per Hour",
+            "type": "integer"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining"
+          },
+          "reserve": {
+            "title": "Reserve",
+            "type": "integer"
+          },
+          "sent_last_hour": {
+            "title": "Sent Last Hour",
+            "type": "integer"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used"
+          }
+        },
+        "required": [
+          "live",
+          "key_set",
+          "remaining",
+          "limit",
+          "used",
+          "reserve",
+          "max_per_hour",
+          "sent_last_hour",
+          "pending",
+          "stopped"
+        ],
+        "title": "JudgeStatusOut",
+        "type": "object"
+      },
       "MlMetricsOut": {
         "properties": {
           "classifier": {
@@ -1755,6 +1918,11 @@
             "default": 0.0,
             "title": "Judge Cost",
             "type": "number"
+          },
+          "judged_live": {
+            "default": 0,
+            "title": "Judged Live",
+            "type": "integer"
           },
           "labels": {
             "title": "Labels",
@@ -2609,6 +2777,16 @@
               }
             ],
             "title": "Journey"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JudgeProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "labour": {
             "title": "Labour",
@@ -5922,6 +6100,28 @@
         ]
       }
     },
+    "/judge/status": {
+      "get": {
+        "description": "Whether the API judges new band items now, and the day's free requests left\n(read from OpenRouter's /key, which is not a model request; cached for a minute).\nThe key itself is never returned.",
+        "operationId": "status_judge_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "judge"
+        ]
+      }
+    },
     "/ml/metrics": {
       "get": {
         "description": "The whole chain on the held-out set (per-class precision, recall and F1, accuracy,\nmacro F1, the confusion matrix); the wrong classifier's key figures on held-out\ntemplates with 95% intervals, and the judge's; and, for the filtered transactions,\nwho decided them and what the judge cost.",
@@ -9127,7 +9327,7 @@
     },
     "/stream": {
       "get": {
-        "description": "The industry's live transactions as they are scored, from one simulator shared by\nevery viewer (started by the first, stopped two minutes after the last leaves).\n\nEvents: `hello` once (the industry and the rate), `transaction` per scored\ntransaction (id, time, outcome, status, cost to serve, net return, ROI), and\n`heartbeat` when nothing else was sent for a while. `retry` asks the browser to\nreconnect after 3 s if the connection drops.",
+        "description": "The industry's live transactions as they are scored, from one simulator shared by\nevery viewer (started by the first, stopped two minutes after the last leaves).\n\nEvents: `hello` once (the industry and the rate), `transaction` per scored\ntransaction (id, time, outcome, status, cost to serve, net return, ROI), `update`\nwhen one is re-scored (the judge decided it, live), and `heartbeat` when nothing\nelse was sent for a while. `retry` asks the browser to\nreconnect after 3 s if the connection drops.",
         "operationId": "stream_stream_get",
         "parameters": [
           {
@@ -9714,6 +9914,59 @@
         "summary": "Receipt",
         "tags": [
           "transactions"
+        ]
+      }
+    },
+    "/transactions/{transaction_id}/judge": {
+      "post": {
+        "description": "One request to the judge for one transaction waiting for review. If the judge is\noff, out of budget, fails or times out, it stays waiting for the judge or a person.",
+        "operationId": "ask_now_transactions__transaction_id__judge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tenant",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "title": "Tenant",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeNowOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Now",
+        "tags": [
+          "judge"
         ]
       }
     },

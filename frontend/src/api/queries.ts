@@ -55,6 +55,15 @@ export function useOutcomes(params: Params) {
   });
 }
 
+/** Live judging and the day's free requests left; refreshed every minute. */
+export function useJudgeStatus() {
+  return useQuery({
+    queryKey: ["judge-status"],
+    queryFn: ({ signal }) => get<S["JudgeStatusOut"]>("/judge/status", {}, signal),
+    refetchInterval: MINUTE,
+  });
+}
+
 export function useFlows(params: Params) {
   return useQuery({
     queryKey: ["flows", params],
