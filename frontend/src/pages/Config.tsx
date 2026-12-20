@@ -288,7 +288,8 @@ function ImpactPanel({ live }: { live: number | null }) {
   const [picked, setPicked] = useState<number | null>(null);
   const value = picked ?? current;
   const [note, setNote] = useState("");
-  const [step, setStep] = useState<{ version: number; impact: S["ImpactOut"] } | null>(null);
+  // A checked edit: its YAML and its impact. Nothing is saved until Publish.
+  const [step, setStep] = useState<{ yaml: string; impact: S["ImpactOut"] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const next = g.config.latest_version + 1;
@@ -311,18 +312,13 @@ function ImpactPanel({ live }: { live: number | null }) {
     setBusy(true);
     setMessage(null);
     try {
-      const draft = await post<S["VersionInfo"]>("/configs", {
-        name: g.industry,
-        yaml,
-        change_note: note || `${rule.id} from ${current} to ${value}`,
-      });
+      // The preview re-scores the edited YAML itself: checking saves no draft, so a
+      // check that is discarded leaves the version list as it was.
       const impact = await post<S["ImpactOut"]>(
         `/configs/${encodeURIComponent(g.industry)}/preview`,
-        { version: draft.version, ...(g.range ?? {}) },
+        { yaml, ...(g.range ?? {}) },
       );
-      setStep({ version: draft.version, impact });
-      await client.invalidateQueries({ queryKey: ["versions", g.industry] });
-      await client.invalidateQueries({ queryKey: ["configs"] });
+      setStep({ yaml, impact });
     } catch (e) {
       setMessage(e instanceof ApiError ? [e.message, ...e.problems].join(" ") : "the check failed");
     } finally {
@@ -331,13 +327,19 @@ function ImpactPanel({ live }: { live: number | null }) {
   };
 
   const publish = async () => {
-    if (!step) return;
+    if (!step || !rule) return;
     setBusy(true);
     try {
+      // Only now is the draft saved, then published.
+      const draft = await post<S["VersionInfo"]>("/configs", {
+        name: g.industry,
+        yaml: step.yaml,
+        change_note: note || `${rule.id} from ${current} to ${value}`,
+      });
       const out = await post<S["VersionInfo"]>(
         `/configs/${encodeURIComponent(g.industry)}/publish`,
         {
-          version: step.version,
+          version: draft.version,
           change_note: note || undefined,
           rescore: true,
         },
@@ -469,7 +471,7 @@ function ImpactPanel({ live }: { live: number | null }) {
               </p>
               {step && (
                 <p className="callout" role="status">
-                  Full re-score of v{step.version}: net return {fmt(step.impact.draft.net)},{" "}
+                  Full re-score of v{next}: net return {fmt(step.impact.draft.net)},{" "}
                   {count(step.impact.changed, m.locale)} transactions change.
                   {Math.abs(step.impact.draft.net - after.net) < 0.5
                     ? " It agrees with the slider."
@@ -500,7 +502,7 @@ function ImpactPanel({ live }: { live: number | null }) {
                     disabled={busy}
                     onClick={() => void publish()}
                   >
-                    Publish v{step.version}
+                    Publish v{next}
                   </button>
                 ) : (
                   <button

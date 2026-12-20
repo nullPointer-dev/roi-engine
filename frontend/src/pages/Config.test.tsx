@@ -153,17 +153,41 @@ describe("config", () => {
       screen.getByRole("button", { name: "Check v3 against every transaction" }),
     );
     await waitFor(() => expect(posts.some((p) => p.path === "preview")).toBe(true));
-    const draft = posts.find((p) => p.path === "/configs")?.body as { yaml: string };
-    expect(draft.yaml).toContain("version: 3");
-    expect(draft.yaml).toContain("{id: loop, outcome: looped, value: -120}");
+    // the check previews the edited YAML and saves nothing
+    const checked = posts.find((p) => p.path === "preview")?.body as { yaml: string };
+    expect(checked.yaml).toContain("version: 3");
+    expect(checked.yaml).toContain("{id: loop, outcome: looped, value: -120}");
+    expect(posts.some((p) => p.path === "/configs")).toBe(false);
     expect(await screen.findByText(/It agrees with the slider/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Publish v3" }));
+    // publishing saves the draft, then publishes it
+    await waitFor(() => expect(posts.some((p) => p.path === "/configs")).toBe(true));
+    const draft = posts.find((p) => p.path === "/configs")?.body as { yaml: string };
+    expect(draft.yaml).toBe(checked.yaml);
     await waitFor(() => expect(posts.some((p) => p.path === "publish alpha_ops")).toBe(true));
     expect(posts.find((p) => p.path === "publish alpha_ops")?.body).toMatchObject({
       version: 3,
       rescore: true,
     });
     expect(await screen.findByText(/100 transactions re-scored/)).toBeInTheDocument();
+  });
+
+  it("a check that is discarded leaves the versions as they were", async () => {
+    const posts = serve();
+    renderApp("/config?industry=alpha_ops&period=2026-11");
+    const slider = await screen.findByLabelText("Any type, looped");
+    fireEvent.change(slider, { target: { value: "120" } });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Check v3 against every transaction" }),
+    );
+    expect(await screen.findByText(/It agrees with the slider/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    // nothing saved: no draft, no publish, and the next check is still v3
+    expect(posts.map((p) => p.path)).toEqual(["preview"]);
+    fireEvent.change(slider, { target: { value: "150" } });
+    expect(
+      screen.getByRole("button", { name: "Check v3 against every transaction" }),
+    ).toBeInTheDocument();
   });
 
   it("adds an industry from YAML: problems first, then a draft to publish", async () => {
