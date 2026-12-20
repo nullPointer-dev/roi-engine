@@ -30,6 +30,7 @@ from roi_api.db.bulk import bulk_insert
 from roi_api.db.tables import ActualRow, AllocationRow, EventRow, table
 from roi_api.services import fingerprint
 from roi_api.services.configs import DbSource, seed_from_dir
+from roi_api.services.judge import stored_answers
 from roi_api.services.ml import classifier, judge, similarity
 from roi_api.services.scoring import persist
 from roi_api.settings import get_settings
@@ -150,7 +151,7 @@ def seed(
                     now=end,
                     similarity=similarity(),
                     classifier=classifier(),
-                    judge=judge(),
+                    judge=judge().with_answers(stored_answers(session)),
                 )
                 bills = plan_actuals(
                     measured.results,
@@ -179,7 +180,7 @@ def seed(
                 rates={industry: dict(rates)},
                 similarity=similarity(),
                 classifier=classifier(),
-                judge=judge(),
+                judge=judge().with_answers(stored_answers(session)),
             )
             persist(session, report.results, versions, "seed")
             for line in report.reconciliation.get(industry, []):

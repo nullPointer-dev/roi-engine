@@ -168,3 +168,18 @@ def test_live_judging_is_off_without_a_worker(client: TestClient, monkeypatch):
     out = client.post("/transactions/j0/judge").json()
     assert out["status"] == "waiting" and "off" in out["detail"]
     assert client.get("/judge/status").json()["live"] is False
+
+
+def test_a_reseed_keeps_the_verdicts_the_api_bought(client: TestClient, setup, db):
+    from sqlalchemy import func, select
+
+    from roi_api.db.tables import JudgeVerdictRow, ResultRow
+    from roi_api.services import fingerprint
+
+    make, _ = setup
+    worker = make(FakeClient(["echo"]))
+    client.post("/transactions/batch", json=events(1))
+    worker.flush()
+    fingerprint.wipe(db)
+    assert db.scalar(select(func.count(ResultRow.id))) == 0  # the demo data is gone
+    assert db.scalar(select(func.count()).select_from(JudgeVerdictRow)) == 1  # bought: kept

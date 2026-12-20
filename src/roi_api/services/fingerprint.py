@@ -78,9 +78,15 @@ def is_stale(found: dict[str, Any] | None, wanted: dict[str, Any]) -> bool:
     return any(found.get(k) != wanted.get(k) for k in COMPARED)
 
 
+KEPT = frozenset({"judge_verdicts"})
+"""Kept through a reseed: verdicts the API bought at run time cost free-tier requests,
+and stay valid for any data (they are keyed by policy, request and reply)."""
+
+
 def wipe(session: Session) -> None:
-    """Delete every row of demo data, configs included, children first. The schema and
-    the migration history stay."""
+    """Delete every row of demo data, configs included, children first. The schema, the
+    migration history and the bought judge verdicts stay."""
     for t in reversed(Base.metadata.sorted_tables):
-        session.execute(delete(t))
+        if t.name not in KEPT:
+            session.execute(delete(t))
     session.commit()
