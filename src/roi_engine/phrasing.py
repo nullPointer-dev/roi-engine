@@ -157,17 +157,34 @@ class Phrasebook:
         return f"that {text}"
 
     def evidence(self, e: Evidence) -> str:
-        """`similarity between turns 0.91, at least 0.85 needed`."""
+        """`similarity between turns: 0.91 (at least 0.85 needed)`. The value it had is
+        shown to the threshold's decimals, so 1 against 0.85 reads 1.00."""
         label = self.signal(e.field)
         if e.field in _DIMENSIONS:
             return f"{humanise(e.field)} {self.value(e.actual)}"
         if e.op == "exists":
             return f"{label.noun} {'present' if e.held else 'missing'}"
-        actual = "missing" if e.actual is None else self._amount(e.field, e.actual)
         if isinstance(e.value, bool):
+            actual = "missing" if e.actual is None else self._amount(e.field, e.actual)
             return f"{label.noun} {actual}"
+        actual = "missing" if e.actual is None else self._like(e.field, e.actual, e.value)
         need = self._requirement(e.field, e.op, e.value)
-        return f"{label.noun} {actual}, {need} needed"
+        return f"{label.noun}: {actual} ({need} needed)"
+
+    def _like(self, field: str, actual: Any, threshold: Any) -> str:
+        """`actual` with as many decimals as a fractional threshold has."""
+        number = (int, float)
+        if (
+            isinstance(threshold, float)
+            and not threshold.is_integer()
+            and isinstance(actual, number)
+            and not isinstance(actual, bool)
+        ):
+            places = len(repr(threshold).split(".")[1])
+            unit = self.signal(field).unit
+            text = f"{float(actual):.{places}f}"
+            return f"{text} {unit}" if unit else text
+        return self._amount(field, actual)
 
     # ------------------------------------------------------------------ leaves
 

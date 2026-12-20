@@ -57,7 +57,7 @@ function why(r: S["Receipt"]): string {
       : r.closed_by === "idle"
         ? "It closed after going quiet, with no terminal event."
         : "It closed on its terminal event.";
-  // "Similarity between turns 0.91, at least 0.85 needed (rule 2 of 6, repeated_question)":
+  // "Similarity between turns: 0.91 (at least 0.85 needed). Rule 2 of 6, repeated_question.":
   // the values it had, in words from the API.
   const rule = r.rule;
   let decided = `${r.reason.charAt(0).toUpperCase()}${r.reason.slice(1)}.`;
@@ -66,8 +66,8 @@ function why(r: S["Receipt"]): string {
     const held = evidence.filter((e) => e.held);
     const facts = (held.length ? held : evidence).map((e) => e.text).filter(Boolean);
     const text = facts.join("; ") || rule.text;
-    const place = rule.position && rule.of ? `rule ${rule.position} of ${rule.of}` : "the rule";
-    decided = `${text.charAt(0).toUpperCase()}${text.slice(1)} (${place}${rule.id ? `, ${rule.id}` : ""}).`;
+    const place = rule.position && rule.of ? `Rule ${rule.position} of ${rule.of}` : "The rule";
+    decided = `${text.charAt(0).toUpperCase()}${text.slice(1)}. ${place}${rule.id ? `, ${rule.id}` : ""}.`;
   }
   return `${decided} ${closed}`;
 }

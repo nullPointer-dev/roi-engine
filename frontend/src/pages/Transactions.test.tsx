@@ -78,7 +78,7 @@ describe("transactions", () => {
     expect(within(aside).getByText("Any type, looped, on Phone")).toBeInTheDocument();
     expect(
       within(aside).getByText(
-        /Score 0.91, at least 0.85 needed \(rule 2 of 6, repeat_rule\)\. It closed on its terminal event\./,
+        /Score: 0.91 \(at least 0.85 needed\)\. Rule 2 of 6, repeat_rule\. It closed on its terminal event\./,
       ),
     ).toBeInTheDocument();
     expect(

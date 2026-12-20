@@ -270,7 +270,7 @@ export function receipt(id: string): S["Receipt"] {
           value: 0.85,
           actual: 0.91,
           held: true,
-          text: "score 0.91, at least 0.85 needed",
+          text: "score: 0.91 (at least 0.85 needed)",
         },
       ],
     },

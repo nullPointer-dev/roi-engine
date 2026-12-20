@@ -143,8 +143,14 @@ def test_evidence_gives_the_value_the_transaction_had(pb):
     )
     ctx = {"loop_score": 0.912, "smoke_minutes": 6.25, "stung": True, "honey_kg": 3}
     assert [pb.evidence(e) for e in explain(cond, ctx)] == [
-        "similarity between turns 0.91, at least 0.85 needed",
-        "smoke time 6.25 min, more than 4 min needed",
+        "similarity between turns: 0.91 (at least 0.85 needed)",
+        "smoke time: 6.25 min (more than 4 min needed)",
         "stung yes",
         "honey collected present",
     ]
+
+
+def test_evidence_shows_the_value_to_the_thresholds_decimals(pb):
+    cond = c(field="loop_score", op="gte", value=0.85)
+    (e,) = explain(cond, {"loop_score": 1})
+    assert pb.evidence(e) == "similarity between turns: 1.00 (at least 0.85 needed)"
