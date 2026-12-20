@@ -33,7 +33,7 @@ describe("malformed URLs and the error page", () => {
     expect(await screen.findByRole("button", { name: "t-1" })).toBeInTheDocument();
     await waitFor(() => expect(search(router).get("from")).toBeNull());
     expect(seen.every((q) => q.get("from") !== "2026-13-45")).toBe(true);
-    expect(screen.queryByText(/Also filtered by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Also filtered/)).not.toBeInTheDocument();
   });
 
   it("catches anything that escapes a page with a Coral error page, not a stack trace", async () => {

@@ -186,6 +186,25 @@ describe("transactions", () => {
     expect(document.querySelector(".receipt__fig--end .netfig")?.textContent).toBe("n/a");
   });
 
+  it("states a day or a range in plain words, and counts one transaction in the singular", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/transactions`, () =>
+        HttpResponse.json({ items: [row("t-only")], total: 1, next_cursor: null }),
+      ),
+    );
+    const { unmount } = renderApp(
+      "/transactions?industry=alpha_ops&period=2026-11&from=2026-11-22&to=2026-11-22",
+    );
+    expect(await screen.findByText(/^Also filtered to 22 November\.$/)).toBeInTheDocument();
+    expect(await screen.findByText("1 of 1 transaction")).toBeInTheDocument();
+    unmount();
+    renderApp("/transactions?industry=alpha_ops&period=2026-11&from=2026-11-22&to=2026-11-25");
+    expect(
+      await screen.findByText(/^Also filtered from 22 November to 25 November\.$/),
+    ).toBeInTheDocument();
+  });
+
   it("pages forward and back", async () => {
     serve();
     renderApp("/transactions?industry=alpha_ops&period=2026-11");

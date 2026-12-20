@@ -59,6 +59,22 @@ const STATUS_CHOICES: Record<string, string> = {
   [NEEDS_REVIEW]: "Needs review",
 };
 
+/** "to 22 November" for one day, "from 22 to 25 November" style for a range. */
+function datePhrase(from: string, to: string, locale: string): string {
+  if (from && to && from === to) return `to ${dayLabel(from, locale)}`;
+  if (from && to) return `from ${dayLabel(from, locale)} to ${dayLabel(to, locale)}`;
+  if (from) return `from ${dayLabel(from, locale)}`;
+  if (to) return `up to ${dayLabel(to, locale)}`;
+  return "";
+}
+
+/** "Also filtered by type A, to 22 November." from the filters and the dates. */
+function alsoFiltered(parts: string[], dates: string): string {
+  const by = parts.length ? ` by ${parts.join(", ")}` : "";
+  const when = dates ? `${parts.length ? "," : ""} ${dates}` : "";
+  return `Also filtered${by}${when}.`;
+}
+
 export function TransactionsPage() {
   const g = useGlobal();
   const [params, setParams] = useSearchParams();
@@ -189,7 +205,7 @@ export function TransactionsPage() {
           title="Newest first"
           note={
             list.data &&
-            `${count(list.data.items.length, g.money.locale)} of ${count(list.data.total, g.money.locale)} transactions`
+            `${count(list.data.items.length, g.money.locale)} of ${count(list.data.total, g.money.locale)} ${list.data.total === 1 ? "transaction" : "transactions"}`
           }
           tools={<Search value={get("q")} onChange={(v) => set("q", v)} />}
         >
@@ -225,19 +241,19 @@ export function TransactionsPage() {
           </div>
           {(extras.length > 0 || hiddenOutcome) && (
             <p className="note">
-              Also filtered by{" "}
-              {[
-                ...(hiddenOutcome ? [`ended as ${label(hiddenOutcome, g.labels)}`] : []),
-                ...extras.map((k) => {
-                  const v = get(k);
-                  const shown =
-                    k === "week" || k === "from" || k === "to"
-                      ? dayLabel(v, g.money.locale)
-                      : label(v, g.labels);
-                  return `${EXTRA_NAMES[k]} ${shown}`;
-                }),
-              ].join(", ")}
-              .{" "}
+              {alsoFiltered(
+                [
+                  ...(hiddenOutcome ? [`ended as ${label(hiddenOutcome, g.labels)}`] : []),
+                  ...extras
+                    .filter((k) => k !== "from" && k !== "to")
+                    .map((k) => {
+                      const v = get(k);
+                      const shown = k === "week" ? dayLabel(v, g.money.locale) : label(v, g.labels);
+                      return `${EXTRA_NAMES[k]} ${shown}`;
+                    }),
+                ],
+                datePhrase(get("from"), get("to"), g.money.locale),
+              )}{" "}
               <button className="rowbtn" type="button" onClick={clearExtra}>
                 Clear these
               </button>
