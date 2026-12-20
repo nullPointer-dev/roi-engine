@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { MINUS } from "../lib/format";
@@ -11,11 +11,20 @@ import { server } from "../test/server";
 function serve(seen: URLSearchParams[] = []) {
   server.use(
     ...shellHandlers(),
-    http.get(`${API}/transactions`, ({ request }) => {
+    http.get(`${API}/transactions`, async ({ request }) => {
       const q = new URL(request.url).searchParams;
       seen.push(q);
       if (q.get("journey") === "journey_b") {
         return HttpResponse.json({ items: [], total: 0, next_cursor: null });
+      }
+      if (q.get("outcome") === "looped") {
+        // slower than the list on screen, as a real filter change can be
+        await delay(150);
+        return HttpResponse.json({
+          items: [row("t-loop-1", { outcome: "looped" })],
+          total: 1,
+          next_cursor: null,
+        });
       }
       const page = q.get("cursor") ? 2 : 1;
       return HttpResponse.json({
@@ -130,6 +139,29 @@ describe("transactions", () => {
     await waitFor(() => expect(seen.length).toBeGreaterThan(0));
     const last = seen.at(-1)!;
     expect([last.get("outcome"), last.get("status")]).toEqual(["looped", "needs_review"]);
+  });
+
+  it("selects from the new results when a filter changes, or none when nothing matches", async () => {
+    serve();
+    const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11");
+    await waitFor(() => expect(search(router).get("txn")).toBe("t-1-1"));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Ended as" }), "looped");
+    // never the previous list's first row while the new one loads
+    await waitFor(() => expect(search(router).get("txn")).toBe("t-loop-1"));
+    expect(await screen.findByText("t-loop-1", { selector: ".receipt__id" })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Journey" }), "journey_b");
+    await waitFor(() => expect(search(router).get("txn")).toBeNull());
+    expect(await screen.findByText("Choose a transaction")).toBeInTheDocument();
+  });
+
+  it("drops a deep-linked selection that the new filters leave out", async () => {
+    serve();
+    const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-2");
+    const outcome = await screen.findByRole("combobox", { name: "Ended as" });
+    await screen.findByText("t-1-2", { selector: ".receipt__id" });
+    expect(search(router).get("txn")).toBe("t-1-2"); // kept on first load
+    await userEvent.selectOptions(outcome, "looped");
+    await waitFor(() => expect(search(router).get("txn")).toBe("t-loop-1"));
   });
 
   it("pages forward and back", async () => {

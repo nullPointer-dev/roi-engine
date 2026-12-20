@@ -95,29 +95,40 @@ export function TransactionsPage() {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const [page, setPage] = useState(0);
   const [prevKey, setPrevKey] = useState(filterKey);
+  // After the filters or the search change, the selection is checked against the new
+  // results once they arrive (a deep link's selection, on first load, is kept).
+  const [recheck, setRecheck] = useState(false);
   if (prevKey !== filterKey) {
     setPrevKey(filterKey);
     setCursors([null]);
     setPage(0);
+    setRecheck(true);
   }
   const list = useTransactions({ ...scope, limit: PAGE, cursor: cursors[page] ?? undefined });
   const dims = useDimensions(g.scope());
 
   const selected = get("txn");
-  const first = list.data?.items[0];
+  // Only results for the current filters count: while they load, the previous list is
+  // still on screen, and its rows must not be selected.
+  const settled = list.data && !list.isPlaceholderData ? list.data.items : null;
   useEffect(() => {
-    // Open the first receipt by default, as the design does.
-    if (!selected && first) {
+    if (!settled) return;
+    const first = settled[0];
+    const stale = recheck && selected && !settled.some((r) => r.transaction_id === selected);
+    if (recheck) setRecheck(false);
+    // Open the first receipt by default, as the design does; none when nothing matches.
+    if ((!selected || stale) && (first || stale)) {
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          next.set("txn", first.transaction_id);
+          if (first) next.set("txn", first.transaction_id);
+          else next.delete("txn");
           return next;
         },
         { replace: true },
       );
     }
-  }, [selected, first, setParams]);
+  }, [settled, selected, recheck, setParams]);
   const chosen = list.data?.items.find((r) => r.transaction_id === selected);
 
   const set = (key: string, value: string) =>
