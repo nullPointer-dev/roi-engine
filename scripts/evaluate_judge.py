@@ -37,7 +37,7 @@ import numpy as np
 
 from judge_data import TestSplit, load_sample, test_splits
 from roi_api.services.judge import PROMPT_VERSION, Answer, read_cache
-from roi_engine.ml.evaluation import bootstrap, decisions, per_class
+from roi_engine.ml.evaluation import bootstrap, decisions, leanings, per_class
 from roi_engine.ml.model import costs_of, load, make_rows
 from train import encoder
 
@@ -144,9 +144,13 @@ def evaluate(
         make_rows([(e.industry, e.request, e.reply, e.behaviour) for e in ex]), encode
     )
     im = model.industries[name]
-    p = np.asarray(im.calibrator(raw), dtype=float)
-    d = decisions(p, twin, im.thresholds)
-    leaning = (p >= 0.5).astype(int)
+    # p' at the expected share, as the thresholds and the leaning are set (the same
+    # steps as training's evaluate_test and the API's classifier)
+    p = np.asarray(im.adjust(im.calibrator(raw)), dtype=float)
+    twin_p = None if twin is None else np.asarray(twin, dtype=float)
+    twin_prime = None if twin_p is None else im.twin_prime(twin_p)
+    d = decisions(p, twin_p, im.thresholds)
+    leaning = leanings(p, twin_p, im.thresholds, twin_prime)
     band = d == -1
     agree = answered & (jy == leaning)
     out["classifier_provisional"] = True

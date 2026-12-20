@@ -455,7 +455,30 @@ The judge (`roi_api/services/judge.py`) works as follows:
 On its sample of the frozen test split (`models/judge_sample.json`: 120 items per
 industry, stratified by journey and true label):
 
-_The judge has not answered any of its evaluation sample yet (`make judge-day`, then `make evaluate-judge`). Until then the band goes to review._
+**The judge alone**, against the true labels of its sample, with 95% cluster-bootstrap intervals over reply templates:
+
+| Industry | Judged (of the sample) | Accuracy | Wrong: precision | Wrong: recall | Wrong: F1 | Answered by |
+|---|---|---|---|---|---|---|
+| chatbot | 120 (120) | 0.983 (0.941 to 1.000) | 0.96 (0.86 to 1.00) | 1.00 (1.00 to 1.00) | 0.98 (0.93 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
+| ecommerce | 120 (120) | 1.000 (1.000 to 1.000) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
+| hospital_admin | 120 (120) | 1.000 (1.000 to 1.000) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
+| voice_agent | 120 (120) | 1.000 (1.000 to 1.000) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
+
+**The cascade at each industry's expected wrong share**, with and without the judge (the sample weighted to the test split's mix, then to the prior). The classifier's side is provisional until it is retrained on this corpus.
+
+| Industry | Expected wrong share | Agrees with the classifier in the band | Automatic: without, with the judge | Precision of wrong calls: without, with | Misattributed per 1,000: without, with | To review: without, with |
+|---|---|---|---|---|---|---|
+| chatbot | 4.5% | 69% | 93%, 99% | n/a, 1.00 | ₹146, ₹146 | 7%, 1% |
+| ecommerce | 7.3% | 60% | 88%, 99% | 1.00, 1.00 | $7, $7 | 12%, 1% |
+| hospital_admin | 1.2% | 60% | 87%, 100% | 1.00, 1.00 | ₹0, ₹0 | 13%, 0% |
+| voice_agent | 2.3% | 57% | 84%, 99% | n/a, 1.00 | ₹314, ₹314 | 16%, 1% |
+
+| Industry | Tokens per item: in | out | of which reasoning |
+|---|---|---|---|
+| chatbot | 68 | 222 | 182 |
+| ecommerce | 73 | 167 | 128 |
+| hospital_admin | 63 | 202 | 161 |
+| voice_agent | 65 | 228 | 190 |
 
 ## The whole chain on simulated traffic
 
