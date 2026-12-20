@@ -305,13 +305,23 @@ function FixesPanel({ month }: { month: string }) {
   const insights = useInsights(g.scope());
   const m = g.money;
   const whole = g.range && g.range.to === monthRange(g.period ?? "").to;
+  // The heading fits what is shown: fixes with their savings, days that broke the
+  // pattern, or both.
+  const shown = insights.data;
+  const anyFix = shown?.scenarios.some((s) => s.saving > 0) ?? false;
+  const anyDay = shown?.anomalies.some((a) => a.metric === "net") ?? false;
+  const title = anyFix || !anyDay ? "Fix these first" : "Look into these days";
+  const note = !shown
+    ? undefined
+    : anyFix && anyDay
+      ? `Savings re-scored on ${month}’s transactions, then the days net return broke its pattern`
+      : anyFix
+        ? `Savings re-scored on ${month}’s transactions`
+        : anyDay
+          ? `Days in ${month} when net return broke from its usual range`
+          : undefined;
   return (
-    <Panel
-      id="first"
-      className="span-5"
-      title="Fix these first"
-      note={`Savings re-scored on ${month}’s transactions`}
-    >
+    <Panel id="first" className="span-5" title={title} note={note}>
       <Region
         query={insights}
         what="Fixes"

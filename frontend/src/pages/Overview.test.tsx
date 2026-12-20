@@ -100,6 +100,30 @@ describe("overview", () => {
     ).toBeInTheDocument();
   });
 
+  it("heads the fixes panel by what it shows: only anomaly days are days to look into", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/insights`, () => HttpResponse.json({ ...insights(), scenarios: [] })),
+    );
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    const panel = await screen.findByRole("region", { name: "Look into these days" });
+    expect(
+      within(panel).getByText("Days in November when net return broke from its usual range"),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText(/Savings re-scored/)).toBeNull();
+  });
+
+  it("heads the fixes panel 'Fix these first' when it has savings and days", async () => {
+    serve();
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    const panel = await screen.findByRole("region", { name: "Fix these first" });
+    expect(
+      await within(panel).findByText(
+        "Savings re-scored on November’s transactions, then the days net return broke its pattern",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("compares with the previous month at the current prices, and as booked", async () => {
     serve();
     server.use(
