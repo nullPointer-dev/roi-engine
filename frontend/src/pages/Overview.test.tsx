@@ -51,7 +51,12 @@ describe("overview", () => {
       .map((t) => t.textContent);
     expect(stats[0]).toBe("ROI");
     expect(within(statement).getByText("106%")).toBeInTheDocument();
-    expect(within(statement).getByText("Reconciled to invoices")).toBeInTheDocument();
+    // the bills settle the allocated share (506,000 of 642,000); the rest is measured
+    expect(
+      within(statement).getByText(
+        "Bills reconciled: 79% of cost; the rest measured per transaction",
+      ),
+    ).toBeInTheDocument();
     expect(within(statement).getByText("Scored with alpha_ops config v2")).toBeInTheDocument();
   });
 
@@ -122,6 +127,20 @@ describe("overview", () => {
         "Savings re-scored on November’s transactions, then the days net return broke its pattern",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("says reconciled to invoices only when the bills settle all of the cost", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/data-quality`, () =>
+        HttpResponse.json(
+          dataQuality({ cost_by_provenance: { measured: 0, allocated: 642000, estimated: 0 } }),
+        ),
+      ),
+    );
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    const statement = await screen.findByRole("region", { name: "November statement" });
+    expect(await within(statement).findByText("Reconciled to invoices")).toBeInTheDocument();
   });
 
   it("compares with the previous month at the current prices, and as booked", async () => {

@@ -152,6 +152,11 @@ function StatementPanel({ month, before }: { month: string; before: string }) {
   const dq = useDataQuality(g.scope());
   const provenance = dq.data?.cost_by_provenance ?? {};
   const settled = (provenance.estimated ?? 0) === 0 && (provenance.allocated ?? 0) > 0;
+  // What the bills settle: the allocated share of cost (as Costs shows it); the rest
+  // is measured per transaction, so "reconciled" alone would overclaim.
+  const costTotal = Object.values(provenance).reduce((a, v) => a + v, 0);
+  const billed = costTotal ? (provenance.allocated ?? 0) / costTotal : 0;
+  const billedPct = percent(billed, g.money.locale);
 
   return (
     <Panel
@@ -169,7 +174,11 @@ function StatementPanel({ month, before }: { month: string; before: string }) {
       tools={
         dq.data &&
         (settled ? (
-          <Settled>Reconciled to invoices</Settled>
+          <Settled>
+            {billedPct === percent(1, g.money.locale)
+              ? "Reconciled to invoices"
+              : `Bills reconciled: ${billedPct} of cost; the rest measured per transaction`}
+          </Settled>
         ) : (
           <span className="note">Estimated until the bills arrive</span>
         ))
