@@ -12,6 +12,7 @@ import {
   shellHandlers,
   summary,
   timeseries,
+  totals,
 } from "../test/fixtures";
 import { renderApp, search } from "../test/render";
 import { server } from "../test/server";
@@ -52,6 +53,25 @@ describe("overview", () => {
     expect(within(statement).getByText("106%")).toBeInTheDocument();
     expect(within(statement).getByText("Reconciled to invoices")).toBeInTheDocument();
     expect(within(statement).getByText("Scored with alpha_ops config v2")).toBeInTheDocument();
+  });
+
+  it("shows n/a, never None, for an ROI and a cost per success it cannot compute", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/roi/summary`, () =>
+        HttpResponse.json(
+          summary({ total: totals({ infra: 0, labour: 0, successes: 0, value: 0, gains: 0 }) }),
+        ),
+      ),
+    );
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    const statement = await screen.findByRole("region", { name: "November statement" });
+    await within(statement).findByRole("table");
+    const stat = (name: string) =>
+      within(statement).getByText(name, { selector: "dt" }).nextElementSibling?.textContent;
+    expect(stat("ROI")).toBe("n/a");
+    expect(stat("Cost per success")).toBe("n/a");
+    expect(within(statement).queryByText("None")).toBeNull();
   });
 
   it("compares with the previous month at the current prices, and as booked", async () => {

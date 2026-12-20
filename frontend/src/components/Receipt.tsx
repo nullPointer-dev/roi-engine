@@ -131,7 +131,7 @@ function Body({ r }: { r: S["Receipt"] }) {
         </div>
         <div className="receipt__fig receipt__fig--end">
           <span className="note">ROI</span>
-          <span className="netfig fig">{percent(r.roi, m.locale, { sign: true }) || "None"}</span>
+          <span className="netfig fig">{percent(r.roi, m.locale, { sign: true }) || "n/a"}</span>
         </div>
       </div>
       <div>

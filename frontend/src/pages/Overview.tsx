@@ -269,11 +269,11 @@ function StatementBody({
       />
       <StatRow
         items={[
-          { label: "ROI", value: percent(t.roi, g.money.locale) || "None" },
+          { label: "ROI", value: percent(t.roi, g.money.locale) || "n/a" },
           { label: "Cost to serve", value: money(t.cost, g.money, { scale }) },
           {
             label: "Cost per success",
-            value: money(t.cost_per_success, g.money, { scale: NO_SCALE }) || "None",
+            value: money(t.cost_per_success, g.money, { scale: NO_SCALE }) || "n/a",
           },
           {
             label: "Transactions",

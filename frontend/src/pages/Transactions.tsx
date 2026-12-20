@@ -399,7 +399,7 @@ function Table({
                 <td className="r fig">{money(r.cost_to_serve, m, exact)}</td>
                 <td className="r fig">{money(r.outcome_value, m, { ...exact, sign: true })}</td>
                 <td className="r fig">{money(r.net_value, m, { ...exact, sign: true })}</td>
-                <td className="r fig">{percent(r.roi, m.locale, { sign: true }) || "None"}</td>
+                <td className="r fig">{percent(r.roi, m.locale, { sign: true }) || "n/a"}</td>
               </tr>
             );
           })}

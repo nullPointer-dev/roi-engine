@@ -164,6 +164,28 @@ describe("transactions", () => {
     await waitFor(() => expect(search(router).get("txn")).toBe("t-loop-1"));
   });
 
+  it("shows n/a, never None, for an ROI with no cost", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/transactions`, () =>
+        HttpResponse.json({
+          items: [row("t-free", { cost_to_serve: 0, roi: null, net_value: 0, outcome_value: 0 })],
+          total: 1,
+          next_cursor: null,
+        }),
+      ),
+      http.get(`${API}/transactions/:id`, ({ params }) =>
+        HttpResponse.json({ ...receipt(String(params.id)), roi: null }),
+      ),
+    );
+    renderApp("/transactions?industry=alpha_ops&period=2026-11");
+    const cell = await screen.findByRole("button", { name: "t-free" });
+    expect(cell.closest("tr")).toHaveTextContent("n/a");
+    await screen.findByText("t-free", { selector: ".receipt__id" });
+    expect(screen.queryByText("None")).toBeNull();
+    expect(document.querySelector(".receipt__fig--end .netfig")?.textContent).toBe("n/a");
+  });
+
   it("pages forward and back", async () => {
     serve();
     renderApp("/transactions?industry=alpha_ops&period=2026-11");
