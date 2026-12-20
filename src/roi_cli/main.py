@@ -343,6 +343,13 @@ def seed_cmd(
             "answers, scale and end date; otherwise wipe it and seed again."
         ),
     ] = False,
+    fresh: Annotated[
+        bool,
+        typer.Option(
+            help="Wipe the demo data first (bought judge verdicts stay) and seed again: "
+            "a freshly seeded database, as make demo snapshots it."
+        ),
+    ] = False,
     labelled: Annotated[Path, typer.Option(help="Where to write the labelled reply set.")] = Path(
         "data/labelled.jsonl"
     ),
@@ -357,6 +364,10 @@ def seed_cmd(
     from roi_api.settings import get_settings
 
     with _session() as session:
+        if fresh:
+            from roi_api.services import fingerprint
+
+            fingerprint.wipe(session)
         try:
             summary = run_seed(
                 session,

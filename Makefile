@@ -1,5 +1,5 @@
 # Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
-.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down llm-status judge-day evaluate-judge
+.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check llm-status judge-day evaluate-judge
 
 FRONTEND := $(wildcard frontend/package.json)
 
@@ -59,7 +59,21 @@ up:
 down:
 	docker compose down
 
-# The only targets that load .env: the network LLM scripts. ARGS passes options through.
+# The demo stack for recording: the key from .env at run time (live judging), the seeded
+# data and judge cache, the demo clock, and Live mode at 0.3 transactions a second per
+# industry. The first run snapshots the freshly seeded database; demo-reset restores it
+# in seconds (bought judge verdicts are kept); demo-check says what is ready.
+demo:
+	sh scripts/demo.sh up
+
+demo-reset:
+	sh scripts/demo.sh reset
+
+demo-check:
+	uv run python scripts/demo_check.py
+
+# The scripts that read .env (the network LLM scripts); the API container also gets the
+# key from it at run time, through docker compose. ARGS passes options through.
 llm-status:
 	uv run --env-file .env python scripts/llm_status.py $(ARGS)
 

@@ -25,6 +25,15 @@ services:
       DATABASE_URL: postgresql+psycopg://roi:${POSTGRES_PASSWORD:-roi}@db:5432/roi
       SEED_SCALE: ${SEED_SCALE:-0.25}
       DEMO_END_DATE: ${DEMO_END_DATE:-2026-12-15}
+      # Live mode and live judging. The key reaches this container at run time only, from
+      # .env by compose's variable substitution: never baked into an image, logged,
+      # returned by the API or sent to the browser. Without it, live judging stays off.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      JUDGE_LIVE: ${JUDGE_LIVE:-1}
+      JUDGE_RESERVE: ${JUDGE_RESERVE:-3}
+      JUDGE_MAX_PER_HOUR: ${JUDGE_MAX_PER_HOUR:-20}
+      DEMO_CLOCK: ${DEMO_CLOCK:-1}
+      LIVE_RATE: ${LIVE_RATE:-1.0}
     depends_on:
       db:
         condition: service_healthy
