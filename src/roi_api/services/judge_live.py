@@ -1,0 +1,393 @@
+"""Live judging: the API asks the judge about new band items as they arrive.
+
+The fourth place allowed to call the network (with scripts/llm_status.py, judge_day.py
+and summarise_week.py), and only when JUDGE_LIVE is on and OPENROUTER_API_KEY is set at
+run time (docker compose passes it from .env; it is never baked into an image, logged,
+returned or sent to the browser). Tests and CI use a fake transport.
+
+- **What is asked.** A transaction the classifier leaves in the band (status
+  needs_review, decided by ML, with a reply) gets its judge item: the same prompt,
+  policy, free models and JSON schema as scripts/judge_day.py, by the same cache key.
+  A key already answered (in the committed batch cache or the database) is never asked.
+- **Batches.** Up to `batch` items of one policy per request, flushed every `flush_s`
+  seconds; a request times out after the client's timeout (30 s). One attempt: a batch
+  that fails or times out leaves its items waiting for the judge or a person.
+- **Budget.** The free tier's 50 requests a day are per account, shared with judge-day.
+  Before each request the remaining count is read from /key (cached for a minute, and
+  counted down for each request sent since); asking stops at `reserve` left and at
+  `max_per_hour` requests in the last hour.
+- **After an answer.** Each verdict is stored (judge_verdicts, with model, time,
+  latency, reason, live) and its transactions are re-scored like any judge decision;
+  Live mode's viewers get an `update` with the new outcome.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections import deque
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from roi_api.db.tables import JudgeVerdictRow, ResultRow, TransactionRow
+from roi_api.services import scoring
+from roi_api.services.configs import DbSource
+from roi_api.services.judge import (
+    PROMPT_VERSION,
+    SCHEMA,
+    SYSTEM,
+    Answer,
+    CachedJudge,
+    cache_key,
+    parse_verdicts,
+    policy_for,
+    stored_answers,
+)
+from roi_api.services.llm import (
+    Allowance,
+    LLMError,
+    Transport,
+    allowance,
+    content_json,
+    is_free,
+    structured_chat_body,
+    usage_of,
+)
+from roi_engine.classify import exchange_of
+
+log = logging.getLogger("roi_api.judge_live")
+
+TxnKey = tuple[str, str]
+
+
+@dataclass(slots=True)
+class Pending:
+    key: str
+    request: str | None
+    reply: str
+    policy: str
+    models: tuple[str, ...]
+    industry: str
+    txns: set[TxnKey] = field(default_factory=set)
+
+
+@dataclass(slots=True)
+class Status:
+    """What Review shows: whether live judging runs, and the day's budget."""
+
+    live: bool
+    key_set: bool
+    remaining: int | None
+    limit: int | None
+    used: int | None
+    reserve: int
+    max_per_hour: int
+    sent_last_hour: int
+    pending: int
+    stopped: str | None
+
+
+class LiveJudge:
+    def __init__(
+        self,
+        factory: sessionmaker[Session],
+        client: Transport,
+        *,
+        batch: int = 5,
+        reserve: int = 3,
+        max_per_hour: int = 20,
+        allowance_ttl: float = 60.0,
+        cached: Callable[[], CachedJudge] | None = None,
+        on_update: Callable[[str, list[Any]], object] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.factory = factory
+        self.client = client
+        self.batch = batch
+        self.reserve = reserve
+        self.max_per_hour = max_per_hour
+        self.allowance_ttl = allowance_ttl
+        self.cached = cached
+        self.on_update = on_update
+        self.clock = clock
+        self._inbox: list[TxnKey] = []
+        self._pending: dict[str, Pending] = {}
+        self._lock = threading.Lock()
+        self._ask = threading.Lock()  # one request at a time, for the budget's sake
+        self._sent: deque[float] = deque()
+        self._allowance: tuple[float, Allowance] | None = None
+        self._since_read = 0
+        self.stopped: str | None = None
+
+    # ------------------------------------------------------------------ intake
+
+    def notice(self, results: Sequence[Any]) -> None:
+        """Called after scoring: band results join the next batch (thread-safe)."""
+        keys = [
+            (r.tenant, r.transaction_id)
+            for r in results
+            if r.status.value == "needs_review" and r.method.value == "ml"
+        ]
+        if keys:
+            with self._lock:
+                self._inbox.extend(keys)
+
+    def _items(self, session: Session, keys: Sequence[TxnKey]) -> list[Pending]:
+        """The judge items for these transactions, if still waiting and not answered."""
+        if not keys:
+            return []
+        source = DbSource(session)
+        known = self.cached() if self.cached else None
+        stored = stored_answers(session)
+        out: dict[str, Pending] = {}
+        for tenant, txn_id in dict.fromkeys(keys):
+            r = session.scalar(
+                select(ResultRow).where(
+                    ResultRow.tenant == tenant,
+                    ResultRow.transaction_id == txn_id,
+                    ResultRow.is_current.is_(True),
+                )
+            )
+            if r is None or r.status != "needs_review" or r.method != "ml":
+                continue
+            t = session.scalar(
+                select(TransactionRow).where(
+                    TransactionRow.tenant == tenant, TransactionRow.transaction_id == txn_id
+                )
+            )
+            if t is None:
+                continue
+            cfg = source.resolve(r.config_name, r.config_version).config
+            jc = cfg.classification.ml.judge
+            ex = exchange_of(t.signals, cfg)
+            if jc is None or ex.reply is None:
+                continue
+            models = tuple(m for m in jc.models if is_free(m))
+            if not models:
+                continue
+            policy = policy_for(jc, t.journey)
+            key = cache_key(policy, ex.request, ex.reply)
+            if key in stored or (
+                known is not None and known.answer(policy, ex.request, ex.reply, models)
+            ):
+                continue
+            p = out.setdefault(key, Pending(key, ex.request, ex.reply, policy, models, r.industry))
+            p.txns.add((tenant, txn_id))
+        return list(out.values())
+
+    # ------------------------------------------------------------------ budget
+
+    def _remaining(self) -> Allowance:
+        now = self.clock()
+        if self._allowance is None or now - self._allowance[0] > self.allowance_ttl:
+            self._allowance = (now, allowance(self.client))
+            self._since_read = 0
+        a = self._allowance[1]
+        if a.remaining is None:
+            return a
+        return Allowance(a.limit, a.used, a.remaining - self._since_read)
+
+    def can_ask(self) -> bool:
+        now = self.clock()
+        while self._sent and now - self._sent[0] > 3600:
+            self._sent.popleft()
+        if len(self._sent) >= self.max_per_hour:
+            self.stopped = (
+                f"{len(self._sent)} judge requests in the last hour (cap {self.max_per_hour})"
+            )
+            return False
+        try:
+            a = self._remaining()
+        except LLMError as err:
+            self.stopped = f"could not read the day's allowance ({err.status})"
+            return False
+        if a.remaining is not None and a.remaining <= self.reserve:
+            self.stopped = f"only {a.remaining} free requests left today (reserve {self.reserve})"
+            return False
+        self.stopped = None
+        return True
+
+    def status(self) -> Status:
+        try:
+            a = self._remaining()
+        except LLMError:
+            a = Allowance(None, None, None)
+        now = self.clock()
+        return Status(
+            live=True,
+            key_set=True,
+            remaining=a.remaining,
+            limit=a.limit,
+            used=a.used,
+            reserve=self.reserve,
+            max_per_hour=self.max_per_hour,
+            sent_last_hour=sum(1 for t in self._sent if now - t <= 3600),
+            pending=len(self._pending) + len(self._inbox),
+            stopped=self.stopped,
+        )
+
+    # ------------------------------------------------------------------ asking
+
+    def _request(self, items: Sequence[Pending]) -> dict[str, Answer]:
+        """One request for items of one policy; empty when stopped, failed or timed out."""
+        with self._ask:
+            if not self.can_ask():
+                return {}
+            ids = {f"i{n + 1}": it for n, it in enumerate(items)}
+            body = structured_chat_body(
+                list(items[0].models),
+                [
+                    {"role": "system", "content": SYSTEM},
+                    {
+                        "role": "user",
+                        "content": f"Policy: {items[0].policy}\n\nItems:\n" + _listing(ids),
+                    },
+                ],
+                SCHEMA,
+                max_tokens=max(8192, 600 * len(ids)),
+                reasoning_effort="low",
+            )
+            started = datetime.now(UTC)
+            self._sent.append(self.clock())
+            self._since_read += 1
+            try:
+                resp = self.client.post("/chat/completions", body)
+            except LLMError as err:
+                log.warning("live judge request failed (HTTP %s); items stay waiting", err.status)
+                return {}
+            latency = round((datetime.now(UTC) - started).total_seconds(), 2)
+            verdicts = parse_verdicts(resp.body, set(ids))
+            if verdicts is None:
+                _, finish = content_json(resp.body)
+                log.warning("live judge answer malformed (finish %s); items stay waiting", finish)
+                return {}
+            u = usage_of(resp.body)
+            n = len(ids)
+            model = str(resp.body.get("model") or items[0].models[0])
+            return {
+                ids[i].key: Answer(
+                    label=v["label"],
+                    confidence=v["confidence"],
+                    reason=v["reason"],
+                    model=model,
+                    tokens_in=round(u.prompt / n),
+                    tokens_out=round(u.completion / n),
+                    reasoning_tokens=round(u.reasoning / n),
+                    batch=n,
+                    date=started.date().isoformat(),
+                    at=started.isoformat(timespec="seconds"),
+                    latency_s=latency,
+                    prompt_version=PROMPT_VERSION,
+                    live=True,
+                )
+                for i, v in verdicts.items()
+            }
+
+    def _apply(self, answers: dict[str, Answer], items: Sequence[Pending]) -> list[Any]:
+        """Store the verdicts, re-score their transactions; the new results."""
+        if not answers:
+            return []
+        by_key = {it.key: it for it in items}
+        with self.factory() as session:
+            for key, a in answers.items():
+                first = sorted(by_key[key].txns)[0]
+                session.merge(
+                    JudgeVerdictRow(
+                        key=key,
+                        label=a.label,
+                        confidence=a.confidence,
+                        reason=a.reason,
+                        model=a.model,
+                        tokens_in=a.tokens_in,
+                        tokens_out=a.tokens_out,
+                        reasoning_tokens=a.reasoning_tokens,
+                        batch=a.batch,
+                        date=a.date,
+                        at=a.at,
+                        latency_s=a.latency_s,
+                        prompt_version=a.prompt_version,
+                        live=True,
+                        tenant=first[0],
+                        transaction_id=first[1],
+                    )
+                )
+            session.commit()
+            txns = sorted({t for k in answers for t in by_key[k].txns})
+            report = scoring.rescore(session, txns, trigger="judge")
+            return list(report.results)
+
+    def flush(self) -> list[Any]:
+        """Ask about everything waiting, in batches of one policy; the re-scored results."""
+        with self._lock:
+            inbox, self._inbox = self._inbox, []
+        if inbox:
+            with self.factory() as session:
+                for p in self._items(session, inbox):
+                    held = self._pending.setdefault(p.key, p)
+                    held.txns |= p.txns
+        if not self._pending:
+            return []
+        groups: dict[tuple[str, tuple[str, ...]], list[Pending]] = {}
+        for p in self._pending.values():
+            groups.setdefault((p.policy, p.models), []).append(p)
+        done: list[Any] = []
+        for items in groups.values():
+            for i in range(0, len(items), self.batch):
+                part = items[i : i + self.batch]
+                answers = self._request(part)
+                if not answers:
+                    if self.stopped:
+                        return done  # the budget is spent: the rest stay waiting
+                    continue  # failed or timed out: these stay waiting, the next batch tries
+                for key in answers:
+                    self._pending.pop(key, None)
+                results = self._apply(answers, part)
+                done.extend(results)
+                if self.on_update:
+                    by_industry: dict[str, list[Any]] = {}
+                    for r in results:
+                        by_industry.setdefault(r.industry, []).append(r)
+                    for industry, rs in by_industry.items():
+                        self.on_update(industry, rs)
+        return done
+
+    def ask_now(self, tenant: str, transaction_id: str) -> tuple[list[Any], str | None]:
+        """One request for one waiting transaction: its re-scored result, or why not."""
+        with self.factory() as session:
+            items = self._items(session, [(tenant, transaction_id)])
+        if not items:
+            return [], "it is not waiting for the judge, or its verdict is already known"
+        answers = self._request(items)
+        if not answers:
+            return [], self.stopped or "the judge did not answer; it stays waiting"
+        self._pending.pop(items[0].key, None)
+        results = self._apply(answers, items)
+        if self.on_update:
+            for r in results:
+                self.on_update(r.industry, [r])
+        return results, None
+
+
+def _listing(ids: dict[str, Pending]) -> str:
+    import json
+
+    return json.dumps(
+        [{"id": i, "request": it.request or "", "reply": it.reply} for i, it in ids.items()],
+        ensure_ascii=False,
+        indent=1,
+    )
+
+
+current: LiveJudge | None = None
+"""The running worker, when JUDGE_LIVE is on (set by the app); scoring notices to it."""
+
+
+def notice(results: Sequence[Any]) -> None:
+    if current is not None:
+        current.notice(results)

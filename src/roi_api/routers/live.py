@@ -32,8 +32,9 @@ async def stream(
     every viewer (started by the first, stopped two minutes after the last leaves).
 
     Events: `hello` once (the industry and the rate), `transaction` per scored
-    transaction (id, time, outcome, status, cost to serve, net return, ROI), and
-    `heartbeat` when nothing else was sent for a while. `retry` asks the browser to
+    transaction (id, time, outcome, status, cost to serve, net return, ROI), `update`
+    when one is re-scored (the judge decided it, live), and `heartbeat` when nothing
+    else was sent for a while. `retry` asks the browser to
     reconnect after 3 s if the connection drops."""
     hub: Hub = request.app.state.live
     beat: float = request.app.state.live_heartbeat
@@ -53,8 +54,11 @@ async def stream(
                 except TimeoutError:
                     yield _event("heartbeat", {})
                     continue
-                yield _event("transaction", item)
-                sent += 1
+                # the dict is shared by every viewer: read it, never change it
+                kind = str(item.get("_event", "transaction"))
+                yield _event(kind, {k: v for k, v in item.items() if k != "_event"})
+                if kind == "transaction":
+                    sent += 1
         finally:
             hub.unsubscribe(industry, queue)
 

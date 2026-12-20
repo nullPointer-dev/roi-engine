@@ -184,6 +184,13 @@ class Verdict:
     cost: float
     """In the judge's own currency (`judge.currency`)."""
     currency: str
+    at: str | None = None
+    """When the judge was asked: an ISO time, or only the date for older batch answers."""
+    latency_s: float | None = None
+    """How long the request took, in seconds, when it was timed."""
+    live: bool = False
+    """Asked by the API as the transaction arrived (or on request), not in a batch run."""
+    prompt_version: str | None = None
 
 
 @dataclass(slots=True, frozen=True)
@@ -251,6 +258,8 @@ class Result:
     model_hash: str | None = None
     p_wrong: float | None = None
     """The classifier's p' when it read the reply: what monitoring the prior reads."""
+    verdict: Verdict | None = None
+    """The judge's answer, when the judge was asked: with its provenance."""
     signals: dict[str, Any] = field(default_factory=dict)
     missing_signals: list[str] = field(default_factory=list)
     unknown_type: bool = False

@@ -33,6 +33,7 @@ from roi_api.db.tables import (
     table,
 )
 from roi_api.services.configs import DbSource
+from roi_api.services.judge import stored_answers
 from roi_api.services.ml import classifier, judge, similarity
 from roi_engine.aggregate import bucket
 from roi_engine.config.resolve import ResolvedConfig
@@ -205,6 +206,10 @@ def persist(session: Session, results: Sequence[Result], versions: Versions, tri
                 "config_hash": r.config_hash,
                 "model_version": r.model_version,
                 "p_wrong": r.p_wrong,
+                "judge_model": r.verdict.model if r.verdict else None,
+                "judge_at": r.verdict.at if r.verdict else None,
+                "judge_live": r.verdict.live if r.verdict else None,
+                "judge_latency_s": r.verdict.latency_s if r.verdict else None,
                 "model_hash": r.model_hash,
                 "missing_signals": r.missing_signals,
                 "unknown_type": r.unknown_type,
@@ -305,7 +310,7 @@ def rescore(
             labels=load_labels(session, part),
             similarity=similarity(),
             classifier=classifier(),
-            judge=judge(),
+            judge=judge().with_answers(stored_answers(session)),
         )
         persist(session, batch.results, versions, trigger)
         report.results.extend(batch.results)
@@ -364,6 +369,10 @@ def ingest(
     summary.accepted = len(fresh)
     keys = list(dict.fromkeys((e.tenant, e.transaction_id) for e in fresh.values()))
     report = rescore(session, keys, trigger="ingest", now=now, source=source)
+    # new band items join live judging, when it runs (a late import: it uses rescore)
+    from roi_api.services import judge_live
+
+    judge_live.notice(report.results)
     summary.transactions = len(report.results)
     summary.results = report.results
     return summary

@@ -41,6 +41,19 @@ class Settings:
     """Seconds a simulator keeps running after its last viewer leaves (LIVE_LINGER)."""
     live_heartbeat: float = 15.0
     """Seconds between heartbeats on a quiet stream (LIVE_HEARTBEAT)."""
+    demo_clock: bool = False
+    """Live transactions are stamped on the seeded window's last day at the current time
+    of day (DEMO_CLOCK=1), so the demo's December reads as one month."""
+    judge_live: bool = False
+    """The API asks the judge about new band items (JUDGE_LIVE=1, and a key at run time).
+    On in docker compose; off in tests and CI."""
+    judge_reserve: int = 3
+    """Stop asking with this many free requests left today (JUDGE_RESERVE)."""
+    judge_max_per_hour: int = 20
+    """At most this many judge requests in any hour (JUDGE_MAX_PER_HOUR)."""
+    judge_batch: int = 5
+    judge_flush_s: float = 15.0
+    judge_timeout_s: float = 30.0
 
 
 @lru_cache
@@ -60,4 +73,11 @@ def get_settings() -> Settings:
         live_rate=float(os.environ.get("LIVE_RATE", "1.0")),
         live_linger=float(os.environ.get("LIVE_LINGER", "120")),
         live_heartbeat=float(os.environ.get("LIVE_HEARTBEAT", "15")),
+        demo_clock=os.environ.get("DEMO_CLOCK", "0") == "1",
+        judge_live=os.environ.get("JUDGE_LIVE", "0") == "1",
+        judge_reserve=int(os.environ.get("JUDGE_RESERVE", "3")),
+        judge_max_per_hour=int(os.environ.get("JUDGE_MAX_PER_HOUR", "20")),
+        judge_batch=int(os.environ.get("JUDGE_BATCH", "5")),
+        judge_flush_s=float(os.environ.get("JUDGE_FLUSH_SECONDS", "15")),
+        judge_timeout_s=float(os.environ.get("JUDGE_TIMEOUT_SECONDS", "30")),
     )

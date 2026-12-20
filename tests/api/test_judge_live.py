@@ -1,0 +1,170 @@
+"""Live judging with a fake judge: band items are judged and re-scored, "Ask the judge
+now" works for one item, the reserve and the hourly cap stop calls, a timeout leaves the
+item waiting, and the key never appears in logs or responses."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from roi_api.services import judge_live, scoring
+from roi_api.services.judge import CachedJudge
+from roi_api.services.judge_live import LiveJudge
+from roi_api.services.llm import LLMClient, LLMError
+from roi_engine import Outcome, Prediction
+from tests.api.test_judge import FakeClient
+
+SECRET = "sk-or-v1-0123456789abcdef-SECRET"
+
+
+class Unsure:
+    """Every reply lands in the band, leaning wrong: it waits for the judge."""
+
+    def predict(self, text: str, ctx: Any) -> Prediction:
+        return Prediction(Outcome.WRONG, 0.55, "in the band", decided=False, p_wrong=0.5)
+
+
+def events(n: int, start: int = 0) -> list[dict[str, Any]]:
+    return [
+        {
+            "event_id": f"j{i}",
+            "transaction_id": f"j{i}",
+            "industry": "chatbot",
+            "transaction_type": "order_tracking",
+            "channel": "web_chat",
+            "timestamp": "2026-11-03T10:00:00+00:00",
+            "signals": {
+                "status": "completed",
+                "ai_turns": 1,
+                "turns": [f"where is order {i}"],
+                "response_text": f"Your password was reset for account {i}.",
+            },
+        }
+        for i in range(start, start + n)
+    ]
+
+
+@pytest.fixture
+def setup(client: TestClient, db, monkeypatch):
+    monkeypatch.setattr(scoring, "classifier", lambda: Unsure())
+    monkeypatch.setenv("OPENROUTER_API_KEY", SECRET)
+    updates: list[tuple[str, list[Any]]] = []
+
+    def make(fake: FakeClient, **kw: Any) -> LiveJudge:
+        worker = LiveJudge(
+            db.info["factory"],
+            fake,
+            cached=lambda: CachedJudge([]),  # no batch answers: every item is asked
+            on_update=lambda industry, rs: updates.append((industry, rs)),
+            **kw,
+        )
+        monkeypatch.setattr(judge_live, "current", worker)
+        client.app.state.judge = worker
+        return worker
+
+    return make, updates
+
+
+def receipt(client: TestClient, txn: str) -> dict[str, Any]:
+    return client.get(f"/transactions/{txn}").json()
+
+
+def test_a_band_item_is_judged_live_and_re_scored(client: TestClient, setup):
+    make, updates = setup
+    fake = FakeClient(["echo"])
+    worker = make(fake)
+    assert client.post("/transactions/batch", json=events(3)).status_code == 202
+    assert receipt(client, "j0")["status"] == "needs_review"  # waiting for the judge
+
+    worker.flush()
+    assert len(fake.bodies) == 1  # one request for the three items
+    body = fake.bodies[0]
+    assert all(m.endswith(":free") for m in body["models"])  # free models only
+    for txn in ("j0", "j1", "j2"):
+        r = receipt(client, txn)
+        assert r["method"] == "judge" and r["status"] != "needs_review"
+        assert r["judge"]["live"] is True and r["judge"]["model"].endswith(":free")
+        assert r["judge"]["at"] and r["judge"]["latency_s"] is not None
+    # Live mode's viewers hear about the new outcome
+    assert updates and {r.transaction_id for _, rs in updates for r in rs} == {"j0", "j1", "j2"}
+    # bought once: the same item is never asked again
+    worker.notice([])
+    assert client.post("/transactions/batch", json=events(1, start=0)).status_code == 202
+    worker.flush()
+    assert len(fake.bodies) == 1
+
+
+def test_ask_the_judge_now_for_one_item(client: TestClient, setup):
+    make, _ = setup
+    fake = FakeClient(["echo"])
+    make(fake)
+    client.post("/transactions/batch", json=events(2))
+    out = client.post("/transactions/j1/judge").json()
+    assert out["status"] == "judged"
+    assert out["receipt"]["judge"]["live"] is True and out["receipt"]["method"] == "judge"
+    assert len(fake.bodies) == 1
+    assert len(fake.bodies[0]["messages"][1]["content"].split('"id"')) == 2  # one item
+    assert receipt(client, "j0")["status"] == "needs_review"  # the other still waits
+
+
+def test_the_reserve_and_the_hourly_cap_stop_calls(client: TestClient, setup):
+    make, _ = setup
+    near_limit = FakeClient(["echo"], used=47)  # 3 left: the reserve
+    worker = make(near_limit, reserve=3)
+    client.post("/transactions/batch", json=events(2))
+    worker.flush()
+    assert near_limit.bodies == []
+    assert "reserve" in (worker.stopped or "")
+    assert receipt(client, "j0")["status"] == "needs_review"
+    status = client.get("/judge/status").json()
+    assert status["live"] is True and status["remaining"] == 3 and "reserve" in status["stopped"]
+
+    capped = FakeClient(["echo", "echo"])
+    worker = make(capped, batch=1, max_per_hour=1)
+    client.post("/transactions/batch", json=events(2, start=10))
+    worker.flush()
+    assert len(capped.bodies) == 1  # one request, then the hourly cap
+    assert "last hour" in (worker.stopped or "")
+
+
+def test_a_timeout_leaves_the_item_waiting(client: TestClient, setup):
+    make, _ = setup
+    fake = FakeClient([LLMError(0, "no answer from the judge: The read operation timed out")])
+    worker = make(fake)
+    client.post("/transactions/batch", json=events(1))
+    worker.flush()
+    r = receipt(client, "j0")
+    assert r["status"] == "needs_review" and r["judge"] is None
+    out = client.post("/transactions/j0/judge").json()  # a second try, by hand, works
+    assert out["status"] == "judged"
+
+
+def test_the_key_never_appears_in_logs_or_responses(client: TestClient, setup, caplog):
+    make, _ = setup
+    caplog.set_level(logging.DEBUG)
+    fake = FakeClient([LLMError(401, "invalid key"), "echo"])
+    worker = make(fake)
+    client.post("/transactions/batch", json=events(2))
+    worker.flush()
+    seen = [
+        client.get("/judge/status").text,
+        client.post("/transactions/j1/judge").text,
+        client.get("/transactions/j0").text,
+        client.get("/openapi.json").text,
+        caplog.text,
+        repr(LLMClient(api_key=SECRET)),
+    ]
+    assert all(SECRET not in s and "SECRET" not in s for s in seen)
+    status = client.get("/judge/status").json()
+    assert status["key_set"] is True  # a flag that a key is set, never the key
+
+
+def test_live_judging_is_off_without_a_worker(client: TestClient, monkeypatch):
+    monkeypatch.setattr(scoring, "classifier", lambda: Unsure())
+    client.post("/transactions/batch", json=events(1))
+    out = client.post("/transactions/j0/judge").json()
+    assert out["status"] == "waiting" and "off" in out["detail"]
+    assert client.get("/judge/status").json()["live"] is False

@@ -190,6 +190,13 @@ class ResultRow(Base):
     model_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     p_wrong: Mapped[float | None] = mapped_column(Float, nullable=True)
     """The classifier's p' for the reply, when it read one (for monitoring the prior)."""
+    judge_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    """When the judge was asked: the model that answered, and the provenance below."""
+    judge_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    """When it was asked: an ISO time, or only the date for older batch answers."""
+    judge_live: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    """Asked by the API as it arrived or on request (live), or in a batch run."""
+    judge_latency_s: Mapped[float | None] = mapped_column(Float, nullable=True)
     missing_signals: Mapped[list[str]] = mapped_column(Json)
     unknown_type: Mapped[bool] = mapped_column(Boolean, default=False)
     unknown_channel: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -312,3 +319,28 @@ def table(model: type[Base]) -> Table:
     """The Core table behind a model: bulk inserts through it batch rows into
     multi-row VALUES statements instead of the ORM's per-row path."""
     return cast(Table, model.__table__)
+
+
+class JudgeVerdictRow(Base):
+    """A verdict the API bought at run time (live judging, or "Ask the judge now"), by the
+    same cache key as the committed batch answers: bought once, kept with the database.
+    The transaction it was first asked for is kept for reference."""
+
+    __tablename__ = "judge_verdicts"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    label: Mapped[str] = mapped_column(String(16))
+    confidence: Mapped[float] = mapped_column(Float)
+    reason: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(String(128))
+    tokens_in: Mapped[int] = mapped_column(Integer)
+    tokens_out: Mapped[int] = mapped_column(Integer)
+    reasoning_tokens: Mapped[int] = mapped_column(Integer)
+    batch: Mapped[int] = mapped_column(Integer)
+    date: Mapped[str] = mapped_column(String(10))
+    at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    latency_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(32))
+    live: Mapped[bool] = mapped_column(Boolean, default=True)
+    tenant: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    transaction_id: Mapped[str | None] = mapped_column(String(128), nullable=True)

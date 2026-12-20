@@ -37,6 +37,12 @@ def ml_metrics(industry: str, session: SessionDep, f: FiltersDep) -> MlMetricsOu
             .group_by(ResultRow.method)
         )
     }
+    # of the judge's decisions, those it made live (asked by the API), not in a batch run
+    judged_live = session.scalar(
+        f.apply(select(func.count(ResultRow.id))).where(
+            ResultRow.method == "judge", ResultRow.judge_live.is_(True)
+        )
+    )
     labels = session.scalar(
         select(func.count(LabelRow.id))
         .join(
@@ -62,6 +68,7 @@ def ml_metrics(industry: str, session: SessionDep, f: FiltersDep) -> MlMetricsOu
         classifier=ClassifierEval(**classifier) if classifier else None,
         decided_by=by_method,
         waiting=waiting,
+        judged_live=int(judged_live or 0),
         needs_review=int(needs_review or 0),
         labels=int(labels or 0),
         judge_cost=float(judge_cost or 0.0),

@@ -76,6 +76,7 @@ class Simulator:
     task: asyncio.Task[None] | None = None
     stopper: asyncio.TimerHandle | None = None
     made: int = 0
+    currency: str | None = None
     behind: float = 0.0
     """Seconds the simulator fell behind its rate, in all."""
 
@@ -132,6 +133,19 @@ class Hub:
                     await sim.task
         self.sims.clear()
 
+    def publish_update(self, industry: str, results: list[Any]) -> None:
+        """Send re-scored transactions (the judge decided them) to the industry's viewers
+        as `update` events. Call on the event loop (from a thread: call_soon_threadsafe)."""
+        sim = self.sims.get(industry)
+        if sim is None or not sim.viewers or sim.currency is None:
+            return
+        for r in results:
+            item = {**payload(r, sim.currency), "_event": "update"}
+            for queue in list(sim.viewers):
+                if queue.full():
+                    queue.get_nowait()
+                queue.put_nowait(item)
+
     def running(self) -> dict[str, dict[str, Any]]:
         return {
             name: {"viewers": len(s.viewers), "made": s.made, "behind_s": round(s.behind, 1)}
@@ -164,6 +178,7 @@ class Hub:
                 await asyncio.sleep(interval)
                 continue
             sim.made += 1
+            sim.currency = item["currency"]
             for queue in list(sim.viewers):
                 if queue.full():  # a slow viewer loses the oldest, never blocks the rest
                     queue.get_nowait()

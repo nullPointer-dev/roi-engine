@@ -303,6 +303,40 @@ class HistoryEntry(BaseModel):
     created_at: datetime
 
 
+class JudgeProvenance(BaseModel):
+    model: str
+    at: str | None
+    """An ISO time, or only the date for older batch answers."""
+    live: bool
+    """Asked by the API (live judging or "Ask the judge now"), not in a batch run."""
+    latency_s: float | None
+
+
+class JudgeStatusOut(BaseModel):
+    """Live judging and the day's budget. The key itself is never returned."""
+
+    live: bool
+    """Whether the API asks the judge about new band items now."""
+    key_set: bool
+    remaining: int | None
+    """Free model requests left today, as OpenRouter counts them (shared with judge-day)."""
+    limit: int | None
+    used: int | None
+    reserve: int
+    max_per_hour: int
+    sent_last_hour: int
+    pending: int
+    stopped: str | None
+    """Why asking has stopped, if it has (the reserve, the hourly cap, an error)."""
+
+
+class JudgeNowOut(BaseModel):
+    status: str
+    """judged, or waiting (the judge is off, stopped, failed or timed out)."""
+    detail: str | None = None
+    receipt: Receipt | None = None
+
+
 class Receipt(TransactionRowOut):
     currency: str
     locale: str
@@ -322,6 +356,8 @@ class Receipt(TransactionRowOut):
     model_version: str | None = None
     """The trained model that scored it, when the classifier was asked."""
     model_hash: str | None = None
+    judge: JudgeProvenance | None = None
+    """When the judge was asked: which model, when, how fast, batch or live."""
     lineage: list[str]
     history: list[HistoryEntry]
 
@@ -688,6 +724,9 @@ class MlMetricsOut(BaseModel):
     classifier: ClassifierEval | None = None
     decided_by: dict[str, int]
     """Live: how many current results each method decided (rule, ml, judge, human, fallback)."""
+    judged_live: int = 0
+    """Of the judge's decisions, how many it made live (the API asked as the transaction
+    arrived, or on request); the rest come from batch runs (scripts/judge_day.py)."""
     waiting: dict[str, int] = {}
     """Of `decided_by`, the results still provisional (status needs_review), by method: the
     classifier's leanings in the band wait here for the judge or a person."""

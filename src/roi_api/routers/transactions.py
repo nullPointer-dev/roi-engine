@@ -16,6 +16,7 @@ from roi_api.schemas import (
     CostLineOut,
     EvidenceOut,
     HistoryEntry,
+    JudgeProvenance,
     OutcomeChange,
     Receipt,
     RescoreOut,
@@ -199,6 +200,14 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         config_hash=current.config_hash,
         model_version=current.model_version,
         model_hash=current.model_hash,
+        judge=JudgeProvenance(
+            model=current.judge_model,
+            at=current.judge_at,
+            live=bool(current.judge_live),
+            latency_s=current.judge_latency_s,
+        )
+        if current.judge_model
+        else None,
         lineage=list(rc.lineage),
         history=[
             HistoryEntry(

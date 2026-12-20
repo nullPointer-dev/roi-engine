@@ -103,6 +103,13 @@ class Answer:
     batch: int
     """How many items shared the request."""
     date: str
+    at: str | None = None
+    """When the request was sent (ISO, UTC); older batch answers carry only `date`."""
+    latency_s: float | None = None
+    """How long the request took, in seconds."""
+    prompt_version: str = PROMPT_VERSION
+    live: bool = False
+    """Bought by the API at run time (live judging or "Ask the judge now")."""
 
 
 # ---------------------------------------------------------------------- the cache
@@ -131,12 +138,21 @@ def write_cache(path: Path, answers: Mapping[str, Answer]) -> None:
 
 
 class CachedJudge:
-    """The engine's Judge: answers from the cache only, and never calls a model."""
+    """The engine's Judge: answers from the cache only, and never calls a model. The
+    cache is the committed batch answers, plus any verdicts the API bought at run time
+    (`with_answers`, from the database)."""
 
     def __init__(self, caches: Sequence[Path]) -> None:
         self._answers: dict[str, Answer] = {}
         for path in caches:
             self._answers.update(read_cache(path))
+
+    def with_answers(self, extra: Mapping[str, Answer]) -> CachedJudge:
+        """This judge, also answering from `extra` (a batch answer, if both exist, wins:
+        it was bought first)."""
+        out = CachedJudge([])
+        out._answers = {**extra, **self._answers}
+        return out
 
     @property
     def cached(self) -> int:
@@ -169,7 +185,37 @@ class CachedJudge:
             tokens_out=a.tokens_out,
             cost=cost,
             currency=jc.currency,
+            at=a.at or a.date,
+            latency_s=a.latency_s,
+            live=a.live,
+            prompt_version=a.prompt_version,
         )
+
+
+def stored_answers(session: Any) -> dict[str, Answer]:
+    """The verdicts the API bought at run time, from the database, by cache key."""
+    from sqlalchemy import select
+
+    from roi_api.db.tables import JudgeVerdictRow
+
+    return {
+        r.key: Answer(
+            label=r.label,
+            confidence=r.confidence,
+            reason=r.reason,
+            model=r.model,
+            tokens_in=r.tokens_in,
+            tokens_out=r.tokens_out,
+            reasoning_tokens=r.reasoning_tokens,
+            batch=r.batch,
+            date=r.date,
+            at=r.at,
+            latency_s=r.latency_s,
+            prompt_version=r.prompt_version,
+            live=r.live,
+        )
+        for r in session.scalars(select(JudgeVerdictRow))
+    }
 
 
 def from_settings(models_dir: Path, runtime_cache: Path) -> CachedJudge:
@@ -218,6 +264,9 @@ class BatchAsker:
     last: Allowance | None = None
     attempts: list[str] = field(default_factory=list)
     """One line per request sent: what came back."""
+    started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    latency_s: float | None = None
+    """The last answered request's: when it was sent and how long it took."""
     _start: Allowance | None = field(default=None, repr=False)
     _last_start: float | None = field(default=None, repr=False)
 
@@ -255,6 +304,7 @@ class BatchAsker:
                     self.sleep(wait)
             self._last_start = self.clock()
             self.sent += 1
+            self.started_at = datetime.now(UTC)
             try:
                 resp = self.client.post("/chat/completions", body)
             except LLMError as err:
@@ -273,6 +323,7 @@ class BatchAsker:
                 self.sleep(min(float(retry), 120.0) if retry else 60.0)
                 continue
             _, finish = content_json(resp.body)
+            self.latency_s = round((datetime.now(UTC) - self.started_at).total_seconds(), 2)
             self.attempts.append(f"200 from {resp.body.get('model')}, finish {finish}")
             return resp
         return None
@@ -315,7 +366,7 @@ class BatchAsker:
             u = usage_of(resp.body)
             n = len(ids)
             model = str(resp.body.get("model") or models[0])
-            today = datetime.now(UTC).date().isoformat()
+            today = self.started_at.date().isoformat()
             return {
                 ids[i].key: Answer(
                     label=v["label"],
@@ -327,6 +378,8 @@ class BatchAsker:
                     reasoning_tokens=round(u.reasoning / n),
                     batch=n,
                     date=today,
+                    at=self.started_at.isoformat(timespec="seconds"),
+                    latency_s=self.latency_s,
                 )
                 for i, v in verdicts.items()
             }
