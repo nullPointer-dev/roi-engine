@@ -397,3 +397,17 @@ def test_the_receipt_says_whether_a_judge_can_be_asked(client: TestClient, setup
     assert receipt(client, "j0")["judge_available"] is True
     r = receipt(client, "j40")
     assert r["status"] == "needs_review" and r["judge_available"] is False
+
+
+def test_the_review_queue_counts_what_only_a_person_can_settle(client: TestClient, setup):
+    make, _ = setup
+    make(FakeClient(["echo"]))
+    october = events(2, start=40)
+    for e in october:
+        e["timestamp"] = "2026-10-12T10:00:00+00:00"
+    client.post("/transactions/batch", json=events(1) + october)
+    q = client.get("/review?industry=chatbot&from=2026-10-01&to=2026-11-30").json()
+    assert q["total"] == 3 and q["without_judge"] == 2  # October's version has no judge
+    reasons = {i["transaction_id"]: i["reason"] for i in q["items"]}
+    assert reasons["j40"].endswith("has no judge, so it waits for a person")
+    assert reasons["j0"].endswith("the judge has not answered it yet")

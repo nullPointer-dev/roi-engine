@@ -79,8 +79,32 @@ def test_a_decided_score_is_final_and_records_the_model():
 def test_the_band_without_a_judge_goes_to_review():
     r = run(lean(Outcome.SUCCESS, decided=False), judge=FakeJudge(None))
     assert (r.outcome, r.method, r.status) == (Outcome.SUCCESS, Method.ML, Status.NEEDS_REVIEW)
-    assert "no judge was available" in r.reason
+    # the config has a judge that has not answered yet: it waits for the judge
+    assert r.reason.endswith("it is in the uncertain band and the judge has not answered it yet")
     assert not any(ln.driver == "judge" for ln in r.cost_lines)
+
+
+def test_the_band_under_a_config_without_a_judge_waits_for_a_person():
+    cfg = config_from_yaml(
+        CONFIG.replace(
+            '    judge: {model: some/model, price_in: 1, price_out: 2, owner_team: ai, policies: {"*": be right}}\n',
+            "",
+        ),
+        "alpha",
+    )
+    assert cfg.config.classification.ml.judge is None
+    e = event("t", calls=1, asked=["where is it"], reply="It ships today", status="done")
+    (r,) = score(
+        [{**e, "industry": "alpha"}],
+        cfg,
+        now=T0,
+        classifier=Fixed(lean(Outcome.SUCCESS, decided=False)),
+        judge=FakeJudge(None),
+    )
+    assert r.status == Status.NEEDS_REVIEW
+    assert r.reason.endswith(
+        "it is in the uncertain band and this config version has no judge, so it waits for a person"
+    )
 
 
 def test_the_judge_decides_the_band_when_it_agrees_and_its_cost_is_a_line():

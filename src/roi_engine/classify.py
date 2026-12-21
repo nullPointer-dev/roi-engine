@@ -154,6 +154,13 @@ def _from_prediction(
         )
     verdict = judge(request_of(ctx, cc), text, ctx, cc) if judge is not None else None
     if verdict is None:
+        # two different waits: a config version without a judge waits for a person
+        # whatever the budget; one with a judge waits until the judge answers
+        why = (
+            "this config version has no judge, so it waits for a person"
+            if cc.cfg.classification.ml.judge is None
+            else "the judge has not answered it yet"
+        )
         return Classification(
             outcome=p.outcome,
             custom_label=None,
@@ -162,7 +169,7 @@ def _from_prediction(
             needs_review=True,
             provisional=True,
             rule_id=rule_id,
-            reason=f"{p.reason}; it is in the uncertain band and no judge was available",
+            reason=f"{p.reason}; it is in the uncertain band and {why}",
             model=p.model,
             p_wrong=p.p_wrong,
         )

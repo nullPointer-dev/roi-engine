@@ -65,6 +65,15 @@ function NoModel() {
 }
 
 /** The judge at run time: requests left today, and whether it judges live. */
+/** Why the queue waits: config versions without a judge (only a person can settle
+ * those, whatever the budget) apart from the rest (the judge's next run, or a person). */
+function waitingWhy(total: number, withoutJudge: number, loc: string): string {
+  if (withoutJudge <= 0) return "";
+  if (withoutJudge >= total)
+    return " They were scored by a config version with no judge, so only a person can settle them.";
+  return ` ${count(withoutJudge, loc)} of them were scored by a config version with no judge, so only a person can settle them; the rest wait for the judge or a person.`;
+}
+
 function JudgeBudget() {
   const g = useGlobal();
   const s = useJudgeStatus().data;
@@ -524,7 +533,7 @@ function Queue({ labels }: { labels: number | null }) {
       title="Waiting for a person"
       note={
         q &&
-        `${count(q.total, loc)} transactions the classifier was unsure of and no judge settled, or that the rules left to the fallback. Each label re-scores ROI and joins the training set${labels != null ? `, ${count(labels, loc)} labels so far` : ""}.`
+        `${count(q.total, loc)} transactions the classifier was unsure of and no judge settled, or that the rules left to the fallback.${waitingWhy(q.total, q.without_judge, loc)} Each label re-scores ROI and joins the training set${labels != null ? `, ${count(labels, loc)} labels so far` : ""}.`
       }
       tools={
         <Link to={g.linkTo("/transactions", { status: "needs_review" })}>Open in transactions</Link>

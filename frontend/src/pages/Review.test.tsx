@@ -11,11 +11,12 @@ function serve(
   posts: { url: string; body: unknown }[] = [],
   metrics = mlMetrics(),
   status: Record<string, unknown> = {},
+  queue = reviewQueue(),
 ) {
   server.use(
     ...shellHandlers(),
     http.get(`${API}/ml/metrics`, () => HttpResponse.json(metrics)),
-    http.get(`${API}/review`, () => HttpResponse.json(reviewQueue())),
+    http.get(`${API}/review`, () => HttpResponse.json(queue)),
     http.get(`${API}/judge/status`, () =>
       HttpResponse.json({
         live: true,
@@ -42,6 +43,16 @@ function serve(
 }
 
 describe("review", () => {
+  it("says which waiting transactions only a person can settle (no judge in their version)", async () => {
+    serve([], mlMetrics(), {}, { ...reviewQueue(), total: 2_625, without_judge: 1_297 });
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    expect(
+      await screen.findByText(
+        /2,625 transactions the classifier was unsure of.*1,297 of them were scored by a config version with no judge, so only a person can settle them; the rest wait for the judge or a person\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says when live judging backs off after failures, and that failures count", async () => {
     serve([], mlMetrics(), {
       failed_last_hour: 2,

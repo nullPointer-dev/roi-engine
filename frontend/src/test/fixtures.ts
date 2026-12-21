@@ -484,6 +484,7 @@ export function reviewQueue(): S["ReviewQueue"] {
   return {
     items: [item("r-1", "wrong", 0.54), item("r-2", "success", 0.58)],
     total: 2,
+    without_judge: 0,
     threshold: 0.6,
     next_cursor: null,
   };

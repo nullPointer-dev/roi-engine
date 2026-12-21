@@ -3375,6 +3375,11 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "without_judge": {
+            "default": 0,
+            "title": "Without Judge",
+            "type": "integer"
           }
         },
         "required": [

@@ -1795,6 +1795,11 @@ export interface components {
             threshold: number | null;
             /** Total */
             total: number;
+            /**
+             * Without Judge
+             * @default 0
+             */
+            without_judge: number;
         };
         /** RollbackRequest */
         RollbackRequest: {

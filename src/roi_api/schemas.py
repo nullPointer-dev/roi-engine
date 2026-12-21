@@ -774,6 +774,9 @@ class ReviewItem(BaseModel):
 class ReviewQueue(BaseModel):
     items: list[ReviewItem]
     total: int
+    without_judge: int = 0
+    """Of them, the classifier's band under config versions with no judge: these wait for
+    a person whatever the judge's budget. The rest wait for the judge or a person."""
     threshold: float | None
     """The industry's review_threshold: decisions below it wait here."""
     next_cursor: str | None

@@ -61,10 +61,21 @@ def review_queue(
                 reply=seen.reply,
             )
         )
+    # the classifier's band left by config versions without a judge (say September's and
+    # October's): only a person can settle these, whatever the judge's budget
+    without_judge = 0
+    for name, version, n in session.execute(
+        f.apply(select(ResultRow.config_name, ResultRow.config_version, func.count(ResultRow.id)))
+        .where(ResultRow.method == "ml")
+        .group_by(ResultRow.config_name, ResultRow.config_version)
+    ):
+        if source.resolve(name, version).config.classification.ml.judge is None:
+            without_judge += int(n)
     live = live_version(source.published(f.industry)) if f.industry else None
     return ReviewQueue(
         items=items,
         total=total,
+        without_judge=without_judge,
         threshold=live.config.classification.ml.review_threshold if live else None,
         next_cursor=_cursor(offset + limit) if len(rows) > limit else None,
     )
