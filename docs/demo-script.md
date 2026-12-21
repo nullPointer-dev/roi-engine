@@ -1,0 +1,63 @@
+# Demo script: 5 minutes on `make demo`
+
+The local stack (Postgres, the API, the dashboard) with the demo data, the judge's committed answers and live judging on a free OpenRouter key. Steps that spend judge requests are marked **[requests]**; everything else spends none.
+
+## Before each take
+
+1. `make demo-reset`. It restores the freshly seeded snapshot in seconds, and verdicts bought live are kept.
+2. `make demo-check`. All of these must hold:
+   - `page caches: warm`;
+   - `DNS inside the API: ok`;
+   - `snapshot: current`;
+   - `judge requests left today:` a number, not "unknown";
+   - `waiting to ask: 0`.
+3. Open http://localhost:8080. Pick **Support chatbot** and **November 2026** in the top bar. Live is off.
+4. Keep a second tab on `examples/new_industry.yaml`, to copy from at 3:05.
+
+**Budget.** One take spends about <!-- REQUESTS-PER-TAKE -->. Live judging stops with 3 requests left (the reserve) and at 20 an hour, and demo-check says how many are left. Turn Live off as soon as step 7 is done: a simulator stops 15 s after its last viewer leaves, and until then it keeps making transactions to judge.
+
+## The take
+
+**0:00 to 0:25: the problem.** Say: "Companies track cost per team or system, never per transaction, and they don't price outcomes. This engine scores every transaction on how it ended (success, wrong, looped, errored or no answer), what it cost in infra and labour, and what that outcome is worth. That gives a net return and an ROI per transaction. Everything industry-specific is versioned YAML."
+
+**0:25 to 1:05: Overview.**
+- The November statement: value created, less infra, labour and penalties, down to net return, with ROI leading the stat row (ROI is always net return over cost to serve).
+- Point at the badge, "Bills reconciled: … of cost".
+- "Fix these first": the refund loops, with their saving.
+- The daily net return, with the 22 November anomaly marked.
+- The week in a paragraph, written by a free model from the API's figures with every number checked.
+
+**1:05 to 1:40: Flows and Compare: where the money goes.**
+- Flows: the Sankey from channel to journey to outcome. Refunds send cost straight into loops.
+- Compare: the journey-by-channel pivot. Refunds lose money on every channel. Below it, "A loop costs … times an error", and AI then a person beats AI alone on refunds.
+- Click a pivot cell: it opens Transactions with the same filters.
+
+**1:40 to 2:30: a receipt and the decision trail, then Ask the judge now. [requests: 1]**
+- On Transactions, open a receipt judged in the batch run (status final, method judge). Read the trail: the rule handed the reply to the classifier; the classifier's chance of wrong against its thresholds, with the model and its hash; the judge's verdict, judged in the 21 Dec batch by Nemotron.
+- Then open one of these waiting transactions (v12, no guard case, never judged): <!-- ASK-NOW -->. Click **Ask the judge now**. In 5 to 30 s the receipt shows "Judged live on … by …".
+- **If it doesn't land** (the free model is slow, or asking is paused): say so, and open the batch-judged receipt again. It shows the same trail with its batch provenance, and nothing on camera depends on the network.
+- On a retake after `make demo-reset`, the same transaction already shows "Judged live on …", with no new request.
+
+**2:30 to 3:05: Config: change a penalty, publish v13, no code.**
+- On Config, in the impact preview, choose **Any type, looped** and move the penalty slider. Net return, ROI and the cost of failure change for November.
+- Click **Check v13 against every transaction**: a full re-score agrees with the slider.
+- Add a change note and click **Publish v13**. The version list shows v13 live, and v12 can be rolled back.
+
+**3:05 to 3:50: a new industry from YAML, streaming in Live mode.**
+- On Config, click **New industry from YAML** and paste `examples/new_industry.yaml` (field service, rules only, no judge).
+- Validate, then publish. Pick **Field service** in the top bar; it appears with no restart.
+- Turn **Live** on. Its transactions arrive and are scored with no code change. Turn Live off.
+
+**3:50 to 4:30: live judging, then Review's cascade and budget. [requests: about 1 to 2 a minute]**
+- Pick **Support chatbot**, turn **Live** on, and stay on Overview for about 45 s. The live strip shows new transactions. When one lands in the classifier's uncertain band, it turns from "waiting" to "decided by the judge" when the verdict arrives.
+- Turn **Live** off.
+- Open **Review**: who decided November's outcomes (rules, the classifier on its own, the judge in batch runs and live, people); the requests left today; the classifier on templates it never saw, with intervals; the queue and what it holds.
+
+**4:30 to 5:00: Costs, reconciled to bills.**
+- Reconciliation by cost pool: actual bills against attributed cost, with idle capacity on its own line, never spread over transactions.
+- Net return and ROI by owner team: the support teams carry most of the cost at negative ROI on the work they touch; the AI and platform teams are strongly positive.
+- Close: "Every figure here traces back to transactions, and every number is reproducible from the repo."
+
+## After the take
+
+`make demo-reset` for the next take: v13, the new industry and the live transactions are gone, and the live verdicts stay. Cut the README's GIF from the recording with `make gif VIDEO=recording.mp4 START=mm:ss SECONDS=12`.
