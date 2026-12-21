@@ -38,6 +38,17 @@ class Fake(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/cut":  # promises more than it sends, then closes
+            self.send_response(200)
+            self.send_header("Content-Length", "1000")
+            self.end_headers()
+            self.wfile.write(b'{"choices": [')
+            self.close_connection = True
+            return
+        if self.path == "/hangup":  # closes without a status line
+            self.close_connection = True
+            self.connection.shutdown(2)
+            return
         self._reply(200, {"echo": body["model"]})
 
     def log_message(self, *args: object) -> None:
@@ -82,6 +93,16 @@ def test_no_answer_and_no_key_are_errors_without_the_key():
         LLMClient(None).get("/key")
     with pytest.raises(LLMError, match="http"):
         LLMClient(SECRET, base_url="file:///etc").get("/passwd")
+
+
+def test_a_connection_that_breaks_mid_answer_is_an_llm_error(server: str):
+    """A reset or a cut-short answer is an LLMError like a timeout, so the judge's
+    callers (Ask now among them) keep the item waiting instead of failing with a 500."""
+    client = LLMClient(SECRET, base_url=server)
+    for path in ("/cut", "/hangup"):
+        with pytest.raises(LLMError) as broke:
+            client.post(path, {"model": "x:free"})
+        assert broke.value.status == 0 and SECRET not in str(broke.value)
 
 
 def test_base_url_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch):

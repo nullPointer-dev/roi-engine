@@ -11,6 +11,7 @@ own message, nothing from the request.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import urllib.error
@@ -83,6 +84,10 @@ class LLMClient:
         except (urllib.error.URLError, TimeoutError) as exc:
             reason = getattr(exc, "reason", exc)
             raise LLMError(0, f"no answer from {self.base_url}: {reason}") from None
+        except (OSError, http.client.HTTPException) as exc:
+            # the connection broke while the answer was read (reset, cut short): the
+            # same as no answer, never an unhandled error in the caller
+            raise LLMError(0, f"the answer from {self.base_url} broke off: {exc!r}") from None
         except ValueError:
             raise LLMError(0, "the answer was not JSON") from None
 
