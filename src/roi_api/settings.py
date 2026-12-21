@@ -57,7 +57,7 @@ class Settings:
     """At most this many judge requests in any hour (JUDGE_MAX_PER_HOUR)."""
     judge_batch: int = 5
     judge_flush_s: float = 15.0
-    judge_timeout_s: float = 30.0
+    judge_timeout_s: float = 60.0
 
 
 @lru_cache
@@ -84,5 +84,5 @@ def get_settings() -> Settings:
         judge_max_per_hour=int(os.environ.get("JUDGE_MAX_PER_HOUR", "20")),
         judge_batch=int(os.environ.get("JUDGE_BATCH", "5")),
         judge_flush_s=float(os.environ.get("JUDGE_FLUSH_SECONDS", "15")),
-        judge_timeout_s=float(os.environ.get("JUDGE_TIMEOUT_SECONDS", "30")),
+        judge_timeout_s=float(os.environ.get("JUDGE_TIMEOUT_SECONDS", "60")),
     )

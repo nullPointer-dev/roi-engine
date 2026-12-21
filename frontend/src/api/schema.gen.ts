@@ -1290,6 +1290,11 @@ export interface components {
          * @description Live judging and the day's budget. The key itself is never returned.
          */
         JudgeStatusOut: {
+            /**
+             * Failed Last Hour
+             * @default 0
+             */
+            failed_last_hour: number;
             /** Key Set */
             key_set: boolean;
             /** Limit */

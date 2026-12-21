@@ -12,8 +12,15 @@ returned or sent to the browser). Tests and CI use a fake transport.
   its transactions are re-scored with the known verdict straight away (and at start-up,
   for any left waiting, say by restoring a snapshot taken before the verdict).
 - **Batches.** Up to `batch` items of one policy per request, flushed every `flush_s`
-  seconds; a request times out after the client's timeout (30 s). One attempt: a batch
-  that fails or times out leaves its items waiting for the judge or a person.
+  seconds; a request times out after the client's timeout (60 s: one item took 8.6 s
+  on the free tier, and a batch of five can pass 30 s).
+- **Failures.** A failed attempt (an error, a timeout, a malformed answer) counts
+  against the day like any request, so failures must not repeat at the flush rate. After
+  one, automatic asking backs off 60 s, doubling to 10 minutes, reset by a success. An
+  item is tried at most MAX_ATTEMPTS (2) times, then waits for a person (logged). A 402,
+  or a 429 when /key shows none left (BatchAsker's rule), stops asking until the UTC day
+  changes. "Ask the judge now" is a person's click: it skips the backoff and the attempt
+  cap, but not the day's stop, the reserve or the hourly cap.
 - **Budget.** The free tier's 50 requests a day are per account, shared with judge-day.
   Before each request the remaining count is read from /key (cached for a minute, and
   counted down for each request sent since); asking stops at `reserve` left and at
@@ -31,7 +38,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -67,6 +74,12 @@ log = logging.getLogger("roi_api.judge_live")
 
 TxnKey = tuple[str, str]
 
+MAX_ATTEMPTS = 2
+"""Automatic attempts per item; after that it waits for a person."""
+BACKOFF_FIRST = 60.0
+BACKOFF_MAX = 600.0
+"""After a failed request, wait this long before the next automatic one, doubling."""
+
 
 @dataclass(slots=True)
 class Pending:
@@ -77,6 +90,7 @@ class Pending:
     models: tuple[str, ...]
     industry: str
     txns: set[TxnKey] = field(default_factory=set)
+    attempts: int = 0
 
 
 @dataclass(slots=True)
@@ -91,6 +105,7 @@ class Status:
     reserve: int
     max_per_hour: int
     sent_last_hour: int
+    failed_last_hour: int
     pending: int
     stopped: str | None
 
@@ -108,6 +123,7 @@ class LiveJudge:
         cached: Callable[[], CachedJudge] | None = None,
         on_update: Callable[[str, list[Any]], object] | None = None,
         clock: Callable[[], float] = time.monotonic,
+        today: Callable[[], date] = lambda: datetime.now(UTC).date(),
     ) -> None:
         self.factory = factory
         self.client = client
@@ -118,6 +134,7 @@ class LiveJudge:
         self.cached = cached
         self.on_update = on_update
         self.clock = clock
+        self.today = today
         self._inbox: list[TxnKey] = []
         self._pending: dict[str, Pending] = {}
         self._lock = threading.Lock()
@@ -125,6 +142,14 @@ class LiveJudge:
         self._sent: deque[float] = deque()
         self._allowance: tuple[float, Allowance] | None = None
         self._since_read = 0
+        self._failed: deque[float] = deque()
+        self._backoff = 0.0
+        """Seconds to wait after the last failure (0 after a success)."""
+        self._resume_at = 0.0
+        self._day_stop: tuple[date, str] | None = None
+        """Asking stopped until the UTC day changes (a 402, or the daily limit)."""
+        self._gave_up: set[str] = set()
+        """Keys tried MAX_ATTEMPTS times: they wait for a person (Ask now still works)."""
         self.stopped: str | None = None
 
     # ------------------------------------------------------------------ intake
@@ -184,8 +209,20 @@ class LiveJudge:
             return a
         return Allowance(a.limit, a.used, a.remaining - self._since_read)
 
-    def can_ask(self) -> bool:
+    def can_ask(self, *, manual: bool = False) -> bool:
+        """Whether a request may go now. `manual` (Ask now, a person's click) skips the
+        backoff after a failure; the day's stop, the reserve and the hourly cap apply."""
         now = self.clock()
+        if self._day_stop is not None:
+            if self._day_stop[0] == self.today():
+                self.stopped = self._day_stop[1]
+                return False
+            self._day_stop = None  # a new UTC day: the allowance is back
+        if not manual and now < self._resume_at:
+            self.stopped = (
+                f"backing off after a failed request: next try in {self._resume_at - now:.0f} s"
+            )
+            return False
         while self._sent and now - self._sent[0] > 3600:
             self._sent.popleft()
         if len(self._sent) >= self.max_per_hour:
@@ -219,16 +256,28 @@ class LiveJudge:
             reserve=self.reserve,
             max_per_hour=self.max_per_hour,
             sent_last_hour=sum(1 for t in self._sent if now - t <= 3600),
+            failed_last_hour=sum(1 for t in self._failed if now - t <= 3600),
             pending=len(self._pending) + len(self._inbox),
-            stopped=self.stopped,
+            stopped=self._why_stopped(now),
         )
+
+    def _why_stopped(self, now: float) -> str | None:
+        """Why asking is paused now: the day's stop, a backoff still running, or the last
+        refusal (the reserve, the hourly cap). A backoff that has run out is not news."""
+        if self._day_stop is not None and self._day_stop[0] == self.today():
+            return self._day_stop[1]
+        if now < self._resume_at:
+            return f"backing off after a failed request: next try in {self._resume_at - now:.0f} s"
+        if self.stopped and self.stopped.startswith("backing off"):
+            return None
+        return self.stopped
 
     # ------------------------------------------------------------------ asking
 
-    def _request(self, items: Sequence[Pending]) -> dict[str, Answer]:
+    def _request(self, items: Sequence[Pending], *, manual: bool = False) -> dict[str, Answer]:
         """One request for items of one policy; empty when stopped, failed or timed out."""
         with self._ask:
-            if not self.can_ask():
+            if not self.can_ask(manual=manual):
                 return {}
             ids = {f"i{n + 1}": it for n, it in enumerate(items)}
             body = structured_chat_body(
@@ -247,17 +296,27 @@ class LiveJudge:
             started = datetime.now(UTC)
             self._sent.append(self.clock())
             self._since_read += 1
+            for it in items:
+                it.attempts += 1
+            log.info("live judge: asking about %d items (%s)", len(ids), items[0].industry)
             try:
                 resp = self.client.post("/chat/completions", body)
             except LLMError as err:
-                log.warning("live judge request failed (HTTP %s); items stay waiting", err.status)
+                self._failure(items, f"HTTP {err.status}" if err.status else "no answer")
+                if err.status == 402:
+                    self._stop_for_today("402: the balance is negative, which blocks free models")
+                elif err.status == 429 and self._none_left():
+                    self._stop_for_today("429: the daily free-model limit is reached")
                 return {}
             latency = round((datetime.now(UTC) - started).total_seconds(), 2)
             verdicts = parse_verdicts(resp.body, set(ids))
             if verdicts is None:
                 _, finish = content_json(resp.body)
-                log.warning("live judge answer malformed (finish %s); items stay waiting", finish)
+                self._failure(items, f"a malformed answer (finish {finish})")
                 return {}
+            self._backoff = 0.0
+            self._resume_at = 0.0
+            log.info("live judge: %d verdicts in %.1f s", len(verdicts), latency)
             u = usage_of(resp.body)
             n = len(ids)
             model = str(resp.body.get("model") or items[0].models[0])
@@ -279,6 +338,44 @@ class LiveJudge:
                 )
                 for i, v in verdicts.items()
             }
+
+    def _failure(self, items: Sequence[Pending], what: str) -> None:
+        """A failed attempt counts against the day: back off, and give up on items tried
+        MAX_ATTEMPTS times (they wait for a person)."""
+        now = self.clock()
+        self._failed.append(now)
+        while self._failed and now - self._failed[0] > 3600:
+            self._failed.popleft()
+        self._backoff = min(BACKOFF_MAX, self._backoff * 2 or BACKOFF_FIRST)
+        self._resume_at = now + self._backoff
+        self.stopped = f"backing off after a failed request: next try in {self._backoff:.0f} s"
+        log.warning(
+            "live judge request failed (%s); backing off %.0f s, items stay waiting",
+            what,
+            self._backoff,
+        )
+        for it in items:
+            if it.attempts >= MAX_ATTEMPTS:
+                self._gave_up.add(it.key)
+                self._pending.pop(it.key, None)
+                log.warning(
+                    "live judge: gave up on an item after %d attempts; it waits for a person",
+                    it.attempts,
+                )
+
+    def _none_left(self) -> bool:
+        """After a 429: re-read the day's count; none left means the daily limit."""
+        try:
+            self._allowance = None
+            a = self._remaining()
+        except LLMError:
+            return False
+        return a.remaining is not None and a.remaining <= 0
+
+    def _stop_for_today(self, why: str) -> None:
+        self._day_stop = (self.today(), why)
+        self.stopped = why
+        log.warning("live judge stopped for the day: %s", why)
 
     def _apply(self, answers: dict[str, Answer], items: Sequence[Pending]) -> list[Any]:
         """Store the verdicts, re-score their transactions; the new results."""
@@ -322,6 +419,8 @@ class LiveJudge:
             with self.factory() as session:
                 items, known = self._items(session, inbox)
             for p in items:
+                if p.key in self._gave_up:
+                    continue  # tried enough: it waits for a person
                 held = self._pending.setdefault(p.key, p)
                 held.txns |= p.txns
             done.extend(self._rescore_known(known))
@@ -335,9 +434,9 @@ class LiveJudge:
                 part = items[i : i + self.batch]
                 answers = self._request(part)
                 if not answers:
-                    if self.stopped:
-                        return done  # the budget is spent: the rest stay waiting
-                    continue  # failed or timed out: these stay waiting, the next batch tries
+                    # stopped (budget, cap, the day) or failed (backing off): the rest
+                    # stay waiting for a later flush
+                    return done
                 for key in answers:
                     self._pending.pop(key, None)
                 results = self._apply(answers, part)
@@ -353,10 +452,15 @@ class LiveJudge:
             return self._rescore_known(known), None
         if not items:
             return [], "it is not waiting for the judge"
-        answers = self._request(items)
+        held = self._pending.get(items[0].key)
+        if held is not None:  # the same item, with its attempts so far
+            held.txns |= items[0].txns
+            items = [held]
+        answers = self._request(items, manual=True)
         if not answers:
             return [], self.stopped or "the judge did not answer; it stays waiting"
         self._pending.pop(items[0].key, None)
+        self._gave_up.discard(items[0].key)
         results = self._apply(answers, items)
         self._announce(results)
         return results, None

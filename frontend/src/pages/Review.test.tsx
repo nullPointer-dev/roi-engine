@@ -7,7 +7,11 @@ import { API, dataQuality, mlMetrics, reviewQueue, shellHandlers } from "../test
 import { renderApp } from "../test/render";
 import { server } from "../test/server";
 
-function serve(posts: { url: string; body: unknown }[] = [], metrics = mlMetrics()) {
+function serve(
+  posts: { url: string; body: unknown }[] = [],
+  metrics = mlMetrics(),
+  status: Record<string, unknown> = {},
+) {
   server.use(
     ...shellHandlers(),
     http.get(`${API}/ml/metrics`, () => HttpResponse.json(metrics)),
@@ -22,8 +26,10 @@ function serve(posts: { url: string; body: unknown }[] = [], metrics = mlMetrics
         reserve: 3,
         max_per_hour: 20,
         sent_last_hour: 2,
+        failed_last_hour: 0,
         pending: 0,
         stopped: null,
+        ...status,
       }),
     ),
     http.get(`${API}/data-quality`, () => HttpResponse.json(dataQuality({ needs_review: 2 }))),
@@ -36,6 +42,19 @@ function serve(posts: { url: string; body: unknown }[] = [], metrics = mlMetrics
 }
 
 describe("review", () => {
+  it("says when live judging backs off after failures, and that failures count", async () => {
+    serve([], mlMetrics(), {
+      failed_last_hour: 2,
+      stopped: "backing off after a failed request: next try in 120 s",
+    });
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    expect(
+      await screen.findByText(
+        /Live judging has paused: backing off after a failed request: next try in 120 s;.*2 requests failed in the last hour; failures count against the day too\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shows the wrong share's estimate without the warning where EM is known to miss", async () => {
     const m = mlMetrics();
     m.prior = m.prior.map((p) => ({ ...p, differs: false, checked: false }));

@@ -325,9 +325,13 @@ class JudgeStatusOut(BaseModel):
     reserve: int
     max_per_hour: int
     sent_last_hour: int
+    failed_last_hour: int = 0
+    """Requests in the last hour that failed (an error, a timeout, a malformed answer):
+    they count against the day like any other."""
     pending: int
     stopped: str | None
-    """Why asking has stopped, if it has (the reserve, the hourly cap, an error)."""
+    """Why asking has stopped, if it has (the reserve, the hourly cap, a backoff after a
+    failure, the day's limit)."""
 
 
 class JudgeNowOut(BaseModel):

@@ -35,6 +35,7 @@ def status(request: Request) -> JudgeStatusOut:
             reserve=0,
             max_per_hour=0,
             sent_last_hour=0,
+            failed_last_hour=0,
             pending=0,
             stopped=OFF,
         )

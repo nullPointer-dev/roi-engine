@@ -76,10 +76,15 @@ function JudgeBudget() {
       ? ` Live judging has paused: ${s.stopped}; new band items wait for the judge or a person.`
       : ` Live judging is on: new band items are asked in batches of up to five (at most ${count(s.max_per_hour, g.money.locale)} requests an hour, stopping with ${count(s.reserve, g.money.locale)} left).`
     : " Live judging is off: new band items wait for the judge or a person.";
+  const failed =
+    s.failed_last_hour > 0
+      ? ` ${count(s.failed_last_hour, g.money.locale)} ${s.failed_last_hour === 1 ? "request" : "requests"} failed in the last hour; failures count against the day too.`
+      : "";
   return (
     <p className="note" aria-label="The judge's budget">
       {left}
       {live}
+      {failed}
     </p>
   );
 }

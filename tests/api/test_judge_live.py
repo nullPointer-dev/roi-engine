@@ -280,3 +280,104 @@ def test_the_worker_re_scores_a_known_verdict_instead_of_skipping_it(client: Tes
     assert receipt(client, "j0")["method"] == "judge"
     assert len(fake.bodies) == 1  # no second request
     assert [r.transaction_id for _, rs in updates for r in rs] == ["j0"]  # viewers hear
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.day = __import__("datetime").date(2026, 12, 21)
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def timeout() -> LLMError:
+    return LLMError(0, "no answer from the judge: The read operation timed out")
+
+
+def test_a_failing_model_cannot_burn_the_budget(client: TestClient, setup, caplog):
+    """Each failure counts against the day: back off (60 s, doubling) and give up on an
+    item after two attempts, instead of retrying at every 15 s flush."""
+    make, _ = setup
+    clock = Clock()
+    fake = FakeClient([timeout() for _ in range(10)])
+    worker = make(fake, clock=clock, today=lambda: clock.day)
+    client.post("/transactions/batch", json=events(2))
+    worker.flush()
+    assert len(fake.bodies) == 1
+    for _ in range(3):  # flushes every 15 s during the 60 s backoff: nothing is sent
+        clock.now += 15
+        worker.flush()
+    assert len(fake.bodies) == 1
+    assert "backing off" in client.get("/judge/status").json()["stopped"]
+    clock.now += 16  # 61 s after the failure: the second attempt
+    worker.flush()
+    assert len(fake.bodies) == 2
+    clock.now += 119
+    worker.flush()
+    assert len(fake.bodies) == 2  # the backoff doubled to 120 s
+    clock.now += 3600
+    with caplog.at_level(logging.WARNING):
+        worker.flush()
+    assert len(fake.bodies) == 2  # two attempts each: the items wait for a person
+    assert receipt(client, "j0")["status"] == "needs_review"
+    status = client.get("/judge/status").json()
+    assert status["pending"] == 0 and status["stopped"] is None
+    clock.now -= 3600  # within the hour of the two failures
+    assert client.get("/judge/status").json()["failed_last_hour"] == 2
+
+
+def test_a_malformed_answer_is_a_failure_too(client: TestClient, setup):
+    make, _ = setup
+    clock = Clock()
+    bad = {"model": "m:free", "choices": [{"message": {"content": "not json"}}]}
+    fake = FakeClient([bad, bad])
+    worker = make(fake, clock=clock, today=lambda: clock.day)
+    client.post("/transactions/batch", json=events(1))
+    worker.flush()
+    clock.now += 30
+    worker.flush()
+    assert len(fake.bodies) == 1  # backing off
+    assert client.get("/judge/status").json()["failed_last_hour"] == 1
+
+
+def test_a_402_or_the_daily_limit_stops_asking_for_the_day(client: TestClient, setup):
+    make, _ = setup
+    clock = Clock()
+    fake = FakeClient([LLMError(402, "Insufficient credits")])
+    worker = make(fake, clock=clock, today=lambda: clock.day)
+    client.post("/transactions/batch", json=events(1))
+    worker.flush()
+    clock.now += 4000  # long past any backoff
+    worker.flush()
+    out = client.post("/transactions/j0/judge").json()  # not even by hand
+    assert len(fake.bodies) == 1
+    assert out["status"] == "waiting" and "402" in out["detail"]
+    clock.day = clock.day.replace(day=22)  # a new UTC day: asking resumes
+    assert client.post("/transactions/j0/judge").json()["status"] == "judged"
+
+    # a 429 with nothing left is the daily limit; a 429 with requests left only backs off
+    limited = FakeClient([LLMError(429, "Rate limit exceeded")], used=49)
+    worker = make(limited, clock=clock, today=lambda: clock.day, reserve=0)
+    client.post("/transactions/batch", json=events(1, start=5))
+    worker.flush()
+    assert "daily" in (worker.status().stopped or "")
+    busy = FakeClient([LLMError(429, "Rate limit exceeded")])
+    worker = make(busy, clock=clock, today=lambda: clock.day)
+    client.post("/transactions/batch", json=events(1, start=8))
+    worker.flush()
+    assert "backing off" in (worker.status().stopped or "")
+
+
+def test_ask_now_is_a_persons_click_and_skips_the_backoff(client: TestClient, setup):
+    make, _ = setup
+    clock = Clock()
+    fake = FakeClient([timeout(), timeout(), "echo"])
+    worker = make(fake, clock=clock, today=lambda: clock.day)
+    client.post("/transactions/batch", json=events(1))
+    worker.flush()
+    clock.now += 61
+    worker.flush()  # the second automatic attempt: given up
+    assert len(fake.bodies) == 2
+    out = client.post("/transactions/j0/judge").json()  # during the backoff, by hand
+    assert out["status"] == "judged" and len(fake.bodies) == 3

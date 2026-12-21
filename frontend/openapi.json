@@ -1797,6 +1797,11 @@
       "JudgeStatusOut": {
         "description": "Live judging and the day's budget. The key itself is never returned.",
         "properties": {
+          "failed_last_hour": {
+            "default": 0,
+            "title": "Failed Last Hour",
+            "type": "integer"
+          },
           "key_set": {
             "title": "Key Set",
             "type": "boolean"
