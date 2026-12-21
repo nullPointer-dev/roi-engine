@@ -1,5 +1,7 @@
 """Check the demo stack before recording (make demo-check): the API's health and model
-version, whether the snapshot make demo-reset restores matches the files on disk, that
+version, that the start-up warm-up of the page caches is done (it waits for it, and
+prints the slowest request), whether the snapshot make demo-reset restores matches the
+files on disk, that
 the judge's verdicts are applied, the judge requests left today and whether live judging
 is on. It reads the API (and asks the API container to compare the snapshot's
 fingerprint): the requests left come from the API's /judge/status, which reads
@@ -13,6 +15,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -37,6 +40,26 @@ def main() -> int:
         print(f"API: not answering at {base} ({exc}); run make demo")
         return 1
     want = json.loads((ROOT / "models" / "classifier_metrics.json").read_text())["version"]
+    # the start-up warm-up of the pages' caches: wait for it, so the first take is warm
+    waited = 0
+    while (health.get("warm") or {}).get("state") in ("pending", "warming") and waited < 600:
+        if waited == 0:
+            print("waiting for the page caches to warm", end="", flush=True)
+        time.sleep(5)
+        waited += 5
+        print(".", end="", flush=True)
+        health = get(base, "/health")
+    if waited:
+        print()
+    w = health.get("warm") or {}
+    if w.get("state") == "done":
+        print(
+            f"page caches: warm ({w['requests']} requests in {w['seconds']} s; the slowest "
+            f"took {w['slowest_s']} s: {w['slowest']})"
+        )
+    else:
+        print(f"page caches: {w.get('state', 'unknown')}")
+        problems.append("the page caches are not warm: the first page load will be slow")
     model = health.get("model_version")
     print(f"API: up; model {model} (models/ has {want})")
     if model != want:

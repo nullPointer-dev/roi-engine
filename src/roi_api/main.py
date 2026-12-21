@@ -32,6 +32,7 @@ from roi_api.services import ml as ml_models
 from roi_api.services.configs import ConflictError, NotFoundError
 from roi_api.services.live import Hub
 from roi_api.services.scoring import sweep_idle
+from roi_api.services.warm import status as warm_status
 from roi_api.settings import get_settings
 from roi_engine.config import ConfigError
 
@@ -93,15 +94,24 @@ def _warm_models() -> None:
     ml_models.classifier()
 
 
-def _warm_start(factory: sessionmaker[Session]) -> None:
-    """Start-up work that needs no request: apply known judge verdicts to transactions
-    still waiting (a snapshot restored from before they were bought)."""
+def _warm_start(factory: sessionmaker[Session], base_url: str) -> None:
+    """Start-up work, in the background: apply known judge verdicts to transactions
+    still waiting (a snapshot restored from before they were bought), then warm the
+    pages' caches through the API itself (in that order: re-scoring changes the windows
+    the caches are keyed by)."""
+    from roi_api.services import warm
     from roi_api.services.judge_live import apply_known
 
+    warm.status.state = "pending"
     try:
         apply_known(factory, ml_models.judge)
     except Exception:  # the API serves either way; the worker applies them on demand
         log.exception("applying known judge verdicts failed")
+    fetch = warm.http_fetch(base_url)
+    if warm.wait_until_up(fetch):
+        warm.warm(fetch)
+    else:
+        warm.status.state = "failed"
 
 
 def create_app(
@@ -126,7 +136,7 @@ def create_app(
             asyncio.create_task(asyncio.to_thread(_warm_models)) if settings.warm_models else None
         )
         start = (
-            asyncio.create_task(asyncio.to_thread(_warm_start, factory))
+            asyncio.create_task(asyncio.to_thread(_warm_start, factory, settings.warm_url))
             if settings.warm_start
             else None
         )
@@ -194,6 +204,8 @@ def create_app(
             "seed": seed,
             # live simulators now running: viewers, transactions made, seconds behind
             "live": hub.running(),
+            # the start-up warm-up of the pages' caches (make demo-check waits for it)
+            "warm": warm_status.out(),
         }
 
     app.include_router(configs.router)
