@@ -57,6 +57,11 @@
 .prose { font-size: var(--text-sm); color: var(--color-ink-2); max-width: 65ch; }
 .links { display: flex; flex-wrap: wrap; gap: var(--space-md); font-size: var(--text-sm); font-weight: 500; }
 .wrap-x { overflow-x: auto; }
+/* A row cut off by its width fades out on the side with more to show (ScrollX), so a
+   clipped tab or column reads as "scroll for more", never as the end of the row. */
+.wrap-x[data-more-end] { mask-image: linear-gradient(to right, var(--mask-solid) calc(100% - var(--space-xl)), transparent); }
+.wrap-x[data-more-start] { mask-image: linear-gradient(to left, var(--mask-solid) calc(100% - var(--space-xl)), transparent); }
+.wrap-x[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, var(--mask-solid) var(--space-xl), var(--mask-solid) calc(100% - var(--space-xl)), transparent); }
 
 /* Figures */
 .fig { font-family: var(--font-fig); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -167,7 +172,9 @@
 
 /* Code and diff */
 .code { font-family: var(--font-code); font-size: var(--text-sm); line-height: 1.7; background: var(--code-bg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-cell); overflow-x: auto; padding-block: var(--space-xs); }
-.ln { display: grid; grid-template-columns: var(--space-xl) var(--space-md) max-content; column-gap: var(--space-xs); padding-right: var(--space-md); white-space: pre; color: var(--color-ink-2); }
+/* A long line wraps inside its cell (keeping its indentation), so the diff never runs
+   past its box at narrow widths. */
+.ln { display: grid; grid-template-columns: var(--space-xl) var(--space-md) minmax(0, 1fr); column-gap: var(--space-xs); padding-right: var(--space-md); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-ink-2); }
 .ln b { font-weight: 400; color: var(--color-muted); text-align: right; }
 .ln i { font-style: normal; color: var(--color-ink); }
 .ln--add { background: var(--diff-add); color: var(--color-ink); }
@@ -187,9 +194,9 @@
 /* The receipt: one transaction set as a statement */
 .receipt { gap: var(--space-md); }
 .receipt__id { font-family: var(--font-code); font-size: var(--text-md); color: var(--color-ink); }
-.receipt__net { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-sm); border-block: var(--total-rule) solid var(--color-total-rule); }
+.receipt__net { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-xs) var(--space-xl); padding-block: var(--space-sm); border-block: var(--total-rule) solid var(--color-total-rule); }
 .receipt__fig { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
-.receipt__fig--end { align-items: flex-end; text-align: right; }
+.receipt__fig--end { align-items: flex-end; text-align: right; margin-inline-start: auto; }
 .receipt__net .netfig { font-size: var(--text-2xl); }
 .trail { margin: 0; padding-inline-start: var(--space-lg); display: grid; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); max-width: 65ch; }
 .trail li { padding-inline-start: var(--space-2xs); }
@@ -223,6 +230,13 @@
 /* The demo's reset note, under the top bar on a deploy that forgets its changes. */
 .page-note { max-width: var(--container); margin: var(--space-sm) auto 0; padding-inline: var(--space-xl); }
 @media (max-width: 60rem) { .page-note { padding-inline: var(--space-md); } }
+/* A phone: the industry and period selects share the row and shrink, so the Live
+   toggle stays on screen. */
+@media (max-width: 40rem) {
+  .topbar .tools { flex: 1 1 100%; min-width: 0; }
+  .topbar .tools .field { flex: 1 1 9.5rem; min-width: 0; }
+  .topbar .tools .select { width: 100%; max-width: none; min-width: 0; }
+}
 
 /* Live mode: the latest live transactions under the strip's stats */
 .live-list { list-style: none; margin: var(--space-md) 0 0; padding: 0; }

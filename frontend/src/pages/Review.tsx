@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { ApiError, post, type S } from "../api/client";
 import { useJudgeStatus, useMlMetrics, useReview } from "../api/queries";
 import { Bar, StatRow, Swatch } from "../components/marks";
+import { ScrollX } from "../components/ScrollX";
 import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { EmptyState, Region, SkeletonBlock, SkeletonRows } from "../components/states";
@@ -557,7 +558,7 @@ function Queue({ labels }: { labels: number | null }) {
         empty={<EmptyState title="Nothing is waiting for a person in this period" />}
       >
         {(r) => (
-          <div className="wrap-x">
+          <ScrollX>
             <table className="tbl" style={{ minWidth: 860 }}>
               <thead>
                 <tr>
@@ -632,7 +633,7 @@ function Queue({ labels }: { labels: number | null }) {
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
         )}
       </Region>
     </Panel>

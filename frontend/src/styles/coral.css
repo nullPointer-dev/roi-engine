@@ -60,6 +60,7 @@ button, input, select, textarea { font: inherit; }
 
 /* Semantic tokens and theme material for the ROI Engine screens */
 :root {
+  --mask-solid: oklch(0% 0 0); /* only the alpha of a mask counts: the faded edge of a sideways row */
   --font-display: "General Sans", "Albert Sans", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
   --font-fig: var(--font-outlier); --font-code: var(--font-outlier);
   --surface-page: var(--color-desk); --surface-bar: var(--color-paper); --bar-rule: var(--rule-hair); --color-bar-rule: var(--color-rule-2);

@@ -13,6 +13,7 @@ import { useFlows } from "../api/queries";
 import { Chart, type ChartClick } from "../components/Chart";
 import { Seg } from "../components/controls";
 import { Bar, Swatch } from "../components/marks";
+import { ScrollX } from "../components/ScrollX";
 import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { EmptyState, Region, SkeletonBlock, SkeletonRows } from "../components/states";
@@ -343,7 +344,7 @@ function LeaksPanel({ query }: { query: FlowsQuery }) {
         empty={<EmptyState title="Nothing lost money in this period" />}
       >
         {() => (
-          <div className="wrap-x">
+          <ScrollX>
             <table className="tbl">
               <thead>
                 <tr>
@@ -408,7 +409,7 @@ function LeaksPanel({ query }: { query: FlowsQuery }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
         )}
       </Region>
     </Panel>

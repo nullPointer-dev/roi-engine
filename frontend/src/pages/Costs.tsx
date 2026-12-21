@@ -10,6 +10,7 @@ import { Link } from "react-router";
 import { ApiError, post, type S } from "../api/client";
 import { useDataQuality, useReconciliation, useTeams } from "../api/queries";
 import { Bar, DivBar, Mix, Settled, StatRow, Swatch } from "../components/marks";
+import { ScrollX } from "../components/ScrollX";
 import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { EmptyState, Region, SkeletonBlock, SkeletonRows } from "../components/states";
@@ -273,7 +274,7 @@ function Reconciliation({
                   { label: "Idle, shown and not spread", value: money(p.idle, m, { scale }) },
                 ]}
               />
-              <div className="wrap-x">
+              <ScrollX>
                 <table className="tbl" style={{ minWidth: 920 }}>
                   <thead>
                     <tr>
@@ -339,7 +340,7 @@ function Reconciliation({
                     </tr>
                   </tfoot>
                 </table>
-              </div>
+              </ScrollX>
               <p className="note">
                 {!final
                   ? "Estimated until the bills arrive, at each pool's latest billed rate where it has one and its config estimate otherwise. Idle capacity is known once a bill is."
@@ -403,7 +404,7 @@ function Teams() {
           const max = Math.max(...t.rows.map((r) => Math.abs(r.totals.net)), 0);
           const fmt = (v: number, sign = false) => amount(v, m.locale, scale, { sign });
           return (
-            <div className="wrap-x">
+            <ScrollX>
               <table className="tbl" style={{ minWidth: 480 }}>
                 <thead>
                   <tr>
@@ -460,7 +461,7 @@ function Teams() {
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </ScrollX>
           );
         }}
       </Region>

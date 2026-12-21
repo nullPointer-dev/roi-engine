@@ -20,6 +20,7 @@ import {
 import { LiveContext, useLiveStream } from "../lib/live";
 import { TABS } from "../lib/tabs";
 import { SelectField } from "./controls";
+import { ScrollX } from "./ScrollX";
 import { ResetNote } from "./ServerGate";
 import { EmptyState, ErrorState, SkeletonBlock } from "./states";
 
@@ -152,14 +153,14 @@ function TopBar({ global }: { global: Global | null }) {
         <Link className="brand" to={link("/")} aria-label="ROI Engine, overview">
           ROI Engine
         </Link>
-        <nav className="tabs" aria-label="Sections">
+        <ScrollX as="nav" className="tabs" aria-label="Sections">
           {TABS.map((t) => (
             <NavLink key={t.path} className="tab" to={link(t.path)} end={t.path === "/"}>
               {t.label}
               {t.path === "/review" && global && <ReviewCount global={global} />}
             </NavLink>
           ))}
-        </nav>
+        </ScrollX>
         <div className="tools">
           {global && (
             <>

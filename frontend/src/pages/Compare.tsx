@@ -9,6 +9,7 @@ import type { S } from "../api/client";
 import { useDimensions, useHandlingModes, useOutcomes, useSummary } from "../api/queries";
 import { Seg, SelectField } from "../components/controls";
 import { Bar, DivBar, Swatch, Tag } from "../components/marks";
+import { ScrollX } from "../components/ScrollX";
 import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { EmptyState, Region, SkeletonRows } from "../components/states";
@@ -251,7 +252,7 @@ function Pivot({
           const width = `${Math.floor(80 / (colKeys.length + 1))}%`;
           return (
             <>
-              <div className="wrap-x">
+              <ScrollX>
                 <table className="hm" style={{ minWidth: 760 }}>
                   <thead>
                     <tr>
@@ -308,7 +309,7 @@ function Pivot({
                     </tr>
                   </tfoot>
                 </table>
-              </div>
+              </ScrollX>
               <p className="note">
                 {info?.diverging
                   ? "Bars run left for a loss and right for a gain, against the largest figure. Within 5% of it counts as even."
@@ -419,7 +420,7 @@ function OutcomeEconomics() {
           );
           const exact = { scale: NO_SCALE };
           return (
-            <div className="wrap-x">
+            <ScrollX>
               <table className="tbl" style={{ minWidth: 540 }}>
                 <thead>
                   <tr>
@@ -477,7 +478,7 @@ function OutcomeEconomics() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollX>
           );
         }}
       </Region>
@@ -546,7 +547,7 @@ function HandlingModes() {
         isEmpty={(h) => h.rows.length === 0}
       >
         {(h) => (
-          <div className="wrap-x">
+          <ScrollX>
             <table className="tbl" style={{ minWidth: 460 }}>
               <thead>
                 <tr>
@@ -598,7 +599,7 @@ function HandlingModes() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
         )}
       </Region>
     </Panel>

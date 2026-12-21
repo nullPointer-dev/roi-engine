@@ -10,6 +10,7 @@ import type { S } from "../api/client";
 import { useDimensions, useTransactions } from "../api/queries";
 import { SelectField } from "../components/controls";
 import { Swatch, Tag } from "../components/marks";
+import { ScrollX } from "../components/ScrollX";
 import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { Receipt } from "../components/Receipt";
@@ -386,7 +387,7 @@ function Table({
     [],
   );
   return (
-    <div className="wrap-x">
+    <ScrollX>
       <table className="tbl" style={{ minWidth: 760 }}>
         <thead>
           <tr>
@@ -437,6 +438,6 @@ function Table({
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
