@@ -37,13 +37,19 @@ A retake after `make demo-reset` spends 1 or 2, because the Ask-now verdict is k
 - Compare: the journey-by-channel pivot. Refunds lose money on every channel. Below it, "A loop costs … times an error", and AI then a person beats AI alone on refunds.
 - Click a pivot cell: it opens Transactions with the same filters.
 
-**1:40 to 2:30: a receipt and the decision trail, then Ask the judge now. [requests: 1]**
-- On Transactions, open `cha-7-0028750`, a receipt judged in the batch run (status final, method judge). Read the trail: the rule handed the reply to the classifier; the classifier's chance of wrong against its thresholds, with the model and its hash; the judge's verdict, judged in the 21 Dec batch by Nemotron.
-- Then open one of these waiting transactions (November, v12, no guard case, never judged). Paste its id in the Transaction ID box:
+**1:40 to 2:30: Transactions: the money strip, a receipt in place, then Ask the judge now. [requests: 1]**
+- On Transactions, the money strip shows where November's money was made (above the line) and lost (below it). Click the coral loop band at −₹100: the ledger lists just those transactions, with a "Net −₹100 to −₹90" chip. Clear the chip.
+- Search `cha-7-0028750` in the Transaction ID box: its receipt opens in place under its row, and the strip's needle marks it. Read it left to right:
+  - where the money went: the value, each cost taken off, down to net return;
+  - how it was decided: the rule handed the reply to the classifier, the classifier's chance of wrong on its scale, then the judge's verdict, judged in the 20 Dec batch by Nemotron;
+  - what was said.
+- Then search one of these waiting transactions (November, v12, no guard case, never judged):
   - `cha-7-0018051` (refunds): "How long does a refund to my card usually take?" answered with "um please check our help centre";
   - `cha-7-0020501` (orders): "Is #A2650 going to arrive today!" answered with "We are unable to help with that over chat";
-  - `cha-7-0025060` (product): "Does the air fryer work on 110 volts?" answered with an order's shipping date. Click **Ask the judge now**. In 5 to 30 s the receipt shows "Judged live on … by …".
-- **If it doesn't land** (the free model is slow, or asking is paused): say so, and open `cha-7-0028750` again. It shows the same trail with its batch provenance, and nothing on camera depends on the network.
+  - `cha-7-0025060` (product): "Does the air fryer work on 110 volts?" answered with an order's shipping date.
+
+  In its receipt, the Judge step says "Waiting". Click **Ask the judge now**: in 5 to 30 s the step shows the verdict and "Judged live on … by …".
+- **If it doesn't land** (the free model is slow, or asking is paused): say so, and search `cha-7-0028750` again. It shows the same steps with its batch provenance, and nothing on camera depends on the network.
 - On a retake after `make demo-reset`, the same transaction already shows "Judged live on …", with no new request.
 
 **2:30 to 3:05: Config: change a penalty, publish v13, no code.**

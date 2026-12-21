@@ -16,6 +16,7 @@ The three themes share one layout per screen. Only the material changes: palette
 | `<Theme>-Overview.dc.html` | Statement down to net return with ROI in the stat row, fixes ranked by saving, daily net return, how transactions ended |
 | `<Theme>-Flows.dc.html` | Sankey from channel to journey to outcome, and the biggest leaks |
 | `<Theme>-Compare.dc.html` | Pivot table with Rows and Columns pickers (any two of journey, channel, owner team, week, transaction type, handled by, modality; journey by channel shown), outcome economics with a baseline picker, handling modes |
+| `Coral-Transactions-v2.dc.html`, `ledger.css` | The current Transactions design: a money strip over a full-width ledger whose receipts open in place under their rows (replaces `<Theme>-Transactions.dc.html`; reference images in `transactions-v2/`). |
 | `<Theme>-Transactions.dc.html` | Filters for journey, channel, owner team and outcome, a table with an ROI column, and the receipt (net return and ROI) for the chosen row (interactive on the canvas) |
 | `<Theme>-Costs.dc.html` | Reconciliation by cost pool, net return and ROI by owner team, provenance, data quality |
 | `<Theme>-Config.dc.html` | What the live version defines (transaction types, outcome categories, cost drivers, values and penalties), versions, YAML diff, impact preview with a penalty slider (interactive), and the New industry from YAML button |

@@ -941,3 +941,10 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **Inside:** a summary row (ended as, net return, ROI, cost to serve); two-column details; what was asked and what came back side by side; one row per cost line, with what it measured, its source and its owner on a muted line; signals collapsed.
 - **Result:** 640 px wide and 1,260 px of content in a 735 px scrolling panel, with the table 1,152 px wide.
 - **Trade-off:** the panel covers the table's right-hand columns while it is open; the transaction ids stay clickable on the left.
+
+**Transactions v2: a money strip over a full-width ledger, receipts in place** (`design/Coral-Transactions-v2.dc.html`, `ledger.css`). It replaces the side dock.
+- **The ledger:** 20 rows a page, ordered newest, biggest losses or biggest returns. Each row shows its time, the path of deciders (rule, classifier, judge, person, with the decider filled and a wait ringed) and a worth/cost/net bar on the strip's p1 to p99 scale. A row opens its receipt under itself, one at a time; Esc or Close shuts it, and a deep link off the page is pinned first.
+- **The receipt:** the money band, then three columns: where the money went (a waterfall from the value or penalty down to net), how it was decided (four steps with the classifier's scale, the judge's quote and provenance, Ask the judge now), and what was said (bubbles and chips).
+- **The chips** read behaviour through the config's own signal names (`features.behaviour`, now on the receipt API) and the engine's derived signals, never a chatbot signal by name. "Timed out" is left out: no general signal says it.
+- **The money strip** (`GET /transactions/bands`): the period's closed transactions in bands of net return. The width is a nice step that keeps the band count at or under 44 over min(0, p0.5) to max(0, p99.5); edges are multiples of it, so 0 is always one, and the ends are open. A band click filters the ledger (`net_min`/`net_max` on the shared filters).
+- **Trade-off:** P3 (Live rows in the ledger, row and band hover links, an "around" page for deep links) is not built; a deep link is pinned above the newest page instead.

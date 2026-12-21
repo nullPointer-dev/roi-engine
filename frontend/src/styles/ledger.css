@@ -982,6 +982,12 @@
   }
 }
 
+@media (max-width: 40rem) {
+  /* a phone: every other axis label, so they don't run together */
+  .ms__axis span:nth-child(2n) {
+    display: none;
+  }
+}
 @media (max-width: 60rem) {
   .ms__q {
     display: none;

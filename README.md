@@ -70,7 +70,7 @@ A successful add-to-cart costs $1.00 to serve ($0.40 infra + $0.60 labour). A wr
 
 | Phrase in the statement | Where it is built | How it is proven |
 |---|---|---|
-| "the return on each transaction" | `roi_engine/roi.py`, `roi_engine/value.py`; Transactions' ROI column and receipt | `tests/engine/test_value_roi.py::test_roi_maths` |
+| "the return on each transaction" | `roi_engine/roi.py`, `roi_engine/value.py`; Transactions' ledger, money strip and in-place receipt | `tests/engine/test_value_roi.py::test_roi_maths` |
 | "digital and human-assisted operations" | labour pools in `roi_engine/allocation.py`; handling modes from config | `tests/engine/test_transactions.py::test_handling_mode_rules` |
 | "cost tracked at the team or system level, not attributed to individual interactions" | `roi_engine/costs.py`, `roi_engine/allocation.py`, `roi_api/services/actuals.py`; Costs | `tests/engine/test_allocation.py::test_allocated_plus_idle_equals_actual` (hypothesis) |
 | "business impact of outcomes is not quantified" | value rules, `roi_engine/value.py`, `roi_engine/formula.py` | `tests/engine/test_value_roi.py::test_value_rule_specificity` |
