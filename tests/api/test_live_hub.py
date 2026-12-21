@@ -15,14 +15,17 @@ def test_viewers_share_one_simulator_that_lingers_then_stops():
 
         def score(industry: str) -> dict:
             made.append(industry)
-            return {"transaction_id": f"t{len(made)}", "industry": industry}
+            # the shape of live.payload(): the hub reads the currency from it
+            return {"transaction_id": f"t{len(made)}", "industry": industry, "currency": "USD"}
 
         hub._score = score  # type: ignore[method-assign]
         hub._check = lambda industry: None  # type: ignore[method-assign]  # no database here
         a = await hub.subscribe("alpha")
         b = await hub.subscribe("alpha")
         assert len(hub.sims) == 1  # one simulator for the industry
-        first_a, first_b = await a.get(), await b.get()
+        # bounded waits: a simulator that never delivers fails here instead of hanging
+        first_a = await asyncio.wait_for(a.get(), 5)
+        first_b = await asyncio.wait_for(b.get(), 5)
         assert first_a == first_b  # both viewers get the same transactions
         hub.unsubscribe("alpha", a)
         await asyncio.sleep(0.3)
