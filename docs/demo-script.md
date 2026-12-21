@@ -38,12 +38,12 @@ A retake after `make demo-reset` spends 1 or 2, because the Ask-now verdict is k
 - Click a pivot cell: it opens Transactions with the same filters.
 
 **1:40 to 2:30: a receipt and the decision trail, then Ask the judge now. [requests: 1]**
-- On Transactions, open a receipt judged in the batch run (status final, method judge). Read the trail: the rule handed the reply to the classifier; the classifier's chance of wrong against its thresholds, with the model and its hash; the judge's verdict, judged in the 21 Dec batch by Nemotron.
+- On Transactions, open `cha-7-0028750`, a receipt judged in the batch run (status final, method judge). Read the trail: the rule handed the reply to the classifier; the classifier's chance of wrong against its thresholds, with the model and its hash; the judge's verdict, judged in the 21 Dec batch by Nemotron.
 - Then open one of these waiting transactions (November, v12, no guard case, never judged). Paste its id in the Transaction ID box:
   - `cha-7-0018051` (refunds): "How long does a refund to my card usually take?" answered with "um please check our help centre";
   - `cha-7-0020501` (orders): "Is #A2650 going to arrive today!" answered with "We are unable to help with that over chat";
   - `cha-7-0025060` (product): "Does the air fryer work on 110 volts?" answered with an order's shipping date. Click **Ask the judge now**. In 5 to 30 s the receipt shows "Judged live on … by …".
-- **If it doesn't land** (the free model is slow, or asking is paused): say so, and open the batch-judged receipt again. It shows the same trail with its batch provenance, and nothing on camera depends on the network.
+- **If it doesn't land** (the free model is slow, or asking is paused): say so, and open `cha-7-0028750` again. It shows the same trail with its batch provenance, and nothing on camera depends on the network.
 - On a retake after `make demo-reset`, the same transaction already shows "Judged live on …", with no new request.
 
 **2:30 to 3:05: Config: change a penalty, publish v13, no code.**
