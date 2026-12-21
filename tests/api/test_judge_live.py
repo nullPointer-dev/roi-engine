@@ -567,3 +567,36 @@ def test_an_unreadable_allowance_is_cached_said_and_blocks_asking(
     clock.now += 61  # after the minute it is read again
     client.get("/judge/status")
     assert offline.reads == 2
+
+
+def test_the_queue_expires_after_half_an_hour_and_never_crosses_into_a_new_day(
+    client: TestClient, setup
+):
+    """Sunday's leftovers went out at 08:02 on Monday, as soon as the allowance came
+    back: now items expire, and a new UTC day empties the queue."""
+    make, _ = setup
+    clock = Clock()
+    near = FakeClient(["echo", "echo"], used=47)  # at the reserve: items stay queued
+    worker = make(near, clock=clock, today=lambda: clock.day)
+    client.post("/transactions/batch", json=events(2))
+    worker.flush()
+    status = client.get("/judge/status").json()
+    assert status["pending"] == 2 and status["oldest_pending_s"] == 0
+    clock.now += 600
+    assert client.get("/judge/status").json()["oldest_pending_s"] == 600
+
+    near.used = 0  # the allowance is back, but the day changed: nothing is sent
+    clock.day = clock.day.replace(day=22)
+    worker.flush()
+    assert near.bodies == [] and client.get("/judge/status").json()["pending"] == 0
+
+    worker = make(FakeClient(["echo"], used=47), clock=clock, today=lambda: clock.day)
+    client.post("/transactions/batch", json=events(1, start=20))
+    worker.flush()
+    assert client.get("/judge/status").json()["pending"] == 1
+    clock.now += 1801  # waited over 30 minutes: left for the batch run or a person
+    worker.client.used = 0
+    worker.flush()
+    assert worker.client.bodies == []
+    assert client.get("/judge/status").json()["pending"] == 0
+    assert receipt(client, "j20")["status"] == "needs_review"

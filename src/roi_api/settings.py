@@ -57,6 +57,9 @@ class Settings:
     """Stop asking with this many free requests left today (JUDGE_RESERVE)."""
     judge_max_per_hour: int = 20
     """At most this many judge requests in any hour (JUDGE_MAX_PER_HOUR)."""
+    judge_pending_max_age: float = 1800.0
+    """Seconds an item may wait to be asked live (JUDGE_PENDING_MAX_AGE); older items, and
+    everything when the UTC day changes, wait for the next batch run or a person."""
     judge_batch: int = 5
     judge_flush_s: float = 15.0
     judge_timeout_s: float = 60.0
@@ -85,6 +88,7 @@ def get_settings() -> Settings:
         judge_live=os.environ.get("JUDGE_LIVE", "0") == "1",
         judge_reserve=int(os.environ.get("JUDGE_RESERVE", "3")),
         judge_max_per_hour=int(os.environ.get("JUDGE_MAX_PER_HOUR", "20")),
+        judge_pending_max_age=float(os.environ.get("JUDGE_PENDING_MAX_AGE", "1800")),
         judge_batch=int(os.environ.get("JUDGE_BATCH", "5")),
         judge_flush_s=float(os.environ.get("JUDGE_FLUSH_SECONDS", "15")),
         judge_timeout_s=float(os.environ.get("JUDGE_TIMEOUT_SECONDS", "60")),

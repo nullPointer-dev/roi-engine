@@ -58,6 +58,7 @@ def _live_judge(factory: sessionmaker[Session], hub: Hub, settings: Any) -> Any:
         batch=settings.judge_batch,
         reserve=settings.judge_reserve,
         max_per_hour=settings.judge_max_per_hour,
+        pending_max_age=settings.judge_pending_max_age,
         cached=ml_models.judge,
         on_update=lambda industry, rs: loop.call_soon_threadsafe(hub.publish_update, industry, rs),
     )

@@ -408,6 +408,9 @@ class JudgeStatusOut(BaseModel):
     reserve: int
     max_per_hour: int
     sent_last_hour: int
+    oldest_pending_s: float | None = None
+    """How long the oldest item has waited to be asked: items expire after
+    JUDGE_PENDING_MAX_AGE (30 min) and when the UTC day changes."""
     failed_last_hour: int = 0
     """Requests in the last hour that failed (an error, a timeout, a malformed answer):
     they count against the day like any other."""

@@ -1371,6 +1371,8 @@ export interface components {
             live: boolean;
             /** Max Per Hour */
             max_per_hour: number;
+            /** Oldest Pending S */
+            oldest_pending_s?: number | null;
             /** Pending */
             pending: number;
             /** Remaining */

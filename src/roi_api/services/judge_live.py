@@ -14,6 +14,9 @@ returned or sent to the browser). Tests and CI use a fake transport.
 - **Batches.** Up to `batch` items of one policy per request, flushed every `flush_s`
   seconds; a request times out after the client's timeout (60 s: one item took 8.6 s
   on the free tier, and a batch of five can pass 30 s).
+- **Never into a new day.** An item waits at most `pending_max_age` (30 min) to be
+  asked; everything pending is dropped when the UTC day changes, so the new day's
+  allowance goes to the day's batch runs first. Dropped items wait for them, or a person.
 - **Failures.** A failed attempt (an error, a timeout, a malformed answer) counts
   against the day like any request, so failures must not repeat at the flush rate. After
   one, automatic asking backs off 60 s, doubling to 10 minutes, reset by a success. An
@@ -93,6 +96,8 @@ class Pending:
     industry: str
     txns: set[TxnKey] = field(default_factory=set)
     attempts: int = 0
+    queued_at: float = 0.0
+    """When it was first queued (the worker's clock)."""
 
 
 @dataclass(slots=True)
@@ -109,6 +114,8 @@ class Status:
     sent_last_hour: int
     failed_last_hour: int
     pending: int
+    oldest_pending_s: float | None
+    """How long the oldest item has waited to be asked, in seconds."""
     stopped: str | None
     ask_blocked: str | None = None
     """Why "Ask the judge now" cannot work now (the day's stop, the reserve, the hourly
@@ -124,6 +131,7 @@ class LiveJudge:
         batch: int = 5,
         reserve: int = 3,
         max_per_hour: int = 20,
+        pending_max_age: float = 1800.0,
         allowance_ttl: float = 60.0,
         cached: Callable[[], CachedJudge] | None = None,
         on_update: Callable[[str, list[Any]], object] | None = None,
@@ -136,6 +144,7 @@ class LiveJudge:
         self.reserve = reserve
         self.max_per_hour = max_per_hour
         self.allowance_ttl = allowance_ttl
+        self.pending_max_age = pending_max_age
         self.cached = cached
         self.on_update = on_update
         self.clock = clock
@@ -155,6 +164,8 @@ class LiveJudge:
         self._resume_at = 0.0
         self._day_stop: tuple[date, str] | None = None
         """Asking stopped until the UTC day changes (a 402, or the daily limit)."""
+        self._queue_day: date = today()
+        """The UTC day the queue belongs to; it is emptied when the day changes."""
         self._gave_up: set[str] = set()
         """Keys tried MAX_ATTEMPTS times: they wait for a person (Ask now still works)."""
         self.stopped: str | None = None
@@ -279,6 +290,11 @@ class LiveJudge:
             sent_last_hour=sum(1 for t in self._sent if now - t <= 3600),
             failed_last_hour=sum(1 for t in self._failed if now - t <= 3600),
             pending=len(self._pending) + len(self._inbox),
+            oldest_pending_s=(
+                round(now - min(p.queued_at for p in self._pending.values()), 1)
+                if self._pending
+                else None
+            ),
             # paused at the reserve or the cap even before it next tries to ask; and
             # when today's allowance cannot be read, nothing may be asked
             stopped=UNREACHABLE if unread else self._why_stopped(now) or self._ask_blocked(now, a),
@@ -449,15 +465,38 @@ class LiveJudge:
         with self._lock:
             inbox, self._inbox = self._inbox, []
         done: list[Any] = []
+        now = self.clock()
+        today = self.today()
+        if self._queue_day != today:
+            # never carry the queue into a new day: the new allowance is for the day's
+            # batch runs first (yesterday's leftovers wait for them, or a person)
+            if self._pending or inbox:
+                log.info(
+                    "live judge: a new UTC day; dropped %d pending items",
+                    len(self._pending) + len(inbox),
+                )
+            self._pending.clear()
+            inbox = []
+            self._queue_day = today
         if inbox:
             with self.factory() as session:
                 items, known = self._items(session, inbox)
             for p in items:
                 if p.key in self._gave_up:
                     continue  # tried enough: it waits for a person
+                p.queued_at = now
                 held = self._pending.setdefault(p.key, p)
                 held.txns |= p.txns
             done.extend(self._rescore_known(known))
+        stale = [k for k, p in self._pending.items() if now - p.queued_at > self.pending_max_age]
+        for k in stale:  # too old to ask live: the next batch run or a person
+            del self._pending[k]
+        if stale:
+            log.info(
+                "live judge: %d items waited over %.0f s; left for the batch run or a person",
+                len(stale),
+                self.pending_max_age,
+            )
         if not self._pending:
             return done
         groups: dict[tuple[str, tuple[str, ...]], list[Pending]] = {}
