@@ -1,5 +1,7 @@
 # Transaction ROI Engine
 
+[![CI](https://github.com/nullPointer-dev/roi-engine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nullPointer-dev/roi-engine/actions/workflows/ci.yml)
+
 Organisations can't tell what each transaction they process returns: cost sits at the team or system level, and the business impact of an outcome isn't measured.
 This engine scores every transaction on its outcome (success, wrong, looped, errored or no answer), the infra and labour cost it caused, and the value or penalty of that outcome. From those it gives a net return and an ROI per transaction, aggregated by journey, channel, team and time.
 Everything industry-specific lives in versioned YAML under `configs/`, so the same engine runs a support chatbot, a voice agent, insurance claims, hospital admin, supply chain, e-commerce and an industry added from one file.
@@ -15,7 +17,7 @@ Everything industry-specific lives in versioned YAML under `configs/`, so the sa
 
 ### Prerequisites
 
-- **With Docker:** Git, and Docker with Compose v2. The images take about ⟨SIZE⟩ of disk.
+- **With Docker:** Git, and Docker with Compose v2. The images take about 1.6 GB of disk.
 - **Without Docker:** Git, [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if you don't have it), and Node 24 with npm (`frontend/.nvmrc`).
 
 ### A. With Docker (recommended)
@@ -30,13 +32,15 @@ docker compose up --build
 
 The dashboard is on http://localhost:8080, and the API and its docs are on http://localhost:8000/docs.
 
-The first start does four things. On my laptop:
-1. **Builds the images**, with the MiniLM embedding model baked in, so nothing is downloaded at run time: ⟨BUILD⟩.
-2. **Starts Postgres**, then the API applies its migrations: a few seconds.
-3. **Seeds the simulated data:** 90 days of transactions across the seven industries (⟨COUNT⟩ of them), scored, with their monthly bills: ⟨SEED⟩.
-4. **Starts the dashboard** once the API is healthy.
+The first start does four things. Timed on my laptop from a fresh clone:
+1. **Builds the images**, with the MiniLM embedding model baked in, so nothing is downloaded at run time: 103 s with `--no-cache`, with the base images already pulled. A first build also downloads those.
+2. **Starts Postgres**, then the API applies its migrations: about 5 s.
+3. **Seeds the simulated data:** 90 days of transactions across the seven industries (54,827 of them), scored, with their monthly bills: about 2.5 minutes.
+4. **Starts the dashboard** once the API is healthy. In all, http://localhost:8080 answered 169 s after `docker compose up`.
 
-Later starts skip the seed, so the stack is up in ⟨RESTART⟩.
+Then the API warms its caches in the background for about a minute, so the first Overview can take that long to load. After that, each tab loaded in 2 to 4 s.
+
+Later starts skip the seed, so the stack is up in about 10 s.
 
 To stop it, press Ctrl+C or run `docker compose down`. To start from scratch, run `docker compose down -v`: it drops the database, so the next start seeds again. `make up` and `make down` are shortcuts.
 
@@ -60,7 +64,7 @@ uv run roi seed
 uv run uvicorn roi_api.main:app --port 8000
 ```
 
-`uv sync` took ⟨SYNC⟩ and the seed ⟨BSEED⟩ on SQLite. ⟨DOWNLOAD⟩
+`uv sync` took 21 s from an empty cache, and the seed 88 s on SQLite (109 s on Postgres). The first seed downloads the MiniLM embedding model (87 MB) from Hugging Face into fastembed's cache in the system temp folder. Without a network the seed still runs, and loop detection falls back to difflib.
 
 **Frontend**, in a second terminal:
 
@@ -86,7 +90,7 @@ It runs on http://localhost:5173 and proxies `/api` to http://localhost:8000 (se
 
 ### Optional: the LLM judge
 
-Everything works without a key: the judge's verdicts committed in `models/` are applied when the data is seeded. ⟨NOKEY⟩
+Everything works without a key: the judge's verdicts committed in `models/` are applied when the data is seeded. Without a key, the Ask the judge now button on a waiting transaction is disabled and says why: live judging is off, so the transaction waits for the judge or a person.
 
 With a free OpenRouter key, copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`. Docker compose passes the key to the API at run time, for live judging. Only free models (ids ending in `:free`) are used.
 
@@ -129,7 +133,10 @@ design/           the Coral design the dashboard was built from
 
 ### Troubleshooting
 
-⟨TROUBLE⟩
+- **Port 8000 already in use.** uvicorn stops with `[Errno 98] ... address already in use`, for example when the Docker stack is still running. Run `docker compose down`, or start uvicorn with another `--port` and run the frontend with `API_URL` pointing at it.
+- **Port 5432 already in use** (a local Postgres): publish the container on another port, such as `-p 5433:5432`, and use `localhost:5433` in `DATABASE_URL`.
+- **A 404 for `/favicon.ico`** in the browser console with `npm run dev`: there is no favicon, so it is harmless.
+- **`VIRTUAL_ENV ... does not match the project environment path`** from uv: another virtualenv is active in your shell. uv ignores it and uses the repo's `.venv`; run `deactivate` to silence it.
 
 ## How it works
 
