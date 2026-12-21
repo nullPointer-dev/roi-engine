@@ -1,4 +1,5 @@
-"""What the free tier allows today, and which free models could judge (`make llm-status`).
+"""What the free tier allows today, and which free models could judge (`make llm-status`,
+which spends no request; `make llm-probe` adds the probe in step 3).
 
 1. GET /key and /credits: is_free_tier, the free-model daily requests (limit, used,
    remaining) and whether the balance is negative. Nothing else from either is read.
@@ -6,7 +7,7 @@
    to a strict JSON schema (IDs ending in `:free`, plus `openrouter/free`), with each
    one's context length and whether it reasons by default.
 3. One tiny structured-output call to the top candidate, or to `--probe MODEL`. This is
-   one request of the day's budget; `--no-probe` skips it.
+   one request of the day's budget; `--no-probe` skips it (`make llm-status` passes it).
 
 Only free models are ever called. The key comes from the environment (the make target
 loads .env) and is never printed.

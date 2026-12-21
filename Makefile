@@ -1,5 +1,5 @@
 # Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
-.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check llm-status judge-day evaluate-judge
+.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check llm-status llm-probe judge-day evaluate-judge
 
 FRONTEND := $(wildcard frontend/package.json)
 
@@ -76,7 +76,12 @@ demo-check:
 
 # The scripts that read .env (the network LLM scripts); the API container also gets the
 # key from it at run time, through docker compose. ARGS passes options through.
+# llm-status spends no request (checking the budget must never spend it); llm-probe adds
+# one structured-output call to the top free model, which is one request of the day.
 llm-status:
+	uv run --env-file .env python scripts/llm_status.py --no-probe $(ARGS)
+
+llm-probe:
 	uv run --env-file .env python scripts/llm_status.py $(ARGS)
 
 # Once each morning after 05:30 IST: today's free-tier allowance, spent on judge verdicts.
