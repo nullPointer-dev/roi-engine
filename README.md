@@ -210,7 +210,7 @@ Rules decide first, in the config's order. A reply that needs reading goes to a 
 - **The classifier's wrong calls** are off in chatbot and voice_agent: on templates it never saw, too few of them were right (27% and 63%, below the 80% they need). Those replies go to the judge or a person.
 - **The judge's intervals** are exact on 120 items per industry; items from one template are correlated, so they are optimistic.
 - **The band:** three batch runs have judged 1,170 of the seed's 1,760 band items (95.1% of the money at risk); the rest waits for a person.
-- **Disagreements:** where the judge and the classifier disagree, a person still decides (`DECISIONS.md`).
+- **Disagreements:** where the judge and the classifier disagree, a person still decides.
 
 ## About the data
 
@@ -218,11 +218,11 @@ The data is simulated. Each config's `simulation:` block sets the volumes, the o
 
 ## How I built this
 
-- **Spec first.** `SPEC.md` maps every phrase of the problem statement to a feature and a proof (the table above), before any code.
+- **The coverage table first.** Before any code, every phrase of the problem statement was mapped to a feature and a proof (the table above).
 - **Plan first.** [docs/PLAN.md](docs/PLAN.md) is the plan written before any code: the folder structure, the data model, the build order and the screens.
 - **A design canvas.** The screens were designed first in the Coral theme, then built from `design/` to its tokens and rules: one argued series per chart, sentence case, tables before cards.
 - **Phased, with tests.** Engine, then API, then dashboard, then ML and agnosticism, then polish. Each phase ended with lint, tests and the stack starting cleanly; each module was one commit with its tests.
-- **A decisions log.** `DECISIONS.md` records every decision with its trade-off, including the ones that changed course.
+- **Every decision logged.** Each design decision was written down with its trade-off as it was made, including the ones that changed course.
 - **An evaluation protocol.** Templates are held out from training, the classifier's selection uses only training folds, and the reported figures carry intervals (`docs/ml.md`).
 - **A free-tier judge.** Only free OpenRouter models: daily batch runs into a committed cache, and live judging within a reserve and an hourly cap.
 
@@ -270,4 +270,4 @@ curl -s -X POST localhost:8000/transactions -H 'content-type: application/json' 
 - Ingest from OpenTelemetry GenAI spans or an LLM gateway, and stream through Kafka.
 - ClickHouse for analytics at scale; multi-tenant auth and RBAC; an approval workflow for config publishing.
 - Estimate values and penalties from data (churn after loops, A/B tests) instead of assuming them.
-- More labels in the uncertain band, to test trusting the judge's success calls (`DECISIONS.md`).
+- More labels in the uncertain band, to test trusting the judge's success calls.

@@ -1,6 +1,6 @@
 /**
  * The pivot's dimensions and metrics, and the titles built from its cells. The
- * dimension list is the engine's (SPEC section 10); the values in each come from
+ * dimension list is the engine's; the values in each come from
  * the data via the API, never from here.
  */
 import type { S } from "../api/client";

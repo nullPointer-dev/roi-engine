@@ -1,4 +1,4 @@
-"""The stories planted in the shipped configs' demo data (SPEC section 15).
+"""The stories planted in the shipped configs' demo data.
 
 Each industry is generated at a small scale and scored by the engine, with bills
 for completed months, exactly as `roi seed` does. These tests pin the stories so

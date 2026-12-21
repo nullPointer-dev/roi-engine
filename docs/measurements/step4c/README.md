@@ -16,7 +16,7 @@ They read `corpus.pairs` as it was then, so to reproduce the figures check that 
 
 `before-metrics.json` and `before-hard-templates.json` are `scripts/evaluate.py` on that same
 model and configs, after the held-out split fix (an answer takes its question's split), so
-the before-and-after in DECISIONS compares like with like.
+the before-and-after compares like with like.
 
 ## The retrain (step 4c), and why it stopped before Step 5
 

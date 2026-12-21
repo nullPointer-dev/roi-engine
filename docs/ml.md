@@ -34,7 +34,7 @@ with few wrong replies, while a classifier needs both classes in quantity.
 - **Success:** a question with its own answer, from index-aligned pools, with every
   specific of the question honoured (the day, the doctor, the channel). The judge's
   disagreements were read before its labels were trusted, and the templates it caught
-  out were fixed (DECISIONS.md, step 2b).
+  out were fixed.
 - **Wrong:** whatever the config's labelled wrong recipes reply with: an off-topic reply
   or a generic pointer elsewhere, or (where a config writes one) a reply written for
   another transaction type, intent confusion, with its own order number or name.
@@ -269,7 +269,7 @@ question (chatbot's "The rider has {order} and is three stops away from you" for
 order says out for delivery since morning") is one template in sixteen, and with about
 three templates per pool in the calibration split the calibrator often never sees one.
 It then underrates how many correct replies score high, and the monthly estimate of
-the wrong share comes out too high (step 4c in DECISIONS.md). The test split stays
+the wrong share comes out too high. The test split stays
 untouched.
 
 **Calibration, with the label noise inside it.** The classifier learns from a balanced
@@ -295,7 +295,7 @@ reweighted to pi (wrong ones by pi / 0.5, successes by (1 - pi) / 0.5). Calling 
 reply wrong costs the swing between its value and the wrong penalty; missing a wrong
 one costs that plus the penalty; the band costs `band_cost`: the judge's price per item
 plus the share it passes on to a person times `review_cost`. That share is set at 0.25
-until the judge evaluation measures it (DECISIONS.md, step 4b). Precision on automatic
+until the judge evaluation measures it. Precision on automatic
 wrong calls must reach `min_precision` at pi too; if no threshold does, nothing is
 called wrong automatically. The search runs over the scores' quantiles, because at a
 low pi the useful thresholds crowd near 0. In the band the classifier **leans wrong**

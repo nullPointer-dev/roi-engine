@@ -4,7 +4,7 @@
 
 ## Context
 
-This is the SPEC §18 step 1 plan for the take-home prototype, written before any code. At the start the repo held only `SPEC.md`, `CLAUDE.md` and `design/` (theme: **Coral**). The goal is a framework that scores every transaction (outcome, attributed infra and labour cost, value or penalty, ROI), driven entirely by versioned YAML. It runs with `docker compose up` and is demoed in 5 minutes. Approved on 17 Dec 2026. Each phase ends with ruff, mypy, pytest and the app started, and waits for an OK. Every decision is logged in `DECISIONS.md`.
+This is the plan for the take-home prototype, written before any code. At the start the repo held only `design/` (theme: **Coral**). The goal is a framework that scores every transaction (outcome, attributed infra and labour cost, value or penalty, ROI), driven entirely by versioned YAML. It runs with `docker compose up` and is demoed in 5 minutes. Approved on 17 Dec 2026. Each phase ends with ruff, mypy, pytest and the app started, and waits for an OK. Every decision is logged with its trade-off.
 
 ---
 
@@ -17,7 +17,7 @@ roi-engine/
 ├── Dockerfile                  # backend (uv, CPU-only torch, model baked in at build)
 ├── frontend/Dockerfile
 ├── .github/workflows/ci.yml    # ruff, mypy, pytest+cov, eslint, tsc, vitest
-├── README.md  DECISIONS.md
+├── README.md
 ├── docs/PLAN.md
 ├── configs/                    # the ONLY place industry names live (plus demo data and tests)
 │   ├── _shared/llm_pricing/v6.yaml, v7.yaml
@@ -118,7 +118,7 @@ One Python distribution, three packages. `roi_engine` depends on pydantic, pyyam
 If a phase misses its date, the cut order in Q13 is applied immediately, starting from the top. No waiting.
 
 **Phase 1: engine core**
-1. Scaffold: pyproject (uv), ruff, mypy, pytest, pre-commit, Makefile, CI, DECISIONS.md, a minimal FastAPI app with only `/health` and `/docs`.
+1. Scaffold: pyproject (uv), ruff, mypy, pytest, pre-commit, Makefile, CI, a decisions log, a minimal FastAPI app with only `/health` and `/docs`.
 2. `models.py`, `dsl.py`, `formula.py` and their tests (including safety tests for the formula evaluator).
 3. Config: Pydantic schema, loader, `extends` with `@vN` pins and deep merge, resolved hash, version selection, diff, rollback semantics as pure functions, JSON Schema export.
 4. `merge.py`, `derive.py` (dimensions and handling mode), `lifecycle.py`, `signals.py` with the `sequence` loop method.
@@ -221,22 +221,22 @@ Every chart and panel title is a headline built from the data (`lib/headlines.ts
 ## 7. Open questions, resolved
 
 1. **Outcome-economics multiple.** The design's "3.2×" divides *net* per transaction (−123.38 ÷ −38.59). The golden test's "5×" divides *penalties* (−10 ÷ −2). *Decided:* the API returns both. The UI shows the net multiple, as the design does. The golden test asserts the penalty multiple.
-2. **Reconciling measured costs, and compute idle.** The Costs design reconciles the LLM and speech bills, which are `per_unit` measured costs, against invoices. It also shows idle on "Cloud compute, by compute_ms", while §8 says `by_driver` has no idle. *Decided:* add an optional `reconcile_pool` on `per_unit` drivers. These pools show measured cost against the bill, are never reallocated, and show any gap as unattributed. Cloud compute becomes a `capacity` pool (provisioned).
+2. **Reconciling measured costs, and compute idle.** The Costs design reconciles the LLM and speech bills, which are `per_unit` measured costs, against invoices. It also shows idle on "Cloud compute, by compute_ms", while the brief says `by_driver` has no idle. *Decided:* add an optional `reconcile_pool` on `per_unit` drivers. These pools show measured cost against the bill, are never reallocated, and show any gap as unattributed. Cloud compute becomes a `capacity` pool (provisioned).
 3. **Display labels (a small schema addition).** Copy like "Chatbot" or "Refund status" can't be hardcoded. *Decided:* an optional `label:` for the industry and an optional `labels:` map for values like `refund_status`. Without them, snake_case is humanised.
-4. **The shape of insight scenarios.** §12 says savings come from "re-scoring under an assumption from config", but the assumption isn't defined. *Decided:* `insights.scenarios: [{name, segment: <condition>, trigger: <condition, e.g. step_repeats >= 2>, assume: {economics_of: {handling_mode: ai_then_human}}}]`. Matched transactions are re-priced with the observed mean economics of that mode in the same segment. The saving is the difference in net.
-5. **The guard test's word list.** *Decided:* industry folder names from `configs/`, plus a fixed list of domain words (claim, cart, patient, shipment, refund…) in `tests/agnostic/banned_words.txt`. The list leaves out "order" and "policy", which collide with ORDER BY, "ordered rules" and "merge policy". It matches **whole words only**. Modality words (chat, voice) are allowed, because §4 makes modality an engine concept.
+4. **The shape of insight scenarios.** The brief says savings come from "re-scoring under an assumption from config", but the assumption isn't defined. *Decided:* `insights.scenarios: [{name, segment: <condition>, trigger: <condition, e.g. step_repeats >= 2>, assume: {economics_of: {handling_mode: ai_then_human}}}]`. Matched transactions are re-priced with the observed mean economics of that mode in the same segment. The saving is the difference in net.
+5. **The guard test's word list.** *Decided:* industry folder names from `configs/`, plus a fixed list of domain words (claim, cart, patient, shipment, refund…) in `tests/agnostic/banned_words.txt`. The list leaves out "order" and "policy", which collide with ORDER BY, "ordered rules" and "merge policy". It matches **whole words only**. Modality words (chat, voice) are allowed, because the brief makes modality an engine concept.
 6. **shadcn/ui against the design's `app.css`.** They would fight over component styling. *Decided:* `app.css` and the tokens are the component layer. shadcn (Radix) is used only for behaviour such as Dialog and Tooltip, restyled with tokens and with no shadcn theme.
 7. **Which industry tells the config-change story.** Story 4 is ecommerce v1 → v2, raising the loop penalty to $10. The Config design shows a chatbot v3 → v4 draft (−₹90 → −₹120). *Decided:* both. Ecommerce v1 (loop −$6) → v2 (−$10) ships as published history. The chatbot v4 draft is made live in the demo with the slider.
 8. **"Start the app" at the end of Phase 1.** No API exists yet. *Decided:* a minimal FastAPI app with `/health` and `/docs`, plus `roi score` on the golden fixture.
 9. **History while a transaction is open.** Re-scoring on every event would add one history row per event. *Decided:* while `open`, the provisional result is overwritten in place. History starts at the first closed result. The receipt says this.
-10. **Meaning of the owner-team filter.** *Decided:* `team=` on Transactions means "has a cost line owned by this team", which matches Costs under `cost_share`. `primary_team=` is a separate filter. I'll also add `handling_mode`, `modality` and `week` filters to `GET /transactions`, so every pivot cell can drill down. §13 doesn't list these.
+10. **Meaning of the owner-team filter.** *Decided:* `team=` on Transactions means "has a cost line owned by this team", which matches Costs under `cost_share`. `primary_team=` is a separate filter. I'll also add `handling_mode`, `modality` and `week` filters to `GET /transactions`, so every pivot cell can drill down. The brief's API list doesn't include these.
 11. **Embedding cost at seed time.** About 60k chats with about 6 turns each would take minutes on CPU. *Decided:* the generator draws turns from a finite template pool held in each config's `simulation`, so the text-hash cache keeps seeding near a minute. Docker bakes the model in at build. `EMBEDDINGS=off` falls back to difflib. **To keep the Review metrics honest:** the training and held-out sets are split *by template*, so no held-out template is seen in training. Both sets also get paraphrase noise (synonym swaps, filler, typos, reordering), so the classifier can't memorise templates.
 12. **Demo time anchor.** *Decided:* 90 days ending on `DEMO_END_DATE` (default 2026-12-15, so December reads as month to date), with a fixed RNG seed, so a reviewer running it in January or later sees the same stories as the video and README. November is complete and reconciled, December estimated.
-13. **Cut order if days run short:** optional LLM weekly summary → deploy → llm_judge (sklearn stays) → Live mode (replaced by a CSV upload, as §17 allows) → Flows Sankey. *Approved.*
+13. **Cut order if days run short:** optional LLM weekly summary → deploy → llm_judge (sklearn stays) → Live mode (replaced by a CSV upload, as the brief allows) → Flows Sankey. *Approved.*
 14. **Housekeeping.** *Decided:* delete `roi-engine-design.zip`, which duplicates `design/`.
 
 
 
 ## Verification (each phase)
 
-`uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest --cov`. From P3 also `npm run lint && npm run typecheck && npm test`. Then start the app (P1: uvicorn `/health` and `roi score`; P2+: `docker compose up`, curl the key endpoints, open the UI on P3+). Results are recorded in DECISIONS.md and summarised to you before asking for the next OK.
+`uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest --cov`. From P3 also `npm run lint && npm run typecheck && npm test`. Then start the app (P1: uvicorn `/health` and `roi score`; P2+: `docker compose up`, curl the key endpoints, open the UI on P3+). Results are logged and summarised to you before asking for the next OK.

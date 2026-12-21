@@ -4,7 +4,7 @@
     python scripts/measure_deploy.py --ingest http://localhost:10000 chatbot 50
 
 Used to measure the deploy image under Render's free limits
-(`docker run -m 512m --cpus 0.1`); the numbers go in DECISIONS.md. The calls are
+(`docker run -m 512m --cpus 0.1`); its output is kept in docs/measurements/. The calls are
 the ones each page's queries send, for November (the default period: the latest
 billed month) in each industry named.
 """
