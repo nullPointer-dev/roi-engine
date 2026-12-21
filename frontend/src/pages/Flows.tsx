@@ -231,17 +231,23 @@ function FlowChart({
         left: 8,
         right: 140,
         top: 8,
-        bottom: 8,
+        // room under the last node, so a label pushed down by its neighbours is not cut off
+        bottom: 36,
         nodeWidth: 14,
-        nodeGap: 18,
+        // at least a two-line label apart (2 x lineHeight), so the smallest outcomes'
+        // labels never run into each other
+        nodeGap: 30,
         layoutIterations: 0,
         draggable: false,
         emphasis: { focus: "adjacency" },
         label: {
           color: v.ink,
           fontFamily: v.font,
+          lineHeight: 14,
           formatter: (p: { name: string }) => nodeLabel(p.name),
         },
+        // small outcomes sit close together: labels that would collide move down instead
+        labelLayout: { moveOverlap: "shiftY" },
         data: order.map((k) => ({
           name: k,
           depth: Number(k.split(":")[0]),

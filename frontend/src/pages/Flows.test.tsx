@@ -20,6 +20,25 @@ function serve(body: object = flows(), status = 200) {
   return seen;
 }
 
+describe("the sankey's labels", () => {
+  it("move apart instead of overlapping, with room for the last one", async () => {
+    server.use(
+      ...shellHandlers(),
+      http.get(`${API}/roi/flows`, () => HttpResponse.json(flows())),
+      http.get(`${API}/data-quality`, () => HttpResponse.json(dataQuality())),
+    );
+    renderApp("/flows?industry=alpha_ops&period=2026-11");
+    const chart = await screen.findByTestId("chart");
+    const option = JSON.parse(chart.getAttribute("data-option") ?? "{}");
+    const series = option.series[0];
+    expect(series.type).toBe("sankey");
+    expect(series.labelLayout).toEqual({ moveOverlap: "shiftY" });
+    expect(series.bottom).toBeGreaterThanOrEqual(36);
+    // nodes at least a two-line label apart
+    expect(series.nodeGap).toBeGreaterThanOrEqual(2 * series.label.lineHeight);
+  });
+});
+
 describe("flows", () => {
   it("titles the Sankey from the data and counts what is provisional", async () => {
     const seen = serve();
