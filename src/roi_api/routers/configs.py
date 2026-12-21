@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -19,6 +19,7 @@ from roi_api.schemas import (
     OutcomeCategory,
     OutcomeImpactOut,
     PreviewRequest,
+    PriceChangeOut,
     PublishRequest,
     RollbackRequest,
     ValueRuleUsage,
@@ -29,8 +30,9 @@ from roi_api.schemas import (
 from roi_api.services import configs as store
 from roi_api.services import preview as preview_svc
 from roi_api.services import scoring
+from roi_api.services import versions as versions_svc
 from roi_api.services.filters import Filters
-from roi_engine.config import resolved_diff, text_diff
+from roi_engine.config import parse_document, resolved_diff, text_diff
 from roi_engine.config.schema import CANONICAL
 from roi_engine.models import Outcome
 
@@ -120,9 +122,22 @@ def versions(industry: str, session: SessionDep) -> list[VersionInfo]:
     source = store.DbSource(session, include_drafts=True)
     _require(source, industry)
     live = store.live_version(source.published(industry))
-    return [
-        _info(r, live.version if live else None) for r in reversed(source.all_versions(industry))
-    ]
+    rows = source.all_versions(industry)
+    out: list[VersionInfo] = []
+    before: tuple[dict[str, Any], tuple[str, ...]] | None = None
+    for r in rows:
+        rc = source.resolve(industry, r.version)
+        info = _info(r, live.version if live else None)
+        info.summary = versions_svc.summary(r.yaml, r.version, r.change_note)
+        info.price_changes = [
+            PriceChangeOut(**vars(c))
+            for c in versions_svc.price_changes(
+                before[0] if before else None, rc.resolved, before[1] if before else (), rc.lineage
+            )
+        ]
+        out.append(info)
+        before = (rc.resolved, rc.lineage)
+    return list(reversed(out))
 
 
 @router.get("/{industry}/diff", response_model=ConfigDiff)
@@ -208,6 +223,9 @@ def version_detail(industry: str, version: int, session: SessionDep) -> VersionD
         yaml=row.yaml,
         resolved=rc.resolved,
         lineage=list(rc.lineage),
+        inherited_drivers=versions_svc.inherited_drivers(
+            parse_document(industry, row.yaml).data, rc.resolved
+        ),
     )
 
 

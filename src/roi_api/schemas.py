@@ -47,6 +47,16 @@ class ConfigSummary(BaseModel):
     and value rules."""
 
 
+class PriceChangeOut(BaseModel):
+    kind: str
+    """value_rule, pool, driver or pricing."""
+    what: str
+    old: float | str | None
+    new: float | str | None
+    label: str | None = None
+    rule: dict[str, Any] | None = None
+
+
 class VersionInfo(BaseModel):
     version: int
     status: str
@@ -59,6 +69,11 @@ class VersionInfo(BaseModel):
     live: bool
     rescored: int | None = None
     """Transactions re-scored by this publish or rollback, when asked for."""
+    summary: str | None = None
+    """The first sentence of the version's own `# v{n}: ...` header, else its change note."""
+    price_changes: list[PriceChangeOut] = []
+    """Prices that differ from the version before: value rules, pool estimates, driver
+    rates and the shared pricing pin (every price, for a first version)."""
 
 
 class ValueRuleUsage(BaseModel):
@@ -82,6 +97,8 @@ class VersionDetail(VersionInfo):
     yaml: str
     resolved: dict[str, Any] | None
     lineage: list[str]
+    inherited_drivers: list[str] = []
+    """Cost drivers whose definition comes from an extends file."""
 
 
 class DiffChange(BaseModel):

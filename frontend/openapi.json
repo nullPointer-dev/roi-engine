@@ -3146,6 +3146,77 @@
         "title": "PreviousBasis",
         "type": "object"
       },
+      "PriceChangeOut": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "what",
+          "old",
+          "new"
+        ],
+        "title": "PriceChangeOut",
+        "type": "object"
+      },
       "PriorMonth": {
         "description": "The month's wrong share as the scored replies themselves suggest it (EM), next to\nthe share the config assumes.",
         "properties": {
@@ -5148,6 +5219,14 @@
             "title": "Industry",
             "type": "string"
           },
+          "inherited_drivers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Inherited Drivers",
+            "type": "array"
+          },
           "lineage": {
             "items": {
               "type": "string"
@@ -5158,6 +5237,14 @@
           "live": {
             "title": "Live",
             "type": "boolean"
+          },
+          "price_changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PriceChangeOut"
+            },
+            "title": "Price Changes",
+            "type": "array"
           },
           "rescored": {
             "anyOf": [
@@ -5196,6 +5283,17 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "version": {
             "title": "Version",
@@ -5280,6 +5378,14 @@
             "title": "Live",
             "type": "boolean"
           },
+          "price_changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PriceChangeOut"
+            },
+            "title": "Price Changes",
+            "type": "array"
+          },
           "rescored": {
             "anyOf": [
               {
@@ -5305,6 +5411,17 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "version": {
             "title": "Version",

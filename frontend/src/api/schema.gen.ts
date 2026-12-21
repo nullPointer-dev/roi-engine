@@ -1772,6 +1772,23 @@ export interface components {
             /** Versions As Booked */
             versions_as_booked: number[];
         };
+        /** PriceChangeOut */
+        PriceChangeOut: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label?: string | null;
+            /** New */
+            new: number | string | null;
+            /** Old */
+            old: number | string | null;
+            /** Rule */
+            rule?: {
+                [key: string]: unknown;
+            } | null;
+            /** What */
+            what: string;
+        };
         /**
          * PriorMonth
          * @description The month's wrong share as the scored replies themselves suggest it (EM), next to
@@ -2373,10 +2390,20 @@ export interface components {
             hash: string | null;
             /** Industry */
             industry: string;
+            /**
+             * Inherited Drivers
+             * @default []
+             */
+            inherited_drivers: string[];
             /** Lineage */
             lineage: string[];
             /** Live */
             live: boolean;
+            /**
+             * Price Changes
+             * @default []
+             */
+            price_changes: components["schemas"]["PriceChangeOut"][];
             /** Rescored */
             rescored?: number | null;
             /** Resolved */
@@ -2387,6 +2414,8 @@ export interface components {
             rolled_back_from: number | null;
             /** Status */
             status: string;
+            /** Summary */
+            summary?: string | null;
             /** Version */
             version: number;
             /** Yaml */
@@ -2409,12 +2438,19 @@ export interface components {
             hash: string | null;
             /** Live */
             live: boolean;
+            /**
+             * Price Changes
+             * @default []
+             */
+            price_changes: components["schemas"]["PriceChangeOut"][];
             /** Rescored */
             rescored?: number | null;
             /** Rolled Back From */
             rolled_back_from: number | null;
             /** Status */
             status: string;
+            /** Summary */
+            summary?: string | null;
             /** Version */
             version: number;
         };
