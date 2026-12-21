@@ -600,3 +600,23 @@ def test_the_queue_expires_after_half_an_hour_and_never_crosses_into_a_new_day(
     assert worker.client.bodies == []
     assert client.get("/judge/status").json()["pending"] == 0
     assert receipt(client, "j20")["status"] == "needs_review"
+
+
+def test_the_review_queue_splits_what_it_holds_and_shows_both_opinions(client: TestClient, setup):
+    make, _ = setup
+    worker = make(FakeClient([lambda items: "success"]))  # the judge disagrees
+    october = events(2, start=40)
+    for e in october:
+        e["timestamp"] = "2026-10-12T10:00:00+00:00"
+    client.post("/transactions/batch", json=events(1) + october)
+    worker.flush()  # j0: the judge reads success where the classifier leaned wrong
+    client.post("/transactions/batch", json=events(1, start=5))  # not read yet
+    q = client.get("/review?industry=chatbot&from=2026-10-01&to=2026-11-30").json()
+    assert (q["total"], q["judge_disagreed"], q["not_read"], q["without_judge"]) == (4, 1, 1, 2)
+    row = next(i for i in q["items"] if i["transaction_id"] == "j0")
+    assert (row["method"], row["outcome"], row["classifier_leaned"], row["p_wrong"]) == (
+        "judge",
+        "success",
+        "wrong",
+        0.5,
+    )

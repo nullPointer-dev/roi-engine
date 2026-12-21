@@ -43,14 +43,38 @@ function serve(
 }
 
 describe("review", () => {
-  it("says which waiting transactions only a person can settle (no judge in their version)", async () => {
-    serve([], mlMetrics(), {}, { ...reviewQueue(), total: 2_625, without_judge: 1_297 });
+  it("says what the queue holds, and shows both opinions where the judge disagreed", async () => {
+    const queue = reviewQueue();
+    queue.items[0] = {
+      ...queue.items[0]!,
+      method: "judge",
+      outcome: "success",
+      confidence: 0.9,
+      classifier_leaned: "wrong",
+      p_wrong: 0.52,
+    };
+    serve(
+      [],
+      mlMetrics(),
+      {},
+      {
+        ...queue,
+        total: 2_625,
+        not_read: 457,
+        judge_disagreed: 229,
+        without_judge: 1_297,
+        fallback: 642,
+      },
+    );
     renderApp("/review?industry=alpha_ops&period=2026-11");
     expect(
       await screen.findByText(
-        /2,625 transactions the classifier was unsure of.*1,297 of them were scored by a config version with no judge, so only a person can settle them; the rest wait for the judge or a person\./,
+        /^2,625 transactions wait for a person: 457 the judge has not read yet, 229 it read and disagreed with the classifier, 1,297 scored by a config version with no judge, which only a person can settle, 642 the rules left to the fallback\./,
       ),
     ).toBeInTheDocument();
+    const row = screen.getByRole("rowheader", { name: /r-1/ }).closest("tr")!;
+    expect(row).toHaveTextContent(/Judge: success 0\.90/);
+    expect(row).toHaveTextContent(/Classifier: leaned wrong \(chance of wrong 0\.52\)/);
   });
 
   it("says when the API can't read today's allowance", async () => {
@@ -261,7 +285,7 @@ describe("review", () => {
     const queue = await screen.findByRole("region", { name: "Waiting for a person" });
     expect(
       await within(queue).findByText(
-        /2 transactions the classifier was unsure of and no judge settled/,
+        /^2 transactions wait for a person: 2 the judge has not read yet\./,
       ),
     ).toBeInTheDocument();
     expect(within(queue).getByText(/412 labels so far/)).toBeInTheDocument();

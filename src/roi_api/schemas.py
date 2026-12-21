@@ -862,6 +862,11 @@ class ReviewItem(BaseModel):
     """The person's other messages, in order, for context."""
     reply: str | None
     """What came back, from `signals.ml_text`."""
+    p_wrong: float | None = None
+    """The classifier's chance of wrong, when it read the reply."""
+    classifier_leaned: str | None = None
+    """When the judge decided and disagreed (method judge): the classifier's leaning, the
+    other opinion a person weighs against the judge's (`outcome`, `confidence`)."""
 
 
 class ReviewQueue(BaseModel):
@@ -869,7 +874,13 @@ class ReviewQueue(BaseModel):
     total: int
     without_judge: int = 0
     """Of them, the classifier's band under config versions with no judge: these wait for
-    a person whatever the judge's budget. The rest wait for the judge or a person."""
+    a person whatever the judge's budget."""
+    judge_disagreed: int = 0
+    """Of them, read by the judge, which disagreed with the classifier's leaning."""
+    not_read: int = 0
+    """Of them, the classifier's band the judge has not read yet (its config has a judge)."""
+    fallback: int = 0
+    """Of them, left to the fallback by the rules."""
     threshold: float | None
     """The industry's review_threshold: decisions below it wait here."""
     next_cursor: str | None

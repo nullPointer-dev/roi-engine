@@ -1842,6 +1842,8 @@ export interface components {
         ReviewItem: {
             /** Channel */
             channel: string | null;
+            /** Classifier Leaned */
+            classifier_leaned?: string | null;
             /** Confidence */
             confidence: number;
             /**
@@ -1857,6 +1859,8 @@ export interface components {
             method: string;
             /** Outcome */
             outcome: string;
+            /** P Wrong */
+            p_wrong?: number | null;
             /** Reason */
             reason: string;
             /** Reply */
@@ -1894,10 +1898,25 @@ export interface components {
         };
         /** ReviewQueue */
         ReviewQueue: {
+            /**
+             * Fallback
+             * @default 0
+             */
+            fallback: number;
             /** Items */
             items: components["schemas"]["ReviewItem"][];
+            /**
+             * Judge Disagreed
+             * @default 0
+             */
+            judge_disagreed: number;
             /** Next Cursor */
             next_cursor: string | null;
+            /**
+             * Not Read
+             * @default 0
+             */
+            not_read: number;
             /** Threshold */
             threshold: number | null;
             /** Total */

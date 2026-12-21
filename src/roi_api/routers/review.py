@@ -59,11 +59,18 @@ def review_queue(
                 request=seen.request,
                 context=seen.context,
                 reply=seen.reply,
+                p_wrong=result.p_wrong,
+                # the judge decided and disagreed: the classifier leaned the other way
+                classifier_leaned=(
+                    ("wrong" if result.outcome == "success" else "success")
+                    if result.method == "judge" and result.outcome in ("success", "wrong")
+                    else None
+                ),
             )
         )
     # the classifier's band left by config versions without a judge (say September's and
     # October's): only a person can settle these, whatever the judge's budget
-    without_judge = 0
+    without_judge = with_judge = 0
     for name, version, n in session.execute(
         f.apply(select(ResultRow.config_name, ResultRow.config_version, func.count(ResultRow.id)))
         .where(ResultRow.method == "ml")
@@ -71,11 +78,21 @@ def review_queue(
     ):
         if source.resolve(name, version).config.classification.ml.judge is None:
             without_judge += int(n)
+        else:
+            with_judge += int(n)
+    by_method = dict(
+        session.execute(
+            f.apply(select(ResultRow.method, func.count(ResultRow.id))).group_by(ResultRow.method)
+        ).all()
+    )
     live = live_version(source.published(f.industry)) if f.industry else None
     return ReviewQueue(
         items=items,
         total=total,
         without_judge=without_judge,
+        judge_disagreed=int(by_method.get("judge", 0)),
+        not_read=with_judge,
+        fallback=int(by_method.get("fallback", 0)),
         threshold=live.config.classification.ml.review_threshold if live else None,
         next_cursor=_cursor(offset + limit) if len(rows) > limit else None,
     )

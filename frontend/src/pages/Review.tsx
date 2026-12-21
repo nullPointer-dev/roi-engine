@@ -66,13 +66,23 @@ function NoModel() {
 }
 
 /** The judge at run time: requests left today, and whether it judges live. */
-/** Why the queue waits: config versions without a judge (only a person can settle
- * those, whatever the budget) apart from the rest (the judge's next run, or a person). */
-function waitingWhy(total: number, withoutJudge: number, loc: string): string {
-  if (withoutJudge <= 0) return "";
-  if (withoutJudge >= total)
-    return " They were scored by a config version with no judge, so only a person can settle them.";
-  return ` ${count(withoutJudge, loc)} of them were scored by a config version with no judge, so only a person can settle them; the rest wait for the judge or a person.`;
+/** What the queue holds: "686 transactions wait for a person: 457 the judge has not read
+ * yet, 229 it read and disagreed with the classifier", with what only a person can settle
+ * (no judge in their config version) and what the rules left to the fallback. */
+function queueNote(q: S["ReviewQueue"], loc: string): string {
+  const parts: string[] = [];
+  if (q.not_read) parts.push(`${count(q.not_read, loc)} the judge has not read yet`);
+  if (q.judge_disagreed)
+    parts.push(`${count(q.judge_disagreed, loc)} it read and disagreed with the classifier`);
+  if (q.without_judge)
+    parts.push(
+      `${count(q.without_judge, loc)} scored by a config version with no judge, which only a person can settle`,
+    );
+  if (q.fallback) parts.push(`${count(q.fallback, loc)} the rules left to the fallback`);
+  const noun = q.total === 1 ? "transaction waits" : "transactions wait";
+  return parts.length
+    ? `${count(q.total, loc)} ${noun} for a person: ${parts.join(", ")}.`
+    : `${count(q.total, loc)} ${noun} for a person.`;
 }
 
 function JudgeBudget() {
@@ -539,7 +549,7 @@ function Queue({ labels }: { labels: number | null }) {
       title="Waiting for a person"
       note={
         q &&
-        `${count(q.total, loc)} transactions the classifier was unsure of and no judge settled, or that the rules left to the fallback.${waitingWhy(q.total, q.without_judge, loc)} Each label re-scores ROI and joins the training set${labels != null ? `, ${count(labels, loc)} labels so far` : ""}.`
+        `${queueNote(q, loc)} Each label re-scores ROI and joins the training set${labels != null ? `, ${count(labels, loc)} labels so far` : ""}.`
       }
       tools={
         <Link to={g.linkTo("/transactions", { status: "needs_review" })}>Open in transactions</Link>
@@ -569,7 +579,7 @@ function Queue({ labels }: { labels: number | null }) {
                     What was said
                   </th>
                   <th scope="col" style={{ width: "14%" }}>
-                    Leans
+                    So far
                   </th>
                   <th scope="col" className="r" style={{ width: "28%" }}>
                     Your label
@@ -605,8 +615,28 @@ function Queue({ labels }: { labels: number | null }) {
                         <p className="note">{item.reply ?? item.reason}</p>
                       </td>
                       <td>
-                        {label(item.custom_label ?? item.outcome, g.labels)}{" "}
-                        <span className="fig">{two(item.confidence, loc)}</span>
+                        {item.classifier_leaned ? (
+                          // the judge and the classifier disagree: both opinions
+                          <>
+                            Judge: {inline(label(item.outcome, g.labels))}{" "}
+                            <span className="fig">{two(item.confidence, loc)}</span>
+                            <span className="note" style={{ display: "block" }}>
+                              Classifier: leaned {inline(label(item.classifier_leaned, g.labels))}
+                              {item.p_wrong != null && (
+                                <>
+                                  {" "}
+                                  (chance of wrong{" "}
+                                  <span className="fig">{two(item.p_wrong, loc)}</span>)
+                                </>
+                              )}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            {label(item.custom_label ?? item.outcome, g.labels)}{" "}
+                            <span className="fig">{two(item.confidence, loc)}</span>
+                          </>
+                        )}
                       </td>
                       <td className="r">
                         <div className="tools" style={{ justifyContent: "flex-end" }}>

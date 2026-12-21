@@ -3506,6 +3506,17 @@
             ],
             "title": "Channel"
           },
+          "classifier_leaned": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifier Leaned"
+          },
           "confidence": {
             "title": "Confidence",
             "type": "number"
@@ -3547,6 +3558,17 @@
           "outcome": {
             "title": "Outcome",
             "type": "string"
+          },
+          "p_wrong": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Wrong"
           },
           "reason": {
             "title": "Reason",
@@ -3653,12 +3675,22 @@
       },
       "ReviewQueue": {
         "properties": {
+          "fallback": {
+            "default": 0,
+            "title": "Fallback",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ReviewItem"
             },
             "title": "Items",
             "type": "array"
+          },
+          "judge_disagreed": {
+            "default": 0,
+            "title": "Judge Disagreed",
+            "type": "integer"
           },
           "next_cursor": {
             "anyOf": [
@@ -3670,6 +3702,11 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "not_read": {
+            "default": 0,
+            "title": "Not Read",
+            "type": "integer"
           },
           "threshold": {
             "anyOf": [
