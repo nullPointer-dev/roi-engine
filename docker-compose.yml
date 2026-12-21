@@ -34,6 +34,13 @@ services:
       JUDGE_MAX_PER_HOUR: ${JUDGE_MAX_PER_HOUR:-20}
       DEMO_CLOCK: ${DEMO_CLOCK:-1}
       LIVE_RATE: ${LIVE_RATE:-1.0}
+    # Public resolvers for the outside world (openrouter.ai). Docker's embedded DNS keeps
+    # forwarding to the host's resolver from when the container was created, and a laptop
+    # that changes networks leaves it pointing at one that no longer answers: live judging
+    # then stops. Service names (db) still resolve through Docker's own DNS.
+    dns:
+      - ${API_DNS_1:-1.1.1.1}
+      - ${API_DNS_2:-8.8.8.8}
     depends_on:
       db:
         condition: service_healthy

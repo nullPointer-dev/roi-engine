@@ -31,6 +31,37 @@ def get(base: str, path: str) -> Any:
         return json.loads(resp.read())
 
 
+def dns_inside_api() -> tuple[bool, str]:
+    """Resolve openrouter.ai inside the API container: live judging needs it (a lookup,
+    not a request to OpenRouter)."""
+    started = time.monotonic()
+    try:
+        got = subprocess.run(
+            [  # noqa: S607
+                "docker",
+                "compose",
+                "exec",
+                "-T",
+                "api",
+                "python",
+                "-c",
+                "import socket; print(socket.gethostbyname('openrouter.ai'))",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return False, "no answer in 30 s"
+    took = time.monotonic() - started
+    if got.returncode != 0:
+        last = (got.stderr.strip().splitlines() or ["failed"])[-1]
+        return False, f"{last} ({took:.1f} s)"
+    return True, f"openrouter.ai is {got.stdout.strip()} ({took:.1f} s)"
+
+
 def live_state(s: dict[str, Any]) -> str:
     """off; on; or paused, with why (the reserve, the cap, a backoff, no allowance read)."""
     if not s["live"]:
@@ -67,6 +98,13 @@ def main() -> int:
     else:
         print(f"page caches: {w.get('state', 'unknown')}")
         problems.append("the page caches are not warm: the first page load will be slow")
+    ok, said = dns_inside_api()
+    print(f"DNS inside the API: {'ok' if ok else 'failing'}; {said}")
+    if not ok:
+        problems.append(
+            "the API container can't resolve openrouter.ai: live judging would stop "
+            "(check API_DNS_1/API_DNS_2 in .env, then make demo)"
+        )
     model = health.get("model_version")
     print(f"API: up; model {model} (models/ has {want})")
     if model != want:
