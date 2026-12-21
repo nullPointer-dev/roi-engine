@@ -55,7 +55,7 @@ The judge uses only free OpenRouter models, which allow 50 requests a day (faile
 - **Never a new day's leftovers:** a pending item expires after 30 minutes and when the day changes, so the next day's allowance goes to the batch runs.
 - **Where the key lives:** only in `.env`, read at run time by the local stack. It is never in an image, a log, a response, the browser or CI.
 
-<!-- BAND -->
+With three days' runs, the batch runs have judged 1,170 of the seed's 1,760 band items (78 of 124 batches, 95.1% of the money at risk, most at stake first, `docs/ml.md`). The rest waits for a person.
 
 ## Limitations and next steps
 
