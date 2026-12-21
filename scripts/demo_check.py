@@ -1,8 +1,9 @@
 """Check the demo stack before recording (make demo-check): the API's health and model
-version, that the judge's verdicts are applied, the judge requests left today and
-whether live judging is on. It reads the API only: the requests left come from the
-API's /judge/status, which reads OpenRouter's /key (not a model request); this script
-never sees the key.
+version, whether the snapshot make demo-reset restores matches the files on disk, that
+the judge's verdicts are applied, the judge requests left today and whether live judging
+is on. It reads the API (and asks the API container to compare the snapshot's
+fingerprint): the requests left come from the API's /judge/status, which reads
+OpenRouter's /key (not a model request); this script never sees the key.
 
     uv run python scripts/demo_check.py [http://localhost:8000]
 """
@@ -10,12 +11,16 @@ never sees the key.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import urllib.request
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+FILES = ("configs", "model", "judge_cache", "seed_code")
+"""The fingerprint's inputs that are files in the image, so can fall behind the disk."""
 
 
 def get(base: str, path: str) -> Any:
@@ -36,6 +41,41 @@ def main() -> int:
     print(f"API: up; model {model} (models/ has {want})")
     if model != want:
         problems.append("the seeded data was scored by another model: make demo reseeds it")
+    # the image's files (configs, model, judge answers) against the files on disk: a
+    # judge-day run or a retrain changes them until make demo rebuilds
+    from roi_api.services import fingerprint
+
+    image = subprocess.run(
+        ["docker", "compose", "exec", "-T", "api", "roi", "fingerprint"],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    disk = fingerprint.current(ROOT / "configs", ROOT / "models", 0.0, date(2000, 1, 1))
+    try:
+        built = json.loads(image.stdout)
+        behind = [k for k in FILES if built.get(k) != disk[k]]
+    except json.JSONDecodeError:
+        behind = ["unknown"]
+    print(
+        "stack: built from the files on disk"
+        if not behind
+        else f"stack: behind the files on disk ({', '.join(behind)})"
+    )
+    if behind:
+        problems.append("the stack was built from older files: run make demo")
+    snap = subprocess.run(  # noqa: S603 (a fixed command)
+        ["sh", str(ROOT / "scripts" / "demo.sh"), "current"],  # noqa: S607
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    why = (snap.stdout or snap.stderr).strip().splitlines()[-1:] or ["unknown"]
+    print(f"snapshot: {why[0]}")
+    if snap.returncode != 0:
+        problems.append("make demo-reset would restore old data: run make demo for a new snapshot")
     cached = sum(1 for line in (ROOT / "models" / "judge_cache.jsonl").open() if line.strip())
     judged = 0
     live = 0

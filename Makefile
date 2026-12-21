@@ -61,8 +61,10 @@ down:
 
 # The demo stack for recording: the key from .env at run time (live judging), the seeded
 # data and judge cache, the demo clock, and Live mode at 0.3 transactions a second per
-# industry. The first run snapshots the freshly seeded database; demo-reset restores it
-# in seconds (bought judge verdicts are kept); demo-check says what is ready.
+# industry. It snapshots the freshly seeded database, again whenever the files it was built
+# from change (data/demo-snapshot.json holds their fingerprint); demo-reset restores it in
+# seconds (bought judge verdicts are kept) and refuses a stale one; demo-check says what
+# is ready.
 demo:
 	sh scripts/demo.sh up
 

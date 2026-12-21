@@ -11,6 +11,7 @@ Against the database (DATABASE_URL):
     roi config rollback NAME --to N     publish version N again as a new version
     roi rescore INDUSTRY                re-score stored transactions (history kept)
     roi seed                            load configs and generate the demo data
+    roi fingerprint [--compare FILE]    what a fresh seed would be built from
 """
 
 from __future__ import annotations
@@ -325,6 +326,49 @@ def precompute_cmd() -> None:
     with _session() as session:
         for line in precompute(session):
             typer.echo(line)
+
+
+@app.command("fingerprint")
+def fingerprint_cmd(
+    root: Annotated[Path, typer.Option(help="Config folder.")] = Path("configs"),
+    compare: Annotated[
+        Path | None,
+        typer.Option(
+            help="A saved fingerprint (JSON; - for stdin): exit 0 if the files on disk "
+            "would seed the same data, 1 and the inputs that changed if not."
+        ),
+    ] = None,
+) -> None:
+    """The fingerprint the files on disk would give a fresh seed (the configs, the
+    model, the committed judge answers, the scale and the end date), as JSON. make demo
+    saves it beside its snapshot, so a stale snapshot is found before it is restored."""
+    import sys
+
+    from roi_api.services import fingerprint
+    from roi_api.settings import get_settings
+
+    settings = get_settings()
+    wanted = fingerprint.current(
+        root, settings.models_dir, settings.seed_scale, settings.demo_end_date
+    )
+    wanted = {k: wanted[k] for k in fingerprint.COMPARED}
+    if compare is None:
+        typer.echo(json.dumps(wanted, sort_keys=True))
+        return
+    text = sys.stdin.read() if str(compare) == "-" else compare.read_text()
+    try:
+        saved = json.loads(text) if text.strip() else None
+    except json.JSONDecodeError:
+        saved = None
+    changed = (
+        list(fingerprint.COMPARED)
+        if not isinstance(saved, dict)
+        else [k for k in fingerprint.COMPARED if saved.get(k) != wanted.get(k)]
+    )
+    if changed:
+        typer.echo("stale: " + ", ".join(changed) + " changed")
+        raise typer.Exit(1)
+    typer.echo("current")
 
 
 @app.command("seed")
