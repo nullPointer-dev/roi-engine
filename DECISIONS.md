@@ -855,3 +855,30 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **The leaning:** a waiting result reads as a leaning with its chance of wrong, not "Decided by the ML classifier, confidence 0.45".
 - **The idle sweep:** a transaction closed by the idle sweep joins live judging like any other.
 - **The budget check:** `make llm-status` no longer spends a request (`make llm-probe` does), so checking the budget never costs any.
+
+## Part B, step 8: receipts, small screens and the weekly summary
+
+**The receipt traces the decision** (`trail` and `exchange` on `GET /transactions/{id}`).
+- **The rule:** which rule matched, and whether it hands the reply to the classifier.
+- **The classifier:** its chance of wrong (p', at the industry's wrong share) against the thresholds it was set with, with the model's version and hash. The thresholds are marked when they belong to another model.
+- **The judge:** its verdict, reason and provenance (batch or live, model, time, latency), and whether it agreed with the classifier.
+- **A person:** their label, or what the transaction still waits for.
+- **What was said:** "What was asked" and "What came back" use the config's own field names, through `exchange_of`. The judge's cost line names its tokens and "a free model" at zero.
+- **Trade-off:** the API builds the steps and the page writes the sentences, so the receipt and Review word the classifier the same way, at the cost of two places to keep in step.
+
+**Small screens.**
+- **Edges:** a row that scrolls sideways (the tabs, wide tables) fades on the side that has more to show (`ScrollX`), so a clipped tab or column never reads as the end of the row.
+- **The receipt:** net return and ROI wrap instead of running together.
+- **Config:** the diff wraps its long lines.
+- **On a phone:** the top bar's selects share a row and Live stays on screen.
+- **Checked** at 1280, 1024 and 800 px and Overview at 390, against a keyless API, so no request used the key.
+- **Trade-off:** a fade covers the last few pixels of the visible content; the scroll is still there.
+
+**The weekly summary** (`scripts/summarise_week.py`, `make summarise-week`).
+- **What it writes:** one paragraph per industry for its latest complete week, Monday to Sunday.
+- **Figures:** read from the running API (the week's summary against the week before, the top fix, anomaly days), formatted as the dashboard writes them.
+- **The model:** the free models the configs' judges list. Every number in its paragraph must be one of those figures; otherwise the template's paragraph from the same figures is kept, with the reason.
+- **Budget:** at most 7 requests, 20 s apart, never below the reserve.
+- **Cache:** `models/weekly_summary.json`, committed. A written or rejected week is never asked again; one the model never answered is.
+- **Shown:** Overview shows the latest paragraph with who wrote it (`GET /insights/weekly`).
+- **Trade-off:** the number check is strict (a model that rounds is rejected), which favours a dull, right paragraph over a fluent, wrong one.
