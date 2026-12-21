@@ -14,7 +14,12 @@ The local stack (Postgres, the API, the dashboard) with the demo data, the judge
 3. Open http://localhost:8080. Pick **Support chatbot** and **November 2026** in the top bar. Live is off.
 4. Keep a second tab on `examples/new_industry.yaml`, to copy from at 3:05.
 
-**Budget.** One take spends about <!-- REQUESTS-PER-TAKE -->. Live judging stops with 3 requests left (the reserve) and at 20 an hour, and demo-check says how many are left. Turn Live off as soon as step 7 is done: a simulator stops 15 s after its last viewer leaves, and until then it keeps making transactions to judge.
+**Budget.** Plan on about 15 usable requests for the day. A first take spends about 3:
+- Ask now: 1;
+- about 45 s of chatbot Live mode, plus its 15 s linger: about 18 transactions at 0.3 a second, of which about 7.8% land in the band, so 1 or 2 requests;
+- the new industry's Live mode: none, since it has no judge.
+
+A retake after `make demo-reset` spends 1 or 2, because the Ask-now verdict is kept and its receipt already shows it. So the day's requests allow about 6 takes. Live judging stops with 3 requests left (the reserve) and at 20 an hour, and demo-check says how many are left. Turn Live off as soon as step 7 is done: a simulator stops 15 s after its last viewer leaves, and until then it keeps making transactions to judge.
 
 ## The take
 
@@ -34,7 +39,10 @@ The local stack (Postgres, the API, the dashboard) with the demo data, the judge
 
 **1:40 to 2:30: a receipt and the decision trail, then Ask the judge now. [requests: 1]**
 - On Transactions, open a receipt judged in the batch run (status final, method judge). Read the trail: the rule handed the reply to the classifier; the classifier's chance of wrong against its thresholds, with the model and its hash; the judge's verdict, judged in the 21 Dec batch by Nemotron.
-- Then open one of these waiting transactions (v12, no guard case, never judged): <!-- ASK-NOW -->. Click **Ask the judge now**. In 5 to 30 s the receipt shows "Judged live on … by …".
+- Then open one of these waiting transactions (November, v12, no guard case, never judged). Paste its id in the Transaction ID box:
+  - `cha-7-0018051` (refunds): "How long does a refund to my card usually take?" answered with "um please check our help centre";
+  - `cha-7-0020501` (orders): "Is #A2650 going to arrive today!" answered with "We are unable to help with that over chat";
+  - `cha-7-0025060` (product): "Does the air fryer work on 110 volts?" answered with an order's shipping date. Click **Ask the judge now**. In 5 to 30 s the receipt shows "Judged live on … by …".
 - **If it doesn't land** (the free model is slow, or asking is paused): say so, and open the batch-judged receipt again. It shows the same trail with its batch provenance, and nothing on camera depends on the network.
 - On a retake after `make demo-reset`, the same transaction already shows "Judged live on …", with no new request.
 
