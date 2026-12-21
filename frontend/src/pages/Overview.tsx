@@ -130,13 +130,14 @@ function WeeklyPanel() {
   const weekly = useWeekly(g.industry);
   const w = weekly.data;
   if (!w) return null;
-  const week = rangeLabel(w.week_from, w.week_to, g.money.locale);
+  // its own dates, apart from the period on screen: the latest complete week
+  const week = rangeLabel(w.week_from, w.week_to, g.money.locale, { year: false });
   const by =
     w.written_by === "model" && w.model
       ? `Written by ${w.model} from the API’s figures; every number in it was checked against them.`
       : `Written from the API’s figures by a template${w.note ? `: ${w.note}` : ""}.`;
   return (
-    <Panel id="weekly" title={`The week of ${week}`} note={by} className="span-12">
+    <Panel id="weekly" title={`The latest complete week: ${week}`} note={by} className="span-12">
       <p className="prose">{w.text}</p>
     </Panel>
   );

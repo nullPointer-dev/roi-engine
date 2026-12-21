@@ -47,7 +47,9 @@ describe("overview", () => {
       ),
     );
     renderApp("/?industry=alpha_ops&period=2026-11");
-    const week = await screen.findByRole("region", { name: "The week of 7 to 13 December 2026" });
+    const week = await screen.findByRole("region", {
+      name: "The latest complete week: 7 to 13 December",
+    });
     expect(
       within(week).getByText("Alpha ops made ₹37,565 of net return in the week."),
     ).toBeInTheDocument();
@@ -62,7 +64,7 @@ describe("overview", () => {
     serve();
     renderApp("/?industry=alpha_ops&period=2026-11");
     await screen.findByRole("region", { name: "November statement" });
-    expect(screen.queryByRole("region", { name: /^The week of/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^The latest complete week/ })).toBeNull();
   });
 
   it("reads the statement down to net return, with ROI leading the stat row", async () => {
