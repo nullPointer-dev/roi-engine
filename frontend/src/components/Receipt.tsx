@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { post } from "../api/client";
-import { useReceipt } from "../api/queries";
+import { useJudgeStatus, useReceipt } from "../api/queries";
 import { provenance } from "../lib/judge";
 import { instantLabel } from "../lib/dates";
 import { unitsText } from "../lib/receipt";
@@ -150,7 +150,7 @@ function Body({ r }: { r: S["Receipt"] }) {
           }).format(r.confidence)}
         </p>
         {r.judge && <p className="note">{provenance(r.judge, m.locale, g.timezone)}</p>}
-        {r.status === "needs_review" && r.method === "ml" && (
+        {r.status === "needs_review" && r.method === "ml" && r.judge_available && (
           <AskJudge id={r.transaction_id} tenant={r.tenant} />
         )}
       </div>
@@ -226,6 +226,9 @@ function Body({ r }: { r: S["Receipt"] }) {
 /** "Ask the judge now": one request for this transaction, the verdict shown when it lands. */
 function AskJudge({ id, tenant }: { id: string; tenant: string }) {
   const client = useQueryClient();
+  // off or paused (the day's limit, the reserve, the hourly cap): the button cannot
+  // work, so it is disabled with the reason instead of failing on a click
+  const blocked = useJudgeStatus().data?.ask_blocked ?? null;
   const [state, setState] = useState<"idle" | "asking" | "waiting">("idle");
   const [detail, setDetail] = useState<string | null>(null);
   const ask = async () => {
@@ -253,11 +256,17 @@ function AskJudge({ id, tenant }: { id: string; tenant: string }) {
       <button
         className="btn"
         type="button"
-        disabled={state === "asking"}
+        disabled={state === "asking" || blocked != null}
+        aria-describedby={blocked ? `ask-blocked-${id}` : undefined}
         onClick={() => void ask()}
       >
         {state === "asking" ? "Asking the judge" : "Ask the judge now"}
       </button>
+      {blocked && state !== "waiting" && (
+        <p className="note" id={`ask-blocked-${id}`}>
+          {`The judge cannot be asked now: ${blocked}.`}
+        </p>
+      )}
       {state === "waiting" && (
         <p className="note" role="status">
           Still waiting for the judge or a person{detail ? `: ${detail}` : ""}.

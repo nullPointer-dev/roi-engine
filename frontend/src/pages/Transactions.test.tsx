@@ -223,7 +223,7 @@ describe("transactions", () => {
                   latency_s: 3.42,
                 },
               }
-            : { status: "needs_review", method: "ml", judge: null }),
+            : { status: "needs_review", method: "ml", judge: null, judge_available: true }),
         }),
       ),
       http.post(`${API}/transactions/:id/judge`, () => {
@@ -252,6 +252,7 @@ describe("transactions", () => {
             params.id === "t-1-1"
               ? { model: "vendor/judge:free", at: "2026-12-20", live: false, latency_s: null }
               : null,
+          judge_available: true,
         }),
       ),
       http.post(`${API}/transactions/:id/judge`, () =>
@@ -274,6 +275,52 @@ describe("transactions", () => {
     expect(
       await screen.findByText(
         "Still waiting for the judge or a person: only 3 free requests left today (reserve 3).",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("offers no Ask button where no judge can be asked, and disables it with the reason when paused", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/transactions/:id`, ({ params }) =>
+        HttpResponse.json({
+          ...receipt(String(params.id)),
+          status: "needs_review",
+          method: "ml",
+          judge: null,
+          // t-1-1 was scored by a config version without a judge: it waits for a person
+          judge_available: params.id !== "t-1-1",
+        }),
+      ),
+      http.get(`${API}/judge/status`, () =>
+        HttpResponse.json({
+          live: true,
+          key_set: true,
+          remaining: 3,
+          limit: 50,
+          used: 47,
+          reserve: 3,
+          max_per_hour: 20,
+          sent_last_hour: 0,
+          failed_last_hour: 0,
+          pending: 0,
+          stopped: "only 3 free requests left today (reserve 3)",
+          ask_blocked: "only 3 free requests left today (reserve 3)",
+        }),
+      ),
+    );
+    const { unmount } = renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+    await screen.findByRole("button", { name: "t-1-2" });
+    await screen.findByText(/Decided by/);
+    expect(screen.queryByRole("button", { name: "Ask the judge now" })).toBeNull();
+    unmount();
+    renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-2");
+    await screen.findByRole("button", { name: "t-1-1" });
+    const ask = await screen.findByRole("button", { name: "Ask the judge now" });
+    await waitFor(() => expect(ask).toBeDisabled());
+    expect(
+      screen.getByText(
+        "The judge cannot be asked now: only 3 free requests left today (reserve 3).",
       ),
     ).toBeInTheDocument();
   });

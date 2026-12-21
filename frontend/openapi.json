@@ -1797,6 +1797,17 @@
       "JudgeStatusOut": {
         "description": "Live judging and the day's budget. The key itself is never returned.",
         "properties": {
+          "ask_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Blocked"
+          },
           "failed_last_hour": {
             "default": 0,
             "title": "Failed Last Hour",
@@ -2792,6 +2803,11 @@
                 "type": "null"
               }
             ]
+          },
+          "judge_available": {
+            "default": false,
+            "title": "Judge Available",
+            "type": "boolean"
           },
           "labour": {
             "title": "Labour",

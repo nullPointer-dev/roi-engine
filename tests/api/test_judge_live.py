@@ -121,6 +121,7 @@ def test_the_reserve_and_the_hourly_cap_stop_calls(client: TestClient, setup):
     assert receipt(client, "j0")["status"] == "needs_review"
     status = client.get("/judge/status").json()
     assert status["live"] is True and status["remaining"] == 3 and "reserve" in status["stopped"]
+    assert "reserve" in status["ask_blocked"]  # the Ask button is disabled, with the reason
 
     capped = FakeClient(["echo", "echo"])
     worker = make(capped, batch=1, max_per_hour=1)
@@ -309,7 +310,9 @@ def test_a_failing_model_cannot_burn_the_budget(client: TestClient, setup, caplo
         clock.now += 15
         worker.flush()
     assert len(fake.bodies) == 1
-    assert "backing off" in client.get("/judge/status").json()["stopped"]
+    backing = client.get("/judge/status").json()
+    assert "backing off" in backing["stopped"]
+    assert backing["ask_blocked"] is None  # a person may still click Ask now
     clock.now += 16  # 61 s after the failure: the second attempt
     worker.flush()
     assert len(fake.bodies) == 2
@@ -381,3 +384,16 @@ def test_ask_now_is_a_persons_click_and_skips_the_backoff(client: TestClient, se
     assert len(fake.bodies) == 2
     out = client.post("/transactions/j0/judge").json()  # during the backoff, by hand
     assert out["status"] == "judged" and len(fake.bodies) == 3
+
+
+def test_the_receipt_says_whether_a_judge_can_be_asked(client: TestClient, setup):
+    """A transaction scored by a config version without a judge (October's) waits for a
+    person; the receipt says so, and the UI shows no Ask button for it."""
+    make, _ = setup
+    make(FakeClient(["echo"]))
+    october = events(1, start=40)
+    october[0]["timestamp"] = "2026-10-12T10:00:00+00:00"
+    client.post("/transactions/batch", json=events(1) + october)
+    assert receipt(client, "j0")["judge_available"] is True
+    r = receipt(client, "j40")
+    assert r["status"] == "needs_review" and r["judge_available"] is False

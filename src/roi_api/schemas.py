@@ -332,6 +332,9 @@ class JudgeStatusOut(BaseModel):
     stopped: str | None
     """Why asking has stopped, if it has (the reserve, the hourly cap, a backoff after a
     failure, the day's limit)."""
+    ask_blocked: str | None = None
+    """Why "Ask the judge now" cannot work now, or None. A backoff after a failure stops
+    automatic asking but not a person's click."""
 
 
 class JudgeNowOut(BaseModel):
@@ -362,6 +365,9 @@ class Receipt(TransactionRowOut):
     model_hash: str | None = None
     judge: JudgeProvenance | None = None
     """When the judge was asked: which model, when, how fast, batch or live."""
+    judge_available: bool = False
+    """Whether the judge can be asked about it: its config version has a judge (with a
+    free model) and there is a reply to judge. Without one it waits for a person."""
     lineage: list[str]
     history: list[HistoryEntry]
 

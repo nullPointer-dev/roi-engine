@@ -254,6 +254,7 @@ export function receipt(id: string): S["Receipt"] {
     ...row(id),
     currency: "INR",
     locale: "en-IN",
+    judge_available: false,
     infra: 11.6,
     labour: 26.88,
     reason: "score >= 0.85",

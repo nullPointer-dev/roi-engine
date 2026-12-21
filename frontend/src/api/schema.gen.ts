@@ -1290,6 +1290,8 @@ export interface components {
          * @description Live judging and the day's budget. The key itself is never returned.
          */
         JudgeStatusOut: {
+            /** Ask Blocked */
+            ask_blocked?: string | null;
             /**
              * Failed Last Hour
              * @default 0
@@ -1618,6 +1620,11 @@ export interface components {
             /** Journey */
             journey: string | null;
             judge?: components["schemas"]["JudgeProvenance"] | null;
+            /**
+             * Judge Available
+             * @default false
+             */
+            judge_available: boolean;
             /** Labour */
             labour: number;
             /** Last Ts */

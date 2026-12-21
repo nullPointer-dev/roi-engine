@@ -108,6 +108,9 @@ class Status:
     failed_last_hour: int
     pending: int
     stopped: str | None
+    ask_blocked: str | None = None
+    """Why "Ask the judge now" cannot work now (the day's stop, the reserve, the hourly
+    cap; a backoff does not block a person's click), or None."""
 
 
 class LiveJudge:
@@ -259,7 +262,18 @@ class LiveJudge:
             failed_last_hour=sum(1 for t in self._failed if now - t <= 3600),
             pending=len(self._pending) + len(self._inbox),
             stopped=self._why_stopped(now),
+            ask_blocked=self._ask_blocked(now, a),
         )
+
+    def _ask_blocked(self, now: float, a: Allowance) -> str | None:
+        if self._day_stop is not None and self._day_stop[0] == self.today():
+            return self._day_stop[1]
+        sent = sum(1 for t in self._sent if now - t <= 3600)
+        if sent >= self.max_per_hour:
+            return f"{sent} judge requests in the last hour (cap {self.max_per_hour})"
+        if a.remaining is not None and a.remaining <= self.reserve:
+            return f"only {a.remaining} free requests left today (reserve {self.reserve})"
+        return None
 
     def _why_stopped(self, now: float) -> str | None:
         """Why asking is paused now: the day's stop, a backoff still running, or the last

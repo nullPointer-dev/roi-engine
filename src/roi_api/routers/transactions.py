@@ -30,6 +30,8 @@ from roi_api.services import review, scoring
 from roi_api.services.aggregates import totals
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters, filters
+from roi_api.services.llm import is_free
+from roi_engine.classify import exchange_of
 from roi_engine.config.schema import AllocatedDriver
 from roi_engine.dsl import describe, explain
 from roi_engine.phrasing import Phrasebook
@@ -96,6 +98,15 @@ def list_transactions(
 
 
 DIMS = ("journey", "channel", "transaction_type", "modality")
+
+
+def _judge_available(cfg: Any, txn: TransactionRow | None) -> bool:
+    """Whether the judge could be asked about this transaction: its config version has a
+    judge block with a free model, and there is a reply to judge."""
+    jc = cfg.classification.ml.judge
+    if jc is None or txn is None or not any(is_free(m) for m in jc.models):
+        return False
+    return exchange_of(txn.signals, cfg).reply is not None
 
 
 def _rule_out(rule: Any, cfg: Any, current: ResultRow, txn: TransactionRow | None) -> RuleOut:
@@ -208,6 +219,7 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         )
         if current.judge_model
         else None,
+        judge_available=_judge_available(cfg, txn),
         lineage=list(rc.lineage),
         history=[
             HistoryEntry(

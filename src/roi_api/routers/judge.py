@@ -38,6 +38,7 @@ def status(request: Request) -> JudgeStatusOut:
             failed_last_hour=0,
             pending=0,
             stopped=OFF,
+            ask_blocked=OFF,
         )
     s = worker.status()
     return JudgeStatusOut(**{k: getattr(s, k) for k in JudgeStatusOut.model_fields})
