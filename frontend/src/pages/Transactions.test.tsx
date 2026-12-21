@@ -52,7 +52,7 @@ function serve(seen: URLSearchParams[] = []) {
 }
 
 describe("transactions", () => {
-  it("lists transactions with an ROI column and opens the first receipt", async () => {
+  it("lists transactions with an ROI column, and opens a receipt from a row", async () => {
     serve();
     const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11");
     const table = await screen.findByRole("table", { name: "" });
@@ -73,17 +73,33 @@ describe("transactions", () => {
     expect(within(table).getByText(`${MINUS}412%`)).toBeInTheDocument();
     expect(within(table).getByText("+577%")).toBeInTheDocument();
     expect(within(table).getByText("Review")).toBeInTheDocument();
+    // the table has the page: no receipt opens by itself
+    expect(search(router).get("txn")).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Receipt" })).toBeNull();
+    await userEvent.click(within(table).getByRole("button", { name: "t-1-1" }));
     await waitFor(() => expect(search(router).get("txn")).toBe("t-1-1"));
     const aside = await screen.findByRole("complementary", { name: "Receipt" });
     expect(await within(aside).findByText("30 November 2026 at 18:42")).toBeInTheDocument();
-    expect(within(aside).getByText(`${MINUS}₹158.48`)).toBeInTheDocument();
-    expect(within(aside).getByText("Handle time, 3.2 min × ₹8.40")).toBeInTheDocument();
+    // the summary row: ended as, net return, ROI, cost to serve
+    const sum = aside.querySelector(".receipt__sum")!;
+    expect([...sum.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
+      "Ended as",
+      "Net return",
+      "ROI",
+      "Cost to serve",
+    ]);
+    expect(within(aside).getAllByText(`${MINUS}₹158.48`).length).toBeGreaterThan(0);
+    // each cost line on one row, with what it measured, its source and owner beneath
+    expect(within(aside).getByText("Handle time")).toBeInTheDocument();
     expect(
-      within(aside).getByText("Model tokens, 6,840 tokens at ₹0.60 per thousand"),
+      within(aside).getByText("3.2 min × ₹8.40; labour, allocated; owned by Team L1"),
+    ).toBeInTheDocument();
+    expect(within(aside).getByText("Model tokens")).toBeInTheDocument();
+    expect(
+      within(aside).getByText(/^6,840 tokens at ₹0\.60 per thousand; infra, measured; owned by/),
     ).toBeInTheDocument();
     expect(within(aside).getByText("Type")).toBeInTheDocument();
     expect(within(aside).getByText("Type a")).toBeInTheDocument();
-    expect(within(aside).getByText("Labour, allocated, owned by Team L1")).toBeInTheDocument();
     expect(within(aside).getByText("Any type, looped, on Phone")).toBeInTheDocument();
     expect(
       within(aside).getByText(
@@ -93,7 +109,10 @@ describe("transactions", () => {
     expect(
       within(aside).getByText("Waste: ₹19.70 spent after the loop began."),
     ).toBeInTheDocument();
-    // Scalar signals only; lists stay out of the receipt.
+    // Scalar signals only, collapsed under a count; lists stay out of the receipt.
+    const signals = aside.querySelector("details.receipt__signals")!;
+    expect(signals).not.toHaveAttribute("open");
+    expect(within(aside).getByText(/^Signals \(\d+\)$/)).toBeInTheDocument();
     expect(within(aside).getByText("handle_minutes")).toBeInTheDocument();
     expect(within(aside).queryByText("turns")).not.toBeInTheDocument();
     expect(
@@ -141,17 +160,38 @@ describe("transactions", () => {
     expect([last.get("outcome"), last.get("status")]).toEqual(["looped", "needs_review"]);
   });
 
-  it("selects from the new results when a filter changes, or none when nothing matches", async () => {
+  it("closes the receipt when a filter changes", async () => {
     serve();
-    const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11");
-    await waitFor(() => expect(search(router).get("txn")).toBe("t-1-1"));
+    const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+    await screen.findByText("t-1-1", { selector: ".receipt__id" });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Ended as" }), "looped");
-    // never the previous list's first row while the new one loads
-    await waitFor(() => expect(search(router).get("txn")).toBe("t-loop-1"));
-    expect(await screen.findByText("t-loop-1", { selector: ".receipt__id" })).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Journey" }), "journey_b");
     await waitFor(() => expect(search(router).get("txn")).toBeNull());
-    expect(await screen.findByText("Choose a transaction")).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Receipt" })).toBeNull();
+  });
+
+  it("opens from the URL, swaps on another row, and closes with Esc or the close button", async () => {
+    serve();
+    const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+    await screen.findByText("t-1-1", { selector: ".receipt__id" });
+    const heading = screen.getByRole("heading", { name: "Receipt", level: 2 });
+    await waitFor(() => expect(heading).toHaveFocus()); // focus moves to the receipt
+    // not modal: another row swaps the receipt, and its row is the highlighted one
+    const other = await screen.findByRole("button", { name: "t-1-2" });
+    await userEvent.click(other);
+    await screen.findByText("t-1-2", { selector: ".receipt__id" });
+    expect(other.closest("tr")).toHaveClass("is-selected");
+    expect(other).toHaveAttribute("aria-pressed", "true");
+    // Esc closes it, and focus goes back to the row
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(search(router).get("txn")).toBeNull());
+    expect(screen.queryByRole("complementary", { name: "Receipt" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "t-1-2" })).toHaveFocus());
+    // the close button closes it too
+    await userEvent.click(screen.getByRole("button", { name: "t-1-1" }));
+    await screen.findByText("t-1-1", { selector: ".receipt__id" });
+    await userEvent.click(screen.getByRole("button", { name: "Close the receipt" }));
+    await waitFor(() => expect(search(router).get("txn")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "t-1-1" })).toHaveFocus());
   });
 
   it("drops a deep-linked selection that the new filters leave out", async () => {
@@ -161,7 +201,7 @@ describe("transactions", () => {
     await screen.findByText("t-1-2", { selector: ".receipt__id" });
     expect(search(router).get("txn")).toBe("t-1-2"); // kept on first load
     await userEvent.selectOptions(outcome, "looped");
-    await waitFor(() => expect(search(router).get("txn")).toBe("t-loop-1"));
+    await waitFor(() => expect(search(router).get("txn")).toBeNull());
   });
 
   it("shows n/a, never None, for an ROI with no cost", async () => {
@@ -181,9 +221,13 @@ describe("transactions", () => {
     renderApp("/transactions?industry=alpha_ops&period=2026-11");
     const cell = await screen.findByRole("button", { name: "t-free" });
     expect(cell.closest("tr")).toHaveTextContent("n/a");
+    await userEvent.click(cell);
     await screen.findByText("t-free", { selector: ".receipt__id" });
     expect(screen.queryByText("None")).toBeNull();
-    expect(document.querySelector(".receipt__fig--end .netfig")?.textContent).toBe("n/a");
+    const roi = [...document.querySelectorAll(".receipt__sum dt")].find(
+      (d) => d.textContent === "ROI",
+    );
+    expect(roi?.nextElementSibling?.textContent).toBe("n/a");
   });
 
   it("states a day or a range in plain words, and counts one transaction in the singular", async () => {

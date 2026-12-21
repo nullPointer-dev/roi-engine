@@ -3,7 +3,15 @@
  * its ROI, filtered like every aggregate (so any figure drills down here), and the
  * receipt for the chosen one. Filters and the chosen transaction live in the URL.
  */
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "react-router";
 
 import type { S } from "../api/client";
@@ -133,7 +141,7 @@ export function TransactionsPage() {
   if (recheck && settled) {
     setRecheck(false);
     if (selected && !settled.some((r) => r.transaction_id === selected)) {
-      setFix({ to: settled[0]?.transaction_id ?? null });
+      setFix({ to: null }); // the new results leave it out: close the receipt
     }
   }
   useEffect(() => {
@@ -148,20 +156,48 @@ export function TransactionsPage() {
       { replace: true },
     );
   }, [fix, setParams]);
-  const first = settled?.[0];
+  // The receipt opens on a chosen row, or ?txn= in the URL; a Transaction ID search that
+  // finds exactly one transaction opens it too. It never opens by itself over the table.
+  const only = get("q") && settled?.length === 1 ? settled[0] : undefined;
   useEffect(() => {
-    // Open the first receipt by default, as the design does.
-    if (!selected && first) {
+    if (!selected && only) {
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev);
-          next.set("txn", first.transaction_id);
+          next.set("txn", only.transaction_id);
           return next;
         },
         { replace: true },
       );
     }
-  }, [selected, first, setParams]);
+  }, [selected, only, setParams]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const lastOpen = useRef<string | null>(null);
+  const close = useCallback(() => {
+    const was = selected;
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("txn");
+      return next;
+    });
+    // focus goes back to the row it came from
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-txn="${CSS.escape(was)}"]`)?.focus(),
+    );
+  }, [selected, setParams]);
+  useEffect(() => {
+    // focus moves to the receipt when it opens, or swaps to another row
+    if (selected && selected !== lastOpen.current) heading.current?.focus();
+    lastOpen.current = selected || null;
+  }, [selected]);
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selected, close]);
   const chosen = list.data?.items.find((r) => r.transaction_id === selected);
 
   const set = (key: string, value: string) =>
@@ -218,7 +254,7 @@ export function TransactionsPage() {
       <div className="grid">
         <Panel
           id="list"
-          className="span-8"
+          className="span-12"
           title="Newest first"
           note={
             list.data &&
@@ -328,9 +364,41 @@ export function TransactionsPage() {
             )}
           </Region>
         </Panel>
-        <Receipt id={chosen ? chosen.transaction_id : selected || null} tenant={chosen?.tenant} />
+        {selected && (
+          <Dock>
+            <Receipt
+              id={chosen ? chosen.transaction_id : selected}
+              tenant={chosen?.tenant}
+              onClose={close}
+              headingRef={heading}
+            />
+          </Dock>
+        )}
       </div>
     </main>
+  );
+}
+
+/** The receipt's dock: from 1024 px a panel on the right, under the top bar (it follows
+ * the bar's bottom edge as the page scrolls) and the full remaining height, with its own
+ * scroll; below that, in the page after the table. Not modal: the table stays usable. */
+function Dock({ children }: { children: ReactNode }) {
+  const [top, setTop] = useState(0);
+  useEffect(() => {
+    const bar = document.querySelector(".topbar");
+    const place = () => setTop(Math.max(0, bar?.getBoundingClientRect().bottom ?? 0));
+    place();
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+    };
+  }, []);
+  return (
+    <div className="dock-wrap" style={{ "--dock-top": `${top}px` } as CSSProperties}>
+      {children}
+    </div>
   );
 }
 
@@ -411,6 +479,7 @@ function Table({
                     className="rowbtn"
                     type="button"
                     aria-pressed={on}
+                    data-txn={r.transaction_id}
                     onClick={() => onPick(r.transaction_id)}
                   >
                     {r.transaction_id}

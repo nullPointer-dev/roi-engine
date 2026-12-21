@@ -5,7 +5,7 @@
  */
 import type { S } from "../api/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type Ref } from "react";
 
 import { post } from "../api/client";
 import { useJudgeStatus, useReceipt } from "../api/queries";
@@ -29,31 +29,61 @@ import { EmptyState, Region, SkeletonBlock } from "./states";
 
 const exact = { scale: NO_SCALE };
 
-export function Receipt({ id, tenant }: { id: string | null; tenant: string | undefined }) {
+export function Receipt({
+  id,
+  tenant,
+  onClose,
+  headingRef,
+}: {
+  id: string | null;
+  tenant: string | undefined;
+  onClose?: () => void;
+  headingRef?: Ref<HTMLHeadingElement>;
+}) {
   const receipt = useReceipt(id, tenant);
   // One aside throughout, so assistive tech keeps its place while the receipt loads.
   return (
-    <aside className="panel receipt span-4" aria-labelledby="receipt">
+    <aside className="panel receipt dock" aria-labelledby="receipt">
+      <div className="receipt__top">
+        <div>
+          <h2 id="receipt" ref={headingRef} tabIndex={-1}>
+            Receipt
+          </h2>
+          {id && <p className="receipt__id">{id}</p>}
+          {receipt.data && <Stamp r={receipt.data} />}
+        </div>
+        <div className="tools">
+          {receipt.data && <Tag>{humanise(receipt.data.status)}</Tag>}
+          {onClose && (
+            <button
+              className="btn btn--icon"
+              type="button"
+              aria-label="Close the receipt"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          )}
+        </div>
+      </div>
       {id && receipt.data ? (
         <Body r={receipt.data} />
+      ) : id ? (
+        <Region query={receipt} what="The receipt" skeleton={<SkeletonBlock lines={10} />}>
+          {() => null}
+        </Region>
       ) : (
-        <>
-          <div className="panel__head">
-            <h2 id="receipt">Receipt</h2>
-          </div>
-          {id ? (
-            <Region query={receipt} what="The receipt" skeleton={<SkeletonBlock lines={10} />}>
-              {() => null}
-            </Region>
-          ) : (
-            <EmptyState title="Choose a transaction">
-              Its receipt shows why it ended the way it did and where each amount went.
-            </EmptyState>
-          )}
-        </>
+        <EmptyState title="Choose a transaction">
+          Its receipt shows why it ended the way it did and where each amount went.
+        </EmptyState>
       )}
     </aside>
   );
+}
+
+function Stamp({ r }: { r: S["Receipt"] }) {
+  const g = useGlobal();
+  return <p className="note">{instantLabel(r.ts, r.locale, g.timezone)}</p>;
 }
 
 function why(r: S["Receipt"]): string {
@@ -104,18 +134,36 @@ function Body({ r }: { r: S["Receipt"] }) {
     .filter((e): e is readonly [string, string] => e[1] !== null);
   const extends_ = r.lineage.slice(0, -1);
   const earlier = r.history.filter((h) => h.seq !== Math.max(...r.history.map((x) => x.seq)));
+  const ended = open
+    ? "Still open"
+    : r.custom_label
+      ? `${label(r.custom_label, g.labels)}, counted as ${inline(label(r.outcome, g.labels))}`
+      : label(r.outcome, g.labels);
 
   return (
     <>
-      <div className="panel__head">
+      <dl className="receipt__sum">
         <div>
-          <h2 id="receipt">Receipt</h2>
-          <p className="receipt__id">{r.transaction_id}</p>
-          <p className="note">{instantLabel(r.ts, m.locale, g.timezone)}</p>
+          <dt className="note">Ended as</dt>
+          <dd>
+            <Swatch mark={open ? "m-ctx" : outcomeMark(r.outcome)} />
+            {ended}
+          </dd>
         </div>
-        <Tag>{humanise(r.status)}</Tag>
-      </div>
-      <dl className="kv">
+        <div>
+          <dt className="note">Net return</dt>
+          <dd className="netfig fig">{money(r.net_value, m, { ...exact, sign: true })}</dd>
+        </div>
+        <div>
+          <dt className="note">ROI</dt>
+          <dd className="netfig fig">{percent(r.roi, m.locale, { sign: true }) || "n/a"}</dd>
+        </div>
+        <div>
+          <dt className="note">Cost to serve</dt>
+          <dd className="netfig fig">{money(r.cost_to_serve, m, exact)}</dd>
+        </div>
+      </dl>
+      <dl className="kv kv--two">
         <dt>Type</dt>
         <dd>{label(r.transaction_type, g.labels)}</dd>
         <dt>Journey</dt>
@@ -126,26 +174,7 @@ function Body({ r }: { r: S["Receipt"] }) {
         <dd>{label(r.primary_team, g.labels)}</dd>
         <dt>Handled by</dt>
         <dd>{label(r.handling_mode, g.labels)}</dd>
-        <dt>Ended as</dt>
-        <dd>
-          <Swatch mark={open ? "m-ctx" : outcomeMark(r.outcome)} />
-          {open
-            ? "Still open"
-            : r.custom_label
-              ? `${label(r.custom_label, g.labels)}, counted as ${inline(label(r.outcome, g.labels))}`
-              : label(r.outcome, g.labels)}
-        </dd>
       </dl>
-      <div className="receipt__net">
-        <div className="receipt__fig">
-          <span className="note">Net return</span>
-          <span className="netfig fig">{money(r.net_value, m, { ...exact, sign: true })}</span>
-        </div>
-        <div className="receipt__fig receipt__fig--end">
-          <span className="note">ROI</span>
-          <span className="netfig fig">{percent(r.roi, m.locale, { sign: true }) || "n/a"}</span>
-        </div>
-      </div>
       <div>
         <h3>Why it ended this way</h3>
         <p className="prose">{why(r)}</p>
@@ -159,35 +188,49 @@ function Body({ r }: { r: S["Receipt"] }) {
         )}
       </div>
       {r.exchange && <Exchange x={r.exchange} />}
-      <Statement
-        lines={r.cost_lines.map((l, i) => ({
-          key: `${l.driver}-${i}`,
-          label:
-            l.driver === "judge"
-              ? `The judge, ${count(l.units ?? 0, m.locale)} tokens${l.amount === 0 ? " on a free model" : ""}`
-              : l.units != null && l.rate != null
-                ? `${l.label ?? humanise(l.driver)}, ${unitsText(l.units, l.rate, l.signal, {
-                    currency: l.original_currency ?? m.currency,
-                    locale: m.locale,
-                  })}`
-                : (l.label ?? humanise(l.driver)),
-          detail: `${humanise(l.category)}, ${l.provenance}${l.owner_team ? `, owned by ${label(l.owner_team, g.labels)}` : ""}`,
-          figure: money(l.amount, m, exact),
-        }))}
-        foot={[
-          { key: "cost", label: "Cost to serve", figure: money(r.cost_to_serve, m, exact) },
-          {
-            key: "value",
-            label: "Value or penalty",
-            detail: open
-              ? "None until it closes"
-              : r.value_rule
-                ? describeValueRule(r.value_rule, g.labels)
-                : "No value rule matched",
-            figure: money(r.outcome_value, m, { ...exact, sign: true }),
-          },
-        ]}
-      />
+      <div>
+        <h3>Cost to serve</h3>
+        <Statement
+          lines={r.cost_lines.map((l, i) => ({
+            key: `${l.driver}-${i}`,
+            label: l.driver === "judge" ? "The judge" : (l.label ?? humanise(l.driver)),
+            // one muted line: what it measured and at what rate, its source, its owner
+            detail: [
+              l.driver === "judge"
+                ? `${count(l.units ?? 0, m.locale)} tokens${l.amount === 0 ? " on a free model" : ""}`
+                : l.units != null && l.rate != null
+                  ? unitsText(l.units, l.rate, l.signal, {
+                      currency: l.original_currency ?? m.currency,
+                      locale: m.locale,
+                    })
+                  : null,
+              `${humanise(l.category).toLowerCase()}, ${l.provenance}`,
+              l.owner_team ? `owned by ${label(l.owner_team, g.labels)}` : null,
+            ]
+              .filter(Boolean)
+              .join("; "),
+            figure: money(l.amount, m, exact),
+          }))}
+          foot={[
+            { key: "cost", label: "Cost to serve", figure: money(r.cost_to_serve, m, exact) },
+            {
+              key: "value",
+              label: "Value or penalty",
+              detail: open
+                ? "None until it closes"
+                : r.value_rule
+                  ? describeValueRule(r.value_rule, g.labels)
+                  : "No value rule matched",
+              figure: money(r.outcome_value, m, { ...exact, sign: true }),
+            },
+            {
+              key: "net",
+              label: "Net return",
+              figure: money(r.net_value, m, { ...exact, sign: true }),
+            },
+          ]}
+        />
+      </div>
       {r.waste > 0 && (
         <p className="callout">Waste: {money(r.waste, m, exact)} spent after the loop began.</p>
       )}
@@ -195,9 +238,11 @@ function Body({ r }: { r: S["Receipt"] }) {
         <p className="callout">Missing signals, counted as zero: {r.missing_signals.join(", ")}.</p>
       )}
       {signals.length > 0 && (
-        <div>
-          <h3>Signals</h3>
-          <dl className="kv">
+        <details className="receipt__signals">
+          <summary>
+            <h3>{`Signals (${count(signals.length, m.locale)})`}</h3>
+          </summary>
+          <dl className="kv kv--three">
             {signals.map(([k, v]) => (
               <div key={k} className="contents">
                 <dt className="fig">{k}</dt>
@@ -205,7 +250,7 @@ function Body({ r }: { r: S["Receipt"] }) {
               </div>
             ))}
           </dl>
-        </div>
+        </details>
       )}
       {earlier.length > 0 && (
         <div>
@@ -333,23 +378,23 @@ function Trail({ r }: { r: S["Receipt"] }) {
 /** What was asked and what came back, under the config's own field names. */
 function Exchange({ x }: { x: S["ExchangeOut"] }) {
   return (
-    <div>
+    <div className="receipt__said">
       {x.request && (
-        <>
+        <div>
           <h3>
             What was asked{" "}
             {x.request_field && <span className="said__field">({x.request_field})</span>}
           </h3>
           <p className="said">{x.request}</p>
-        </>
+        </div>
       )}
       {x.reply && (
-        <>
+        <div>
           <h3>
             What came back {x.reply_field && <span className="said__field">({x.reply_field})</span>}
           </h3>
           <p className="said">{x.reply}</p>
-        </>
+        </div>
       )}
     </div>
   );
