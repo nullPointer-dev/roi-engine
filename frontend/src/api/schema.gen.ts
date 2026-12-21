@@ -841,6 +841,33 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * ClassifierStep
+         * @description The classifier's reading: its chance of wrong (p', at the industry's wrong share)
+         *     against the thresholds it was set with.
+         */
+        ClassifierStep: {
+            /** Automatic Wrong */
+            automatic_wrong: boolean;
+            /** Decided */
+            decided: boolean;
+            /** Hi */
+            hi: number | null;
+            /** Leans */
+            leans: string;
+            /** Lo */
+            lo: number | null;
+            /** Model Hash */
+            model_hash: string | null;
+            /** Model Version */
+            model_version: string | null;
+            /** P Wrong */
+            p_wrong: number;
+            /** Share */
+            share: number | null;
+            /** Thresholds Known */
+            thresholds_known: boolean;
+        };
         /** ConfigDiff */
         ConfigDiff: {
             /** A */
@@ -1097,6 +1124,22 @@ export interface components {
             value: unknown;
         };
         /**
+         * ExchangeOut
+         * @description What was asked and what came back, by the config's own field names.
+         */
+        ExchangeOut: {
+            /** Context */
+            context?: string[];
+            /** Reply */
+            reply: string | null;
+            /** Reply Field */
+            reply_field: string | null;
+            /** Request */
+            request: string | null;
+            /** Request Field */
+            request_field: string | null;
+        };
+        /**
          * Figure
          * @description One evaluation figure with its 95% bootstrap interval (resampling templates).
          */
@@ -1318,6 +1361,25 @@ export interface components {
             /** Used */
             used: number | null;
         };
+        /** JudgeStep */
+        JudgeStep: {
+            /** Agreed */
+            agreed: boolean;
+            /** At */
+            at: string | null;
+            /** Confidence */
+            confidence: number;
+            /** Label */
+            label: string;
+            /** Latency S */
+            latency_s: number | null;
+            /** Live */
+            live: boolean;
+            /** Model */
+            model: string;
+            /** Reason */
+            reason: string;
+        };
         /** MlMetricsOut */
         MlMetricsOut: {
             classifier?: components["schemas"]["ClassifierEval"] | null;
@@ -1480,6 +1542,22 @@ export interface components {
             /** Pools */
             pools: components["schemas"]["PoolReconciliation"][];
         };
+        /** PersonStep */
+        PersonStep: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author: string | null;
+            /** Label */
+            label: string;
+            /** Reason */
+            reason: string | null;
+            /** Source */
+            source: string;
+        };
         /** PoolReconciliation */
         PoolReconciliation: {
             /** Actual */
@@ -1609,6 +1687,7 @@ export interface components {
             day: string;
             /** Event Count */
             event_count: number;
+            exchange?: components["schemas"]["ExchangeOut"] | null;
             /** Handling Mode */
             handling_mode: string | null;
             /** History */
@@ -1668,6 +1747,7 @@ export interface components {
             status: string;
             /** Tenant */
             tenant: string;
+            trail?: components["schemas"]["TrailOut"] | null;
             /** Transaction Id */
             transaction_id: string;
             /** Transaction Type */
@@ -1965,6 +2045,27 @@ export interface components {
             inside: boolean | null;
             /** Test Interval At Prior */
             test_interval_at_prior?: number[] | null;
+        };
+        /**
+         * TrailOut
+         * @description How the outcome was decided, step by step: a rule, the classifier, the judge, a
+         *     person. Each present step happened; the last one present decided, unless it waits.
+         */
+        TrailOut: {
+            classifier?: components["schemas"]["ClassifierStep"] | null;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
+            /** Hands Over */
+            hands_over: boolean;
+            judge?: components["schemas"]["JudgeStep"] | null;
+            person?: components["schemas"]["PersonStep"] | null;
+            /** Rule Decided */
+            rule_decided: boolean;
+            /** Waiting For */
+            waiting_for?: string | null;
         };
         /** TransactionPage */
         TransactionPage: {

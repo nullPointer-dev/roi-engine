@@ -367,6 +367,100 @@
         "title": "ClassifierEval",
         "type": "object"
       },
+      "ClassifierStep": {
+        "description": "The classifier's reading: its chance of wrong (p', at the industry's wrong share)\nagainst the thresholds it was set with.",
+        "properties": {
+          "automatic_wrong": {
+            "title": "Automatic Wrong",
+            "type": "boolean"
+          },
+          "decided": {
+            "title": "Decided",
+            "type": "boolean"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hi"
+          },
+          "leans": {
+            "title": "Leans",
+            "type": "string"
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo"
+          },
+          "model_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Hash"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "p_wrong": {
+            "title": "P Wrong",
+            "type": "number"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "thresholds_known": {
+            "title": "Thresholds Known",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "p_wrong",
+          "lo",
+          "hi",
+          "share",
+          "automatic_wrong",
+          "decided",
+          "leans",
+          "model_version",
+          "model_hash",
+          "thresholds_known"
+        ],
+        "title": "ClassifierStep",
+        "type": "object"
+      },
       "ConfigDiff": {
         "properties": {
           "a": {
@@ -1166,6 +1260,70 @@
         "title": "EvidenceOut",
         "type": "object"
       },
+      "ExchangeOut": {
+        "description": "What was asked and what came back, by the config's own field names.",
+        "properties": {
+          "context": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Context",
+            "type": "array"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply"
+          },
+          "reply_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Field"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request"
+          },
+          "request_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Field"
+          }
+        },
+        "required": [
+          "request_field",
+          "request",
+          "reply_field",
+          "reply"
+        ],
+        "title": "ExchangeOut",
+        "type": "object"
+      },
       "Figure": {
         "description": "One evaluation figure with its 95% bootstrap interval (resampling templates).",
         "properties": {
@@ -1897,6 +2055,68 @@
         "title": "JudgeStatusOut",
         "type": "object"
       },
+      "JudgeStep": {
+        "properties": {
+          "agreed": {
+            "title": "Agreed",
+            "type": "boolean"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "latency_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency S"
+          },
+          "live": {
+            "title": "Live",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "at",
+          "live",
+          "latency_s",
+          "label",
+          "confidence",
+          "reason",
+          "agreed"
+        ],
+        "title": "JudgeStep",
+        "type": "object"
+      },
       "MlMetricsOut": {
         "properties": {
           "classifier": {
@@ -2341,6 +2561,54 @@
         "title": "PeriodReconciliationOut",
         "type": "object"
       },
+      "PersonStep": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "source",
+          "author",
+          "at",
+          "reason"
+        ],
+        "title": "PersonStep",
+        "type": "object"
+      },
       "PoolReconciliation": {
         "properties": {
           "actual": {
@@ -2757,6 +3025,16 @@
             "title": "Event Count",
             "type": "integer"
           },
+          "exchange": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExchangeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "handling_mode": {
             "anyOf": [
               {
@@ -2955,6 +3233,16 @@
           "tenant": {
             "title": "Tenant",
             "type": "string"
+          },
+          "trail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrailOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "transaction_id": {
             "title": "Transaction Id",
@@ -3981,6 +4269,71 @@
           "automatic"
         ],
         "title": "TrafficChecks",
+        "type": "object"
+      },
+      "TrailOut": {
+        "description": "How the outcome was decided, step by step: a rule, the classifier, the judge, a\nperson. Each present step happened; the last one present decided, unless it waits.",
+        "properties": {
+          "classifier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClassifierStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fallback": {
+            "default": false,
+            "title": "Fallback",
+            "type": "boolean"
+          },
+          "hands_over": {
+            "title": "Hands Over",
+            "type": "boolean"
+          },
+          "judge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JudgeStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule_decided": {
+            "title": "Rule Decided",
+            "type": "boolean"
+          },
+          "waiting_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting For"
+          }
+        },
+        "required": [
+          "rule_decided",
+          "hands_over"
+        ],
+        "title": "TrailOut",
         "type": "object"
       },
       "TransactionPage": {

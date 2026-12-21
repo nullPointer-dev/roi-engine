@@ -447,3 +447,76 @@ def test_a_transaction_closed_by_the_idle_timeout_joins_live_judging(client: Tes
     worker.flush()
     assert len(fake.bodies) == 1
     assert receipt(client, "j0")["method"] == "judge"
+
+
+def test_the_receipt_traces_the_decision_rule_classifier_judge_person(
+    client: TestClient, setup, monkeypatch
+):
+    from roi_api.services import ml
+
+    make, _ = setup
+    monkeypatch.setattr(
+        ml,
+        "classifier_eval",
+        lambda industry: {
+            "version": None,  # Unsure stamps no model
+            "lo": 0.07,
+            "hi": 0.72,
+            "expected_wrong_share": 0.045,
+            "automatic_wrong": False,
+        },
+    )
+    worker = make(FakeClient(["echo"]))
+    client.post("/transactions/batch", json=events(1))
+    r = receipt(client, "j0")
+    t = r["trail"]
+    assert (t["rule_decided"], t["hands_over"]) == (False, True)  # bot_answered verifies
+    c = t["classifier"]
+    assert (c["p_wrong"], c["lo"], c["hi"], c["share"]) == (0.5, 0.07, 0.72, 0.045)
+    assert (c["decided"], c["leans"], c["automatic_wrong"], c["thresholds_known"]) == (
+        False,
+        "wrong",
+        False,
+        True,
+    )
+    assert t["judge"] is None and t["waiting_for"] == "judge_or_person"
+    # what was asked and what came back, by the config's field names
+    ex = r["exchange"]
+    assert (ex["request_field"], ex["reply_field"]) == ("turns", "response_text")
+    assert ex["request"] == "where is order 0"
+    assert ex["reply"] == "Your password was reset for account 0."
+
+    worker.flush()
+    t = receipt(client, "j0")["trail"]
+    j = t["judge"]
+    assert (j["label"], j["agreed"], j["live"], j["reason"]) == ("wrong", True, True, "fine")
+    assert j["model"].endswith(":free") and j["at"] and t["waiting_for"] is None
+    assert t["classifier"]["leans"] == "wrong"
+    # the judge's own cost is a line on the receipt, free models at zero
+    (line,) = [ln for ln in receipt(client, "j0")["cost_lines"] if ln["driver"] == "judge"]
+    assert line["amount"] == 0 and line["units"] > 0
+
+    assert (
+        client.post(
+            "/review/j0", json={"outcome": "success", "author": "asha", "reason": "it helped"}
+        ).status_code
+        == 200
+    )
+    t = receipt(client, "j0")["trail"]
+    assert t["person"]["label"] == "success" and t["person"]["author"] == "asha"
+    assert t["judge"]["agreed"] is True  # the judge's own result agreed; a person overrode
+
+
+def test_a_rule_that_decides_alone_is_the_whole_trail(client: TestClient):
+    e = events(1)[0]
+    e["signals"] = {"status": "completed", "http_status": 503, "turns": ["hello"]}
+    client.post("/transactions/batch", json=[e])
+    r = receipt(client, "j0")
+    assert r["method"] == "rule"
+    t = r["trail"]
+    assert (t["rule_decided"], t["hands_over"], t["classifier"], t["judge"]) == (
+        True,
+        False,
+        None,
+        None,
+    )

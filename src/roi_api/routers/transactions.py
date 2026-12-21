@@ -10,23 +10,28 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, nulls_last, select
 
-from roi_api.db.tables import CostLineRow, ResultRow, TransactionRow
+from roi_api.db.tables import CostLineRow, LabelRow, ResultRow, TransactionRow
 from roi_api.deps import SessionDep
 from roi_api.schemas import (
+    ClassifierStep,
     CostLineOut,
     EvidenceOut,
+    ExchangeOut,
     HistoryEntry,
     JudgeProvenance,
+    JudgeStep,
     OutcomeChange,
+    PersonStep,
     Receipt,
     RescoreOut,
     RuleOut,
+    TrailOut,
     TransactionPage,
     TransactionRowOut,
     ValueRuleOut,
     totals_out,
 )
-from roi_api.services import review, scoring
+from roi_api.services import ml, review, scoring
 from roi_api.services.aggregates import totals
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters, filters
@@ -98,6 +103,145 @@ def list_transactions(
 
 
 DIMS = ("journey", "channel", "transaction_type", "modality")
+
+
+def _exchange(cfg: Any, txn: TransactionRow | None) -> ExchangeOut | None:
+    """What was asked and what came back, by the config's field names (the one function
+    for "the request": exchange_of)."""
+    if txn is None or not cfg.signals.ml_text:
+        return None
+    ex = exchange_of(txn.signals, cfg)
+    ld = cfg.signals.loop_detection
+    field = cfg.classification.ml.features.request or (
+        ld.source if ld is not None and ld.method == "embedding" else None
+    )
+    if ex.request is None and ex.reply is None:
+        return None
+    return ExchangeOut(
+        request_field=field,
+        request=ex.request,
+        context=ex.context,
+        reply_field=cfg.signals.ml_text,
+        reply=ex.reply,
+    )
+
+
+def _trail(
+    session: Any, current: ResultRow, txn: TransactionRow | None, cfg: Any, rule: Any
+) -> TrailOut:
+    """How the outcome was decided: the rule, the classifier's reading against its
+    thresholds, the judge's verdict with its provenance, a person's label."""
+    method = current.method
+    hands_over = method != "rule" and method != "fallback" and current.p_wrong is not None
+    out = TrailOut(
+        rule_decided=method == "rule",
+        hands_over=hands_over or bool(rule is not None and rule.verify_with_ml),
+        fallback=method == "fallback",
+    )
+    if current.p_wrong is not None:
+        ev = ml.classifier_eval(current.industry)
+        known = ev is not None and ev.get("version") == current.model_version
+        out.classifier = ClassifierStep(
+            p_wrong=current.p_wrong,
+            lo=ev["lo"] if ev and known else None,
+            hi=ev["hi"] if ev and known else None,
+            share=ev.get("expected_wrong_share") if ev and known else None,
+            automatic_wrong=bool(ev.get("automatic_wrong", True)) if ev and known else True,
+            decided=method == "ml" and current.status != "needs_review",
+            leans=current.outcome,
+            model_version=current.model_version,
+            model_hash=current.model_hash,
+            thresholds_known=known,
+        )
+    jc = cfg.classification.ml.judge
+    if txn is not None and jc is not None:
+        ex = exchange_of(txn.signals, cfg)
+        if ex.reply is not None:
+            from roi_api.services.judge import policy_for, stored_answers
+
+            models = [m for m in jc.models if is_free(m)]
+            a = (
+                ml.judge()
+                .with_answers(stored_answers(session))
+                .answer(policy_for(jc, txn.journey), ex.request, ex.reply, models)
+            )
+            agreed = _judge_agreed(session, current)
+            if a is not None and agreed is not None:
+                out.judge = JudgeStep(
+                    model=a.model,
+                    at=a.at or a.date,
+                    live=a.live,
+                    latency_s=a.latency_s,
+                    label=a.label,
+                    confidence=a.confidence,
+                    reason=a.reason,
+                    agreed=agreed,
+                )
+    if out.classifier is not None and method != "ml":
+        out.classifier.leans = _leaning(session, current, out.judge)
+    if method == "human":
+        label_row = session.scalars(
+            select(LabelRow)
+            .where(
+                LabelRow.tenant == current.tenant,
+                LabelRow.transaction_id == current.transaction_id,
+            )
+            .order_by(LabelRow.id.desc())
+            .limit(1)
+        ).first()
+        if label_row is not None:
+            out.person = PersonStep(
+                label=label_row.label,
+                source=label_row.source,
+                author=label_row.author,
+                at=label_row.created_at,
+                reason=label_row.reason,
+            )
+    if current.status == "needs_review":
+        out.waiting_for = "judge_or_person" if _judge_available(cfg, txn) else "person"
+        if out.judge is not None:
+            out.waiting_for = "person"  # the judge answered and disagreed
+    return out
+
+
+def _judge_agreed(session: Any, current: ResultRow) -> bool | None:
+    """Whether the judge agreed with the classifier: its result was not sent to review.
+    When a person decided later, the judge's own last result says; None when the judge
+    never decided this transaction (its answer came after, or not at all)."""
+    if current.method == "judge":
+        return current.status != "needs_review"
+    status = session.scalars(
+        select(ResultRow.status)
+        .where(
+            ResultRow.tenant == current.tenant,
+            ResultRow.transaction_id == current.transaction_id,
+            ResultRow.method == "judge",
+        )
+        .order_by(ResultRow.id.desc())
+        .limit(1)
+    ).first()
+    if status is None:
+        return None
+    return bool(status != "needs_review")
+
+
+def _leaning(session: Any, current: ResultRow, judge: JudgeStep | None) -> str:
+    """The classifier's own leaning when the judge or a person decided after it: the
+    judge's label when the judge agreed, the other one when it did not, else the outcome
+    of the last result the classifier gave."""
+    if judge is not None and judge.label in ("success", "wrong"):
+        return judge.label if judge.agreed else ("wrong" if judge.label == "success" else "success")
+    last = session.scalars(
+        select(ResultRow.outcome)
+        .where(
+            ResultRow.tenant == current.tenant,
+            ResultRow.transaction_id == current.transaction_id,
+            ResultRow.method == "ml",
+        )
+        .order_by(ResultRow.id.desc())
+        .limit(1)
+    ).first()
+    return last if last is not None else current.outcome
 
 
 def _judge_available(cfg: Any, txn: TransactionRow | None) -> bool:
@@ -220,6 +364,8 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         if current.judge_model
         else None,
         p_wrong=current.p_wrong,
+        trail=_trail(session, current, txn, cfg, rule),
+        exchange=_exchange(cfg, txn),
         judge_available=_judge_available(cfg, txn),
         lineage=list(rc.lineage),
         history=[

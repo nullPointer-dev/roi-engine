@@ -312,6 +312,75 @@ class JudgeProvenance(BaseModel):
     latency_s: float | None
 
 
+class ExchangeOut(BaseModel):
+    """What was asked and what came back, by the config's own field names."""
+
+    request_field: str | None
+    request: str | None
+    context: list[str] = Field(default_factory=list)
+    """The other messages, after the request."""
+    reply_field: str | None
+    reply: str | None
+
+
+class ClassifierStep(BaseModel):
+    """The classifier's reading: its chance of wrong (p', at the industry's wrong share)
+    against the thresholds it was set with."""
+
+    p_wrong: float
+    lo: float | None
+    """Below this it calls a reply a success on its own."""
+    hi: float | None
+    """From this it calls a reply wrong on its own (when automatic wrong calls are on)."""
+    share: float | None
+    """The share of wrong replies the thresholds were set at."""
+    automatic_wrong: bool
+    decided: bool
+    """It decided on its own: outside the band."""
+    leans: str
+    model_version: str | None
+    model_hash: str | None
+    thresholds_known: bool
+    """The thresholds are those of the model that read it (the current model)."""
+
+
+class JudgeStep(BaseModel):
+    model: str
+    at: str | None
+    live: bool
+    latency_s: float | None
+    label: str
+    confidence: float
+    reason: str
+    agreed: bool
+    """It agreed with the classifier's leaning, so it decided; otherwise a person does."""
+
+
+class PersonStep(BaseModel):
+    label: str
+    source: str
+    author: str | None
+    at: datetime
+    reason: str | None
+
+
+class TrailOut(BaseModel):
+    """How the outcome was decided, step by step: a rule, the classifier, the judge, a
+    person. Each present step happened; the last one present decided, unless it waits."""
+
+    rule_decided: bool
+    """A rule decided it (no classifier after it)."""
+    hands_over: bool
+    """The reply went to the classifier: the matched rule says verify_with_ml, or no rule
+    matched and there was text."""
+    classifier: ClassifierStep | None = None
+    judge: JudgeStep | None = None
+    person: PersonStep | None = None
+    fallback: bool = False
+    waiting_for: str | None = None
+    """judge_or_person, person, or None when decided."""
+
+
 class JudgeStatusOut(BaseModel):
     """Live judging and the day's budget. The key itself is never returned."""
 
@@ -368,6 +437,10 @@ class Receipt(TransactionRowOut):
     p_wrong: float | None = None
     """The classifier's chance that the reply is wrong, when it read one: for a result
     still waiting, its leaning, not a decision."""
+    trail: TrailOut | None = None
+    """How the outcome was decided, step by step."""
+    exchange: ExchangeOut | None = None
+    """What was asked and what came back, when the config names the fields."""
     judge_available: bool = False
     """Whether the judge can be asked about it: its config version has a judge (with a
     free model) and there is a reply to judge. Without one it waits for a person."""
