@@ -75,6 +75,28 @@ def label(
     scoring.rescore(session, [(tenant, transaction_id)], trigger=source)
 
 
+def unlabel(session: Session, tenant: str, transaction_id: str) -> bool:
+    """Undo a review: delete the transaction's latest label from review and re-score it,
+    so it is back in the queue with its provisional outcome (the history keeps both
+    results). False when it has no review label."""
+    row = session.scalar(
+        select(LabelRow)
+        .where(
+            LabelRow.tenant == tenant,
+            LabelRow.transaction_id == transaction_id,
+            LabelRow.source == "review",
+        )
+        .order_by(LabelRow.id.desc())
+        .limit(1)
+    )
+    if row is None:
+        return False
+    session.delete(row)
+    session.flush()
+    scoring.rescore(session, [(tenant, transaction_id)], trigger="review")
+    return True
+
+
 class Pricer:
     """What a waiting transaction would be worth as a success and as wrong: the same
     value-rule matcher scoring uses, on the transaction's dimensions and signals, under

@@ -198,7 +198,7 @@ describe("config", () => {
     expect(within(anat).getByText("built on shared prices v2")).toBeInTheDocument();
     expect(within(anat).getByText("sha 7c0ff9c")).toBeInTheDocument();
     const rules = within(anat).getByRole("list", { name: "Classification rules, in order" });
-    expect(within(rules).getByText("The same thing is asked again")).toBeInTheDocument();
+    expect(within(rules).getByText("The customer asks the same thing again")).toBeInTheDocument();
     expect(within(rules).getByText("similarity 0.85 or more")).toBeInTheDocument();
     expect(
       within(anat).getByText("Nothing matched: no answer, sent to Review."),

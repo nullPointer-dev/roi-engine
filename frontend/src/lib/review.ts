@@ -64,3 +64,58 @@ export function calibrationName(method: string): string {
   if (method === "isotonic") return "isotonic calibration";
   return `${method} calibration`;
 }
+
+export type Kind = "all" | "disagreed" | "not_read";
+
+/**
+ * The funnel: who settled each outcome. Rules first; the rest go on to the classifier,
+ * which settles what it is sure of; its band goes to the judge, which settles where it
+ * agrees; what is left waits for a person.
+ */
+export function funnel(
+  m: Pick<S["MlMetricsOut"], "decided_by" | "waiting">,
+  q: Pick<S["ReviewQueue"], "total" | "judge_disagreed">,
+): {
+  total: number;
+  rule: number;
+  toClassifier: number;
+  classifier: number;
+  unsure: number;
+  judgeRead: number;
+  judgeSettled: number;
+  human: number;
+} {
+  const d = m.decided_by;
+  const total = Object.values(d).reduce((s, n) => s + n, 0);
+  const rule = d.rule ?? 0;
+  const waitingMl = m.waiting?.ml ?? 0;
+  const judgeRead = d.judge ?? 0;
+  return {
+    total,
+    rule,
+    toClassifier: total - rule,
+    classifier: (d.ml ?? 0) - waitingMl,
+    unsure: waitingMl + judgeRead,
+    judgeRead,
+    judgeSettled: judgeRead - q.judge_disagreed,
+    human: d.human ?? 0,
+  };
+}
+
+/** One ribbon per outcome: right (the diagonal) and missed; the lowest recall is flagged. */
+export function ribbons(
+  e: Pick<S["Evaluation"], "confusion" | "per_class">,
+): { outcome: string; ok: number; miss: number; support: number; lowest: boolean }[] {
+  const rows = OUTCOMES.map((o) => {
+    const row = e.confusion[o] ?? {};
+    const support = e.per_class[o]?.support ?? Object.values(row).reduce((s, n) => s + n, 0);
+    const ok = row[o] ?? 0;
+    return { outcome: o as string, ok, miss: Math.max(0, support - ok), support, lowest: false };
+  }).filter((r) => r.support > 0);
+  const worst = rows.reduce<(typeof rows)[number] | null>(
+    (a, r) => (!a || r.ok / r.support < a.ok / a.support ? r : a),
+    null,
+  );
+  if (worst) worst.lowest = true;
+  return rows;
+}

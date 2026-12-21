@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review, redesigned, ROI Engine (Coral)</title>
+<meta name="description" content="Who settled each outcome, how sure each one is, and an inbox for the transactions that need a person, with the money each label moves.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./coral.css">
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./pages-v2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&family=Geist+Mono:wght@400&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-coral">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Coral-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Coral-Overview.dc.html">Overview</a>
+<a class="tab" href="Coral-Flows.dc.html">Flows</a>
+<a class="tab" href="Coral-Compare.dc.html">Compare</a>
+<a class="tab" href="Coral-Transactions-v2.dc.html">Transactions</a>
+<a class="tab" href="Coral-Costs.dc.html">Costs</a>
+<a class="tab" href="Coral-Config-v2.dc.html">Config</a>
+<a class="tab" href="Coral-Review-v2.dc.html" aria-current="page">Review <span class="count">{{waiting}}</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Support chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="false">Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>Review</h1>
+<p class="sub">Who settled each November outcome, how sure each one is, and the {{waiting}} that need a person.</p>
+</div>
+</div>
+
+<section class="panel" aria-labelledby="fun-h">
+<div class="panel__head">
+<div><h2 id="fun-h">How 11,466 November transactions got their outcome</h2><p class="note">The first one that is sure settles it: fixed rules, then the classifier, then the LLM judge, then a person.</p></div>
+</div>
+<div class="fun">
+<div class="stage">
+<h3 class="stage__h">Rules</h3>
+<p class="stage__big"><b>4,389</b><span>38%</span></p>
+<p class="stage__what">Errors, loops, no answers, wrong teams and people’s resolutions, read straight from the event.</p>
+<p class="stage__sure"><span class="fig">Exact</span><small>The event says what happened</small></p>
+</div>
+<div class="hand"><b>7,077</b><svg width="28" height="12" viewBox="0 0 28 12" fill="none" aria-hidden="true"><path d="M1 6h24m0 0l-4-4m4 4l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><small>bot replies go on</small></div>
+<div class="stage">
+<h3 class="stage__h">Classifier</h3>
+<p class="stage__big"><b>6,168</b><span>54%</span></p>
+<p class="stage__what">Reads each bot reply and what the customer did next. Settles the ones it is sure were answered.</p>
+<span class="flag"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1.5l4.5 8.5h-9L6 1.5z" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M6 5v2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>Drift: 6.3% look wrong, 4.5% assumed</span>
+<p class="stage__sure"><span><span class="fig">98.9%</span> right</span><small>rules and classifier, on 29,843 held out</small></p>
+</div>
+<div class="hand"><b>909</b><svg width="28" height="12" viewBox="0 0 28 12" fill="none" aria-hidden="true"><path d="M1 6h24m0 0l-4-4m4 4l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><small>unsure</small></div>
+<div class="stage">
+<h3 class="stage__h">LLM judge</h3>
+<p class="stage__big"><b>368</b><span>settled</span></p>
+<p class="stage__what">Two free models read the unsure replies, 15 at a time. Of 628 read, 260 disagreed with the classifier.</p>
+<p class="stage__sure"><span><span class="fig">99.8%</span> right with the judge</span><small>98.8% settled without a person, at ₹0</small></p>
+</div>
+<div class="hand"><b>{{waiting}}</b><svg width="28" height="12" viewBox="0 0 28 12" fill="none" aria-hidden="true"><path d="M1 6h24m0 0l-4-4m4 4l-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><small>need a person</small></div>
+<div class="stage stage--you">
+<h3 class="stage__h">You</h3>
+<p class="stage__big"><b>{{waiting}}</b><span>waiting</span></p>
+<p class="stage__what">{{splitLeft}} the judge disputes, {{unreadLeft}} it hasn’t read yet.</p>
+<p class="stage__sure"><span><span class="fig">{{stake}}</span> of net rides on them</span><small>about ₹105 each</small></p>
+<a class="btn" href="#inbox">Start labelling</a>
+</div>
+</div>
+<div>
+<div class="who" role="img" aria-label="{{whoAria}}">
+<span class="w-rule" style="flex-grow: 4389"></span><span class="w-cls" style="flex-grow: 6168"></span><span class="w-judge" style="flex-grow: 368"></span><span class="w-wait" style="flex-grow: {{waiting}}"></span><sc-if value="{{hasDone}}" hint-placeholder-val="{{false}}"><span class="w-you" style="flex-grow: {{done}}"></span></sc-if>
+</div>
+<p class="who__key"><span><i class="w-rule"></i>Rules 38.3%</span><span><i class="w-cls"></i>Classifier 53.8%</span><span><i class="w-judge"></i>LLM judge 3.2%</span><span><i class="w-wait"></i>Waiting for a person {{waitPct}}</span><sc-if value="{{hasDone}}" hint-placeholder-val="{{false}}"><span><i class="w-you"></i>Labelled by you {{done}}</span></sc-if></p>
+</div>
+</section>
+
+<section class="panel" id="inbox" aria-labelledby="in-h">
+<div class="panel__head">
+<div><h2 id="in-h">{{waiting}} need a person</h2><p class="note">Least sure first. Each label settles one outcome and re-prices it at once.</p></div>
+<p class="prog"><span>{{done}} of 541 labelled</span><span class="prog__track"><span class="prog__fill" style="width: {{progW}}"></span></span></p>
+</div>
+<div class="inbox__bar">
+<div class="seg" role="group" aria-label="Show">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}">{{t.label}} <span class="count">{{t.n}}</span></button></sc-for>
+</div>
+<p class="note">{{stake}} of November’s net rides on these labels, about ₹105 each.</p>
+</div>
+<sc-if value="{{hasLast}}" hint-placeholder-val="{{false}}">
+<div class="labelled" role="status"><span>{{lastText}}</span><button class="btn" type="button" onClick="{{undo}}">Undo</button></div>
+</sc-if>
+<sc-if value="{{hasCard}}" hint-placeholder-val="{{true}}">
+<article class="{{c.cls}}" aria-label="{{c.id}}">
+<div class="card__top"><span class="card__id">{{c.id}}</span><span class="card__where">{{c.where}}</span><span class="{{c.kindCls}}">{{c.kindText}}</span></div>
+<ol class="talk" aria-label="What was said">
+<sc-for list="{{c.talk}}" as="m" hint-placeholder-count="3"><li class="{{m.cls}}"><span class="msg__who">{{m.who}}</span><span class="msg__t">{{m.t}}</span></li></sc-for>
+</ol>
+<div class="ops">
+<div class="op">
+<p class="op__h"><span>The classifier</span><span class="fig">{{c.pText}}</span></p>
+<p class="op__says"><span class="{{c.clsSw}}"></span>{{c.clsSays}}</p>
+<div class="meter" aria-hidden="true"><span class="meter__dot" style="left: {{c.pPos}}"></span></div>
+<p class="meter__ends"><span>Surely answered</span><span>Surely wrong</span></p>
+<sc-if value="{{c.hasNote}}" hint-placeholder-val="{{false}}"><p class="op__none">{{c.note}}</p></sc-if>
+</div>
+<div class="op">
+<p class="op__h"><span>The LLM judge</span><span>{{c.judgeMeta}}</span></p>
+<sc-if value="{{c.hasJudge}}" hint-placeholder-val="{{true}}">
+<p class="op__says"><span class="{{c.judgeSw}}"></span>{{c.judgeSays}}</p>
+<blockquote class="op__q">{{c.judgeWhy}}</blockquote>
+</sc-if>
+<sc-if value="{{c.noJudge}}" hint-placeholder-val="{{false}}">
+<p class="op__none">{{c.askText}}</p>
+<button class="btn" type="button" onClick="{{ask}}" disabled="{{c.asking}}">{{c.askLabel}}</button>
+</sc-if>
+</div>
+</div>
+<div class="decide">
+<p class="decide__q">Did the bot answer what the customer asked?</p>
+<button class="vbtn vbtn--ok" type="button" onClick="{{yes}}"><span><span class="sw m-ok"></span>Yes, it answered</span><span class="fig">{{c.yesT}}</span></button>
+<button class="vbtn vbtn--no" type="button" onClick="{{no}}"><span><span class="sw m-r1"></span>No, it’s wrong</span><span class="fig">{{c.noT}}</span></button>
+<button class="vbtn vbtn--skip" type="button" onClick="{{skip}}">Skip</button>
+<p class="decide__swing"><b>{{c.swingT}}</b> of November’s net return rides on your answer.</p>
+</div>
+</article>
+</sc-if>
+<sc-if value="{{noCard}}" hint-placeholder-val="{{false}}"><p class="labelled">You’ve labelled every transaction in this sample. In the app, the next ones load as you go.</p></sc-if>
+<sc-if value="{{hasNext}}" hint-placeholder-val="{{true}}">
+<div>
+<h3 class="next__h">Up next</h3>
+<ul class="next">
+<sc-for list="{{next}}" as="n" hint-placeholder-count="4"><li><button class="nrow" type="button" onClick="{{n.pick}}"><span class="nrow__id">{{n.id}}</span><span class="nrow__q">{{n.q}}</span><span class="nrow__ops"><span class="{{n.clsSw}}"></span>{{n.clsT}}<span class="{{n.judgeSw}}"></span>{{n.judgeT}}</span><span class="nrow__m">{{n.swing}}</span></button></li></sc-for>
+</ul>
+<p class="key"><span>Each row: the classifier’s leaning, then the judge’s, then what the label moves.</span></p>
+</div>
+</sc-if>
+</section>
+
+<section class="panel" aria-labelledby="acc-h">
+<div class="panel__head">
+<div><h2 id="acc-h">How often the machine is right</h2><p class="note">Rules and the classifier on 29,843 held-out transactions, before the judge reads anything.</p></div>
+<button class="btn" type="button">Show the full evaluation</button>
+</div>
+<div class="ribs">
+<sc-for list="{{ribs}}" as="r" hint-placeholder-count="5"><div class="rib"><span class="rib__n">{{r.name}}</span><span class="rib__bar" role="img" aria-label="{{r.aria}}"><span class="rib__ok" style="flex: {{r.ok}} 1 0"></span><span class="rib__miss" style="flex: {{r.miss}} 1 0"></span></span><span class="{{r.tCls}}">{{r.t}}</span></div></sc-for>
+</div>
+<p class="note">The classifier’s main miss: 221 wrong replies scored as answered. So it never calls a reply wrong by itself, and the judge reads the ones it is unsure about.</p>
+<div class="tiles">
+<div class="tile"><span class="fig">98.9%</span><span>of outcomes right on 29,843 held-out transactions</span></div>
+<div class="tile"><span class="fig">94.5%</span><span>settled without the judge or a person</span></div>
+<div class="tile"><span class="fig">₹243</span><span>misattributed per 1,000 automatic outcomes</span></div>
+<div class="tile"><span class="fig">{{judgeLeft}} of 50</span><span>judge requests left today, on the free models</span></div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2150}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // A sample of November's queue, from /api/review and each receipt. Times are IST.
+    this.items = [
+      { id: 'cha-7-0028141', when: '29 Nov, 09:45', type: 'Product question', ch: 'web chat', kind: 'split',
+        talk: [['c', 'Can I get the kettle delivered by the weekend??'], ['c', 'does the kettle work on 110 volts'], ['b', 'Order #A2918 was held up by a sorting backlog at the hub and is now due on Tuesday?']],
+        lean: 'wrong', p: 0.82, pText: '0.82 wrong', judge: 'success', why: 'Reply gives delivery date Tuesday, addressing weekend delivery question', yes: 41.76, no: -45 },
+      { id: 'cha-7-0027624', when: '27 Nov, 22:55', type: 'Order tracking', ch: 'app chat', kind: 'split',
+        talk: [['c', 'my order says out for delivery since morning??'], ['c', 'My order tracking has not changed for two days!'], ['b', 'The rider has #A3105 and is three stops away from you thanks']],
+        lean: 'wrong', p: 0.74, pText: '0.74 wrong', judge: 'success', why: 'Gives rider location and delivery status', yes: 62, no: -45 },
+      { id: 'cha-7-0023160', when: '16 Nov, 09:50', type: 'Order tracking', ch: 'voice', kind: 'split',
+        talk: [['c', 'only one of the two boxes in #a3105 reached me, where is the other one!'], ['b', 'um your account has been closed as you requested??']],
+        lean: 'success', p: 0.19, pText: '0.19 wrong', judge: 'wrong', why: 'Account closure instead of missing box location', yes: 62, no: -45 },
+      { id: 'cha-7-0028054', when: '29 Nov, 13:21', type: 'Account change', ch: 'WhatsApp', kind: 'unread',
+        talk: [['c', 'i want to change the email address on my profile!'], ['b', 'ok so your email address is updated; please confirm it from the likn we sent']],
+        lean: 'success', p: 0.17, pText: '0.83 answered, from the words', note: 'What the customer did next pushed it over the line, and that alone can’t decide.', yes: 82, no: -45 },
+      { id: 'cha-7-0027354', when: '27 Nov, 18:52', type: 'Product question', ch: 'WhatsApp', kind: 'unread',
+        talk: [['c', 'is there a discount on the blender this week??'], ['c', 'How big is the blender jar!'], ['b', 'quick question, the blenedr is ten percent off until Wednesday with no code needed!']],
+        lean: 'success', p: 0.15, pText: '0.85 answered, from the words', note: 'What the customer did next pushed it over the line, and that alone can’t decide.', yes: 41.54, no: -45 },
+      { id: 'cha-7-0027119', when: '26 Nov, 08:25', type: 'Refund status', ch: 'web chat', kind: 'unread',
+        talk: [['c', 'i cancelled #a2077, when do i get the money!'], ['c', 'my refund shosw processed but nothing has arrived!'], ['b', 'our festive sale goes live this sunday with extra discounts for app users please']],
+        lean: 'wrong', p: 0.93, pText: '0.93 wrong', note: 'It never calls a reply wrong by itself.', yes: 40, no: -45 },
+      { id: 'cha-7-0017861', when: '2 Nov, 12:08', type: 'Product question', ch: 'app chat', kind: 'unread',
+        talk: [['c', 'What is the power consumption of the blender in watts!'], ['c', 'does the blender have an auto shut off for safety'], ['b', 'exchange is only possible in store thanks']],
+        lean: 'wrong', p: 0.93, pText: '0.93 wrong', note: 'It never calls a reply wrong by itself.', yes: 15.53, no: -45 },
+    ];
+    this.items.forEach(it => {
+      const settled = it.kind === 'split' ? it.judge : it.lean;
+      it.prov = settled === 'success' ? it.yes : it.no;
+    });
+    this.state = { tab: 'all', cur: null, labels: {}, skipped: [], last: null, asking: {}, flip: false, judgeLeft: 18 };
+  }
+
+  money(v) { const a = Math.abs(v); return '₹' + (Number.isInteger(a) ? new Intl.NumberFormat('en-IN').format(a) : a.toFixed(2)); }
+  sgn(v) { return (v < 0 ? '−' : '+') + this.money(v); }
+
+  queue() {
+    const st = this.state;
+    const open = this.items.filter(it => !st.labels[it.id] && (st.tab === 'all' || it.kind === st.tab));
+    const late = open.filter(it => st.skipped.indexOf(it.id) >= 0);
+    return open.filter(it => st.skipped.indexOf(it.id) < 0).concat(late);
+  }
+
+  label(outcome) {
+    const q = this.queue();
+    const it = q.find(x => x.id === this.state.cur) || q[0];
+    if (!it) return;
+    const chosen = outcome === 'success' ? it.yes : it.no;
+    const labels = Object.assign({}, this.state.labels);
+    labels[it.id] = outcome;
+    this.setState({ labels, cur: null, last: { id: it.id, outcome, delta: chosen - it.prov }, flip: !this.state.flip });
+  }
+
+  renderVals() {
+    const st = this.state;
+    const nf = new Intl.NumberFormat('en-IN');
+    const q = this.queue();
+    const cur = q.find(x => x.id === st.cur) || q[0] || null;
+    const ids = Object.keys(st.labels);
+    const done = ids.length;
+    const byKind = k => ids.filter(id => this.items.find(x => x.id === id).kind === k).length;
+    const waiting = 541 - done;
+    const splitLeft = 260 - byKind('split');
+    const unreadLeft = 281 - byKind('unread');
+    const swingDone = ids.reduce((s, id) => { const it = this.items.find(x => x.id === id); return s + (it.yes - it.no); }, 0);
+    const stakeV = 56586 - swingDone;
+    const stake = '₹' + (stakeV / 1000).toFixed(1) + 'K';
+
+    const sw = o => 'sw ' + (o === 'success' ? 'm-ok' : 'm-r1');
+    let c = {};
+    if (cur) {
+      const asking = !!st.asking[cur.id];
+      c = {
+        cls: 'card ' + (st.flip ? 'card--b' : 'card--a'),
+        id: cur.id, where: cur.when + ', ' + cur.type + ', ' + cur.ch,
+        kindCls: 'card__kind' + (cur.kind === 'split' ? ' is-split' : ''),
+        kindText: cur.kind === 'split' ? 'The judge and the classifier disagree' : 'The judge hasn’t read it yet',
+        talk: cur.talk.map(m => ({ cls: m[0] === 'b' ? 'msg is-bot' : 'msg', who: m[0] === 'b' ? 'Bot' : 'Customer', t: m[1] })),
+        pText: cur.pText, pPos: (cur.p * 100).toFixed(1) + '%',
+        clsSw: sw(cur.lean), clsSays: cur.lean === 'success' ? 'Leans answered' : 'Leans wrong',
+        hasNote: !!cur.note, note: cur.note || '',
+        hasJudge: cur.kind === 'split', noJudge: cur.kind !== 'split',
+        judgeMeta: cur.kind === 'split' ? 'two free models' : st.judgeLeft + ' requests left today',
+        judgeSw: sw(cur.judge), judgeSays: cur.judge === 'success' ? 'Says it answered' : 'Says it’s wrong', judgeWhy: cur.why || '',
+        asking, askLabel: asking ? 'Asking the judge…' : 'Ask the judge now',
+        askText: asking ? 'Its answer appears here in a few seconds.' : 'Not read yet. Asking now uses one of today’s free requests.',
+        yesT: this.sgn(cur.yes), noT: this.sgn(cur.no), swingT: this.money(cur.yes - cur.no),
+      };
+    }
+    const next = q.filter(x => !cur || x.id !== cur.id).slice(0, 4).map(x => ({
+      id: x.id, q: x.talk[0][1],
+      clsSw: sw(x.lean), clsT: x.lean === 'success' ? 'answered' : 'wrong',
+      judgeSw: x.kind === 'split' ? sw(x.judge) : 'sw m-ctx', judgeT: x.kind === 'split' ? (x.judge === 'success' ? 'answered' : 'wrong') : 'not read',
+      swing: this.money(x.yes - x.no),
+      pick: () => this.setState({ cur: x.id, flip: !this.state.flip }),
+    }));
+    const last = st.last;
+    let lastText = '';
+    if (last) {
+      lastText = last.id + ' labelled ' + (last.outcome === 'success' ? 'answered' : 'wrong') + '. ' +
+        (Math.abs(last.delta) < 0.005 ? 'It already counted that way, so net return holds.' : 'November’s net return ' + this.sgn(last.delta) + '.');
+    }
+    const ribs = [
+      ['Success', 'sw m-ok', 21242, 72, '21,242 of 21,314 right', false],
+      ['Wrong', 'sw m-r1', 1013, 223, '1,013 of 1,236 caught', true],
+      ['Looped', 'sw m-hi', 4884, 42, '4,884 of 4,926 right', false],
+      ['Errored', 'sw m-r2', 939, 0, '939 of 939 right', false],
+      ['No answer', 'sw m-r3', 1427, 1, '1,427 of 1,428 right', false],
+    ].map(r => ({ name: r[0], sw: r[1], ok: r[2], miss: r[3], t: r[4], tCls: 'rib__t' + (r[5] ? ' is-hi' : ''), aria: r[0] + ': ' + r[4] }));
+
+    return {
+      waiting: nf.format(waiting), splitLeft: nf.format(splitLeft), unreadLeft: nf.format(unreadLeft), stake,
+      done, hasDone: done > 0, waitPct: (waiting / 11466 * 100).toFixed(1) + '%',
+      whoAria: 'Rules settled 4,389, the classifier 6,168, the LLM judge 368; ' + nf.format(waiting) + ' wait for a person' + (done ? ', ' + done + ' labelled by you' : ''),
+      progW: (done / 541 * 100).toFixed(2) + '%',
+      tabs: [['all', 'All', waiting], ['split', 'The judge disagreed', splitLeft], ['unread', 'The judge hasn’t read', unreadLeft]].map(t => ({
+        label: t[1], n: nf.format(t[2]), pressed: st.tab === t[0] ? 'true' : 'false', pick: () => this.setState({ tab: t[0], cur: null }),
+      })),
+      hasLast: !!last, lastText,
+      undo: () => {
+        const l = this.state.last;
+        if (!l) return;
+        const labels = Object.assign({}, this.state.labels);
+        delete labels[l.id];
+        this.setState({ labels, cur: l.id, last: null, flip: !this.state.flip });
+      },
+      hasCard: !!cur, noCard: !cur, c,
+      yes: () => this.label('success'), no: () => this.label('wrong'),
+      skip: () => {
+        if (!cur || q.length < 2) return;
+        const skipped = this.state.skipped.filter(id => id !== cur.id).concat([cur.id]);
+        this.setState({ skipped, cur: null, flip: !this.state.flip });
+      },
+      ask: () => {
+        if (!cur || this.state.asking[cur.id] || this.state.judgeLeft < 1) return;
+        const asking = Object.assign({}, this.state.asking);
+        asking[cur.id] = true;
+        this.setState({ asking, judgeLeft: this.state.judgeLeft - 1 });
+      },
+      hasNext: next.length > 0, next,
+      ribs, judgeLeft: st.judgeLeft,
+    };
+  }
+}
+</script>
+</body>
+</html>

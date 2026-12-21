@@ -51,7 +51,7 @@ function leafWords(c: Leaf, labels: Labels): string {
   if (c.field === "http_status" && c.op === "gte")
     return `A server error, code ${String(c.value)} or more`;
   if (c.field === "timeout" && on) return "A time out";
-  if (c.field === "loop_score" && c.op === "gte") return "The same thing is asked again";
+  if (c.field === "loop_score" && c.op === "gte") return "The customer asks the same thing again";
   if (c.field === "idle_closed" && on) return "Closed after going quiet";
   if (c.field === "abandoned" && on) return "Abandoned";
   if (c.field === "misrouted" && on) return "Sent to the wrong team";

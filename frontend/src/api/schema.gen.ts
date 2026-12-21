@@ -439,7 +439,12 @@ export interface paths {
          *     the text the person read, for retraining the classifier.
          */
         post: operations["post_review_review__transaction_id__post"];
-        delete?: never;
+        /**
+         * Undo Review
+         * @description Undo a person's label: its latest review label is deleted and the transaction
+         *     re-scored, so it waits in the queue again with its provisional outcome.
+         */
+        delete: operations["undo_review_review__transaction_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3298,6 +3303,39 @@ export interface operations {
                 "application/json": components["schemas"]["ReviewLabel"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_review_review__transaction_id__delete: {
+        parameters: {
+            query?: {
+                tenant?: string;
+            };
+            header?: never;
+            path: {
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

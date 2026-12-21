@@ -480,14 +480,31 @@ export function reviewQueue(): S["ReviewQueue"] {
     request: "It says delivered but I do not have it",
     context: ["Still nothing today"],
     reply: "Your order was delivered on 28 Nov.",
+    p_wrong: 0.74,
+    value_now: outcome === "success" ? 62 : -45,
+    value_if_answered: 62,
+    value_if_wrong: -45,
   });
   return {
-    items: [item("r-1", "wrong", 0.54), item("r-2", "success", 0.58)],
-    total: 2,
+    items: [
+      // the judge read it and disagreed: it says success, the classifier leaned wrong
+      {
+        ...item("r-1", "success", 0.54),
+        method: "judge",
+        classifier_leaned: "wrong",
+        p_wrong: 0.82,
+        judge_reason: "Gives the delivery date",
+        reason: "the judge (success) and the classifier (wrong) disagree: Gives the delivery date",
+      },
+      item("r-2", "success", 0.58),
+      { ...item("r-3", "wrong", 0.6), transaction_id: "r-3", request: "Third request" },
+    ],
+    total: 3,
     without_judge: 0,
-    judge_disagreed: 0,
+    judge_disagreed: 1,
     not_read: 2,
     fallback: 0,
+    at_stake: 321,
     threshold: 0.6,
     next_cursor: null,
   };

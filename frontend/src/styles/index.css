@@ -77,3 +77,10 @@
 .rowbtn {
   white-space: nowrap;
 }
+
+/* Review's card: the classifier's figure can be a phrase ("0.83 answered, from the
+   words"), so on a phone it wraps rather than running past the card. */
+.op__h .fig {
+  white-space: normal;
+  text-align: right;
+}

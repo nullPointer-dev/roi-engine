@@ -8196,6 +8196,57 @@
       }
     },
     "/review/{transaction_id}": {
+      "delete": {
+        "description": "Undo a person's label: its latest review label is deleted and the transaction\nre-scored, so it waits in the queue again with its provisional outcome.",
+        "operationId": "undo_review_review__transaction_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tenant",
+            "required": false,
+            "schema": {
+              "default": "default",
+              "title": "Tenant",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Review",
+        "tags": [
+          "review"
+        ]
+      },
       "post": {
         "description": "A person's label: re-scores the transaction (history kept) and is stored, with\nthe text the person read, for retraining the classifier.",
         "operationId": "post_review_review__transaction_id__post",

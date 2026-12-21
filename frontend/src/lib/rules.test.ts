@@ -55,7 +55,7 @@ describe("rules in words", () => {
     const got = RULES.map((r) => describeRule(r, {}, CANONICAL, true));
     expect(got.map((w) => w.when)).toEqual([
       "A server error, code 500 or more, or a time out",
-      "The same thing is asked again",
+      "The customer asks the same thing again",
       "Abandoned, or closed after going quiet",
       "Sent to the wrong team",
       "Escalated, and a person resolved it",

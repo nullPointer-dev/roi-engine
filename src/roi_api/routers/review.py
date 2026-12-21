@@ -143,3 +143,12 @@ def post_review(transaction_id: str, body: ReviewLabel, session: SessionDep) -> 
     except review.UnknownOutcomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     return _receipt(session, transaction_id, body.tenant)
+
+
+@router.delete("/review/{transaction_id}", response_model=Receipt)
+def undo_review(transaction_id: str, session: SessionDep, tenant: str = "default") -> Receipt:
+    """Undo a person's label: its latest review label is deleted and the transaction
+    re-scored, so it waits in the queue again with its provisional outcome."""
+    if not review.unlabel(session, tenant, transaction_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{transaction_id} has no review label")
+    return _receipt(session, transaction_id, tenant)

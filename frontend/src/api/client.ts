@@ -62,3 +62,7 @@ export async function post<T>(path: string, body: unknown, params?: Params): Pro
     }),
   );
 }
+
+export async function del<T>(path: string, params?: Params): Promise<T> {
+  return parse<T>(await fetch(`${API_BASE}${path}${query(params)}`, { method: "DELETE" }));
+}

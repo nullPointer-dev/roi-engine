@@ -81,3 +81,19 @@ def test_the_judges_words_and_the_text_only_reading():
     assert text_p_wrong({"leans": "success", "text_side": 0.83}) == pytest.approx(0.17)
     assert text_p_wrong({"leans": "wrong", "text_side": 0.7}) == pytest.approx(0.7)
     assert text_p_wrong(None) is None
+
+
+def test_undo_puts_a_labelled_item_back_in_the_queue(client: TestClient, db: Session):
+    client.post("/transactions", json=ev("u1", turns=["where is it"]))
+    before = waiting(client)
+    (item,) = before["items"]
+    assert client.post("/review/u1", json={"outcome": "wrong"}).json()["method"] == "human"
+    assert waiting(client)["total"] == before["total"] - 1
+    receipt = client.delete("/review/u1", params={"tenant": "default"}).json()
+    assert (receipt["method"], receipt["status"]) == (item["method"], "needs_review")
+    after = waiting(client)
+    assert after["total"] == before["total"]
+    assert after["items"][0]["value_now"] == item["value_now"]
+    assert [h["trigger"] for h in receipt["history"]][:2] == ["review", "review"]
+    # nothing left to undo
+    assert client.delete("/review/u1").status_code == 404

@@ -5,11 +5,9 @@
  * config and hash it was scored with.
  */
 import type { S } from "../api/client";
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { post } from "../api/client";
-import { useJudgeStatus, useReceipt } from "../api/queries";
+import { useReceipt } from "../api/queries";
 import { provenance } from "../lib/judge";
 import { instantLabel } from "../lib/dates";
 import { unitsText } from "../lib/receipt";
@@ -27,6 +25,7 @@ import { Tag } from "./marks";
 import { Link } from "react-router";
 import { waterfall } from "../lib/ledger";
 import { Region, SkeletonBlock } from "./states";
+import { AskJudge } from "./AskJudge";
 
 const exact = { scale: NO_SCALE };
 
@@ -104,58 +103,6 @@ function distinctDigits(values: (number | null | undefined)[], locale: string): 
     if (new Set(given.map((v) => f.format(v))).size === given.length) return digits;
   }
   return 4;
-}
-
-function AskJudge({ id, tenant }: { id: string; tenant: string }) {
-  const client = useQueryClient();
-  // off or paused (the day's limit, the reserve, the hourly cap): the button cannot
-  // work, so it is disabled with the reason instead of failing on a click
-  const blocked = useJudgeStatus().data?.ask_blocked ?? null;
-  const [state, setState] = useState<"idle" | "asking" | "waiting">("idle");
-  const [detail, setDetail] = useState<string | null>(null);
-  const ask = async () => {
-    setState("asking");
-    setDetail(null);
-    try {
-      const out = await post<S["JudgeNowOut"]>(
-        `/transactions/${encodeURIComponent(id)}/judge?tenant=${encodeURIComponent(tenant)}`,
-        {},
-      );
-      if (out.status === "judged") {
-        setState("idle");
-        await client.invalidateQueries();
-        return;
-      }
-      setState("waiting");
-      setDetail(out.detail ?? null);
-    } catch {
-      setState("waiting");
-      setDetail("the judge did not answer");
-    }
-  };
-  return (
-    <div className="tools">
-      <button
-        className="btn"
-        type="button"
-        disabled={state === "asking" || blocked != null}
-        aria-describedby={blocked ? `ask-blocked-${id}` : undefined}
-        onClick={() => void ask()}
-      >
-        {state === "asking" ? "Asking the judge" : "Ask the judge now"}
-      </button>
-      {blocked && state !== "waiting" && (
-        <p className="note" id={`ask-blocked-${id}`}>
-          {`The judge cannot be asked now: ${blocked}.`}
-        </p>
-      )}
-      {state === "waiting" && (
-        <p className="note" role="status">
-          Still waiting for the judge or a person{detail ? `: ${detail}` : ""}.
-        </p>
-      )}
-    </div>
-  );
 }
 
 const two = (v: number, locale: string) =>
