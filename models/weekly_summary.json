@@ -1,0 +1,81 @@
+{
+ "entries": {
+  "1e4e4e1f0bc22d8f": {
+   "industry": "chatbot",
+   "week_from": "2026-12-07",
+   "week_to": "2026-12-13",
+   "text": "Support chatbot transactions reached 2,686 for the week of 7 to 13 December. Net return was ₹39,435 while cost to serve was ₹40,662 and penalties totaled ₹47,860. ROI stood at 97.0% with net change down 17.9%. Fix savings amounted to ₹28,468. The fix hands refund chats to a person after two repeats.",
+   "written_by": "model",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "note": null,
+   "at": "2026-12-21T06:56:44+00:00",
+   "prompt_version": "weekly-1"
+  },
+  "2f0731adc298170c": {
+   "industry": "insurance_claims",
+   "week_from": "2026-12-07",
+   "week_to": "2026-12-13",
+   "text": "Insurance claims processed 224 transactions from 7 to 13 December. Net return was ₹1,88,836 while cost to serve reached ₹1,56,914 and penalties totaled ₹97,604. ROI stood at 120.3% with net change up 82.2%. On 9 December cost per transaction spiked because looped issues drove 13.6% of the anomaly.",
+   "written_by": "model",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "note": null,
+   "at": "2026-12-21T06:58:28+00:00",
+   "prompt_version": "weekly-1"
+  },
+  "49aac2aafbc1f5f6": {
+   "industry": "supply_chain",
+   "week_from": "2026-12-07",
+   "week_to": "2026-12-13",
+   "text": "Supply chain activity for 7 to 13 December recorded 279 transactions. Net return was ₹14,213 while cost to serve reached ₹80,656 and penalties totaled ₹46,159. ROI stood at 17.6%. Net change was 65.8% down.",
+   "written_by": "model",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "note": null,
+   "at": "2026-12-21T07:00:02+00:00",
+   "prompt_version": "weekly-1"
+  },
+  "766eb2ffc39b564e": {
+   "industry": "professional_services",
+   "week_from": "2026-12-07",
+   "week_to": "2026-12-13",
+   "text": "Professional services recorded 233 transactions for the week of 7 to 13 December. Net return was ₹2,08,429 against a cost to serve of ₹1,83,171 and penalties of ₹49,200. ROI stood at 113.8%. Net change was 18.0% down.",
+   "written_by": "model",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "note": null,
+   "at": "2026-12-21T06:59:16+00:00",
+   "prompt_version": "weekly-1"
+  },
+  "d336204b2b2e4d34": {
+   "industry": "ecommerce",
+   "week_from": "2026-12-07",
+   "week_to": "2026-12-13",
+   "text": "E-commerce transactions totaled 293 for the week of 7 to 13 December. Net return was $226 while cost to serve reached $319 and penalties were $238. ROI stood at 70.9% and net change moved up by 20.3%. On 8 December, the loop rate showed a looped anomaly with a 12.8% cause share.",
+   "written_by": "model",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "note": null,
+   "at": "2026-12-21T06:57:25+00:00",
+   "prompt_version": "weekly-1"
+  },
+  "e5d02d5c291b86fe": {
+   "industry": "voice_agent",
+   "week_from": "2026-12-07",
+   "week_to": "2026-12-13",
+   "text": "Voice agent transactions reached 273 for the week of 7 to 13 December. Net return was ₹6,559 while cost to serve was ₹5,718 and penalties were ₹3,855. ROI stood at 114.7% and net change was 59.3% with net direction up. On 12 December, loop rate spiked and 17.6% of the anomaly was caused by looped calls.",
+   "written_by": "model",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "note": null,
+   "at": "2026-12-21T07:00:48+00:00",
+   "prompt_version": "weekly-1"
+  },
+  "f9926c9bf2dffd8e": {
+   "industry": "hospital_admin",
+   "week_from": "2026-12-07",
+   "week_to": "2026-12-13",
+   "text": "Hospital admin recorded 251 transactions from 7 to 13 December. Net return was ₹19,275 while cost to serve was ₹7,000 and penalties reached ₹7,170. ROI stood at 275.4%. Net change was 2.2% down.",
+   "written_by": "model",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "note": null,
+   "at": "2026-12-21T06:57:54+00:00",
+   "prompt_version": "weekly-1"
+  }
+ }
+}
