@@ -15,7 +15,10 @@ from roi_api.db.tables import LabelRow, ResultRow, TransactionRow
 from roi_api.services import scoring
 from roi_api.services.configs import DbSource, NotFoundError
 from roi_engine.classify import exchange_of
+from roi_engine.compiled import CompiledConfig, compile_config
 from roi_engine.config.schema import CANONICAL, IndustryConfig
+from roi_engine.models import Outcome
+from roi_engine.value import price
 
 
 class UnknownOutcomeError(ValueError):
@@ -70,3 +73,59 @@ def label(
     )
     session.flush()
     scoring.rescore(session, [(tenant, transaction_id)], trigger=source)
+
+
+class Pricer:
+    """What a waiting transaction would be worth as a success and as wrong: the same
+    value-rule matcher scoring uses, on the transaction's dimensions and signals, under
+    the config version that scored it (compiled once per version)."""
+
+    def __init__(self, source: DbSource) -> None:
+        self.source = source
+        self._cc: dict[tuple[str, int], CompiledConfig] = {}
+
+    def compiled(self, name: str, version: int) -> CompiledConfig:
+        key = (name, version)
+        if key not in self._cc:
+            self._cc[key] = compile_config(self.source.resolve(name, version))
+        return self._cc[key]
+
+    def values(self, result: ResultRow, txn: TransactionRow) -> tuple[float, float]:
+        cc = self.compiled(result.config_name, result.config_version)
+        ctx = dict(txn.signals or {})
+        ctx.update(
+            tenant=txn.tenant,
+            industry=txn.industry,
+            modality=txn.modality,
+            transaction_type=txn.transaction_type,
+            journey=result.journey,
+            channel=result.channel,
+            team=result.primary_team,
+            handling_mode=result.handling_mode,
+        )
+        answered = price(ctx, Outcome.SUCCESS, None, cc).value
+        wrong = price(ctx, Outcome.WRONG, None, cc).value
+        return answered, wrong
+
+
+def judge_reason(reason: str, method: str) -> str | None:
+    """The judge's own words, after "disagree: " in a disagreement's reason."""
+    if method != "judge":
+        return None
+    _, sep, tail = reason.partition("disagree: ")
+    if sep:
+        return tail.strip() or None
+    _, sep, tail = reason.partition(": ")
+    return tail.strip() if sep else None
+
+
+def text_p_wrong(guard: dict[str, object] | None) -> float | None:
+    """When the guard held a reply in the band: the text-only reading as a chance of
+    wrong (the reason's "the text alone reads it as a success (0.83)" is 0.17)."""
+    if not guard:
+        return None
+    side = guard.get("text_side")
+    leans = guard.get("leans")
+    if not isinstance(side, (int, float)):
+        return None
+    return float(side) if leans == "wrong" else 1.0 - float(side)

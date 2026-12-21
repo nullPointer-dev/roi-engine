@@ -960,6 +960,16 @@ class ReviewItem(BaseModel):
     classifier_leaned: str | None = None
     """When the judge decided and disagreed (method judge): the classifier's leaning, the
     other opinion a person weighs against the judge's (`outcome`, `confidence`)."""
+    value_now: float = 0.0
+    """The value or penalty it carries now, from its provisional outcome."""
+    value_if_answered: float | None = None
+    """The value or penalty the config would apply with the outcome set to success."""
+    value_if_wrong: float | None = None
+    """The same, with the outcome set to wrong."""
+    judge_reason: str | None = None
+    """The judge's own words, when it read the reply."""
+    p_wrong_text: float | None = None
+    """When the guard held it in the band: the text-only reading as a chance of wrong."""
 
 
 class ReviewQueue(BaseModel):
@@ -974,6 +984,9 @@ class ReviewQueue(BaseModel):
     """Of them, the classifier's band the judge has not read yet (its config has a judge)."""
     fallback: int = 0
     """Of them, left to the fallback by the rules."""
+    at_stake: float = 0.0
+    """Sum over every waiting item (not just this page) of |answered - wrong|: how much
+    net return the labels can still move."""
     threshold: float | None
     """The industry's review_threshold: decisions below it wait here."""
     next_cursor: str | None

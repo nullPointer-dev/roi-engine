@@ -3927,6 +3927,17 @@
             ],
             "title": "Journey"
           },
+          "judge_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Reason"
+          },
           "method": {
             "title": "Method",
             "type": "string"
@@ -3945,6 +3956,17 @@
               }
             ],
             "title": "P Wrong"
+          },
+          "p_wrong_text": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Wrong Text"
           },
           "reason": {
             "title": "Reason",
@@ -3988,6 +4010,33 @@
             "format": "date-time",
             "title": "Ts",
             "type": "string"
+          },
+          "value_if_answered": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value If Answered"
+          },
+          "value_if_wrong": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value If Wrong"
+          },
+          "value_now": {
+            "default": 0.0,
+            "title": "Value Now",
+            "type": "number"
           }
         },
         "required": [
@@ -4051,6 +4100,11 @@
       },
       "ReviewQueue": {
         "properties": {
+          "at_stake": {
+            "default": 0.0,
+            "title": "At Stake",
+            "type": "number"
+          },
           "fallback": {
             "default": 0,
             "title": "Fallback",
@@ -7747,7 +7801,7 @@
     },
     "/review": {
       "get": {
-        "description": "Transactions that need a person, least confident first, with what was said.",
+        "description": "Transactions that need a person, least confident first, with what was said.\n`kind` narrows the page to what the judge disagreed with, or what it has not read;\nthe counts always cover the whole queue.",
         "operationId": "review_queue_review_get",
         "parameters": [
           {
@@ -7776,6 +7830,21 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "disagreed",
+                "not_read"
+              ],
+              "title": "Kind",
+              "type": "string"
             }
           },
           {

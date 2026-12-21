@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
@@ -22,13 +24,20 @@ def review_queue(
     f: FiltersDep,
     cursor: str | None = None,
     limit: int = Query(20, ge=1, le=200),
+    kind: Literal["all", "disagreed", "not_read"] = "all",
 ) -> ReviewQueue:
-    """Transactions that need a person, least confident first, with what was said."""
+    """Transactions that need a person, least confident first, with what was said.
+    `kind` narrows the page to what the judge disagreed with, or what it has not read;
+    the counts always cover the whole queue."""
     f.status = "needs_review"
     offset = _offset(cursor)
+    shown = f.apply(select(ResultRow, TransactionRow))
+    if kind == "disagreed":
+        shown = shown.where(ResultRow.method == "judge")
+    elif kind == "not_read":
+        shown = shown.where(ResultRow.method == "ml")
     rows = session.execute(
-        f.apply(select(ResultRow, TransactionRow))
-        .join(
+        shown.join(
             TransactionRow,
             (TransactionRow.tenant == ResultRow.tenant)
             & (TransactionRow.transaction_id == ResultRow.transaction_id),
@@ -39,10 +48,12 @@ def review_queue(
     ).all()
     total = session.scalar(f.apply(select(func.count(ResultRow.id)))) or 0
     source = DbSource(session)
+    pricer = review.Pricer(source)
     items = []
     for result, txn in rows[:limit]:
         cfg = source.resolve(result.config_name, result.config_version).config
         seen = exchange_of(dict(txn.signals), cfg)
+        answered, wrong = pricer.values(result, txn)
         items.append(
             ReviewItem(
                 transaction_id=result.transaction_id,
@@ -66,8 +77,24 @@ def review_queue(
                     if result.method == "judge" and result.outcome in ("success", "wrong")
                     else None
                 ),
+                value_now=result.outcome_value,
+                value_if_answered=answered,
+                value_if_wrong=wrong,
+                judge_reason=review.judge_reason(result.reason, result.method),
+                p_wrong_text=review.text_p_wrong(result.guard),
             )
         )
+    # what every waiting label can still move, over the whole queue
+    at_stake = 0.0
+    for result, txn in session.execute(
+        f.apply(select(ResultRow, TransactionRow)).join(
+            TransactionRow,
+            (TransactionRow.tenant == ResultRow.tenant)
+            & (TransactionRow.transaction_id == ResultRow.transaction_id),
+        )
+    ):
+        answered, wrong = pricer.values(result, txn)
+        at_stake += abs(answered - wrong)
     # the classifier's band left by config versions without a judge (say September's and
     # October's): only a person can settle these, whatever the judge's budget
     without_judge = with_judge = 0
@@ -93,6 +120,7 @@ def review_queue(
         judge_disagreed=int(by_method.get("judge", 0)),
         not_read=with_judge,
         fallback=int(by_method.get("fallback", 0)),
+        at_stake=round(at_stake, 2),
         threshold=live.config.classification.ml.review_threshold if live else None,
         next_cursor=_cursor(offset + limit) if len(rows) > limit else None,
     )

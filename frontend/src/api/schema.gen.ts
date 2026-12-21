@@ -412,6 +412,8 @@ export interface paths {
         /**
          * Review Queue
          * @description Transactions that need a person, least confident first, with what was said.
+         *     `kind` narrows the page to what the judge disagreed with, or what it has not read;
+         *     the counts always cover the whole queue.
          */
         get: operations["review_queue_review_get"];
         put?: never;
@@ -2003,12 +2005,16 @@ export interface components {
             custom_label: string | null;
             /** Journey */
             journey: string | null;
+            /** Judge Reason */
+            judge_reason?: string | null;
             /** Method */
             method: string;
             /** Outcome */
             outcome: string;
             /** P Wrong */
             p_wrong?: number | null;
+            /** P Wrong Text */
+            p_wrong_text?: number | null;
             /** Reason */
             reason: string;
             /** Reply */
@@ -2026,6 +2032,15 @@ export interface components {
              * Format: date-time
              */
             ts: string;
+            /** Value If Answered */
+            value_if_answered?: number | null;
+            /** Value If Wrong */
+            value_if_wrong?: number | null;
+            /**
+             * Value Now
+             * @default 0
+             */
+            value_now: number;
         };
         /** ReviewLabel */
         ReviewLabel: {
@@ -2046,6 +2061,11 @@ export interface components {
         };
         /** ReviewQueue */
         ReviewQueue: {
+            /**
+             * At Stake
+             * @default 0
+             */
+            at_stake: number;
             /**
              * Fallback
              * @default 0
@@ -3211,6 +3231,7 @@ export interface operations {
             query?: {
                 cursor?: string | null;
                 limit?: number;
+                kind?: "all" | "disagreed" | "not_read";
                 industry?: string | null;
                 journey?: string | null;
                 channel?: string | null;
