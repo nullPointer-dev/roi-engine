@@ -26,10 +26,45 @@ function serve() {
     http.get(`${API}/roi/timeseries`, () => HttpResponse.json(timeseries())),
     http.get(`${API}/data-quality`, () => HttpResponse.json(dataQuality())),
     http.get(`${API}/insights`, () => HttpResponse.json(insights())),
+    http.get(`${API}/insights/weekly`, () => HttpResponse.json(null)),
   );
 }
 
 describe("overview", () => {
+  it("shows the latest week in a paragraph, with who wrote it, once it is written", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/insights/weekly`, () =>
+        HttpResponse.json({
+          industry: "alpha_ops",
+          week_from: "2026-12-07",
+          week_to: "2026-12-13",
+          text: "Alpha ops made ₹37,565 of net return in the week.",
+          written_by: "model",
+          model: "vendor/writer:free",
+          note: null,
+        }),
+      ),
+    );
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    const week = await screen.findByRole("region", { name: "The week of 7 to 13 December 2026" });
+    expect(
+      within(week).getByText("Alpha ops made ₹37,565 of net return in the week."),
+    ).toBeInTheDocument();
+    expect(
+      within(week).getByText(
+        "Written by vendor/writer:free from the API’s figures; every number in it was checked against them.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no weekly paragraph before one is written", async () => {
+    serve();
+    renderApp("/?industry=alpha_ops&period=2026-11");
+    await screen.findByRole("region", { name: "November statement" });
+    expect(screen.queryByRole("region", { name: /^The week of/ })).toBeNull();
+  });
+
   it("reads the statement down to net return, with ROI leading the stat row", async () => {
     serve();
     renderApp("/?industry=alpha_ops&period=2026-11");

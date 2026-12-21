@@ -15,6 +15,7 @@ import {
   useOutcomes,
   useSummary,
   useTimeseries,
+  useWeekly,
 } from "../api/queries";
 import { Chart } from "../components/Chart";
 import { Seg } from "../components/controls";
@@ -113,10 +114,31 @@ function Overview({
         {g.live && <LiveStrip />}
         <StatementPanel month={month} before={before} />
         <FixesPanel month={month} />
+        <WeeklyPanel />
         <TrendPanel month={month} key={params.get("bucket") ?? "day"} />
         <OutcomesPanel month={month} />
       </div>
     </main>
+  );
+}
+
+/** The latest complete week in a paragraph (make summarise-week): written by a free model
+ * from the API's figures, every number checked, or the figures' own template. Shown only
+ * once it has been written. */
+function WeeklyPanel() {
+  const g = useGlobal();
+  const weekly = useWeekly(g.industry);
+  const w = weekly.data;
+  if (!w) return null;
+  const week = rangeLabel(w.week_from, w.week_to, g.money.locale);
+  const by =
+    w.written_by === "model" && w.model
+      ? `Written by ${w.model} from the API’s figures; every number in it was checked against them.`
+      : `Written from the API’s figures by a template${w.note ? `: ${w.note}` : ""}.`;
+  return (
+    <Panel id="weekly" title={`The week of ${week}`} note={by} className="span-12">
+      <p className="prose">{w.text}</p>
+    </Panel>
   );
 }
 

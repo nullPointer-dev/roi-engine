@@ -127,6 +127,14 @@ export function useReview(params: Params) {
   });
 }
 
+export function useWeekly(industry: string | undefined) {
+  return useQuery({
+    queryKey: ["weekly", industry],
+    queryFn: ({ signal }) => get<S["WeeklyOut"] | null>("/insights/weekly", { industry }, signal),
+    enabled: Boolean(industry),
+  });
+}
+
 export function useInsights(params: Params) {
   return useQuery({
     queryKey: ["insights", params],
