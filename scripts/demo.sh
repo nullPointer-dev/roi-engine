@@ -4,8 +4,9 @@
 # the key from .env at run time (live judging), the seeded data and the judge cache, the
 # demo clock, and Live mode at LIVE_RATE (0.3 a second per industry by default), stopping
 # 15 s after the last viewer leaves (LIVE_LINGER): a simulator left running keeps making
-# band items, and each costs a judge request. OpenRouter's /key runs about 6 requests
-# behind (21 Dec), so the API takes 6 off its count (JUDGE_KEY_LAG) and the reserve holds.
+# band items, and each costs a judge request. OpenRouter's /key can run a few requests
+# behind right after a batch run (6 on 21 Dec, caught up within the hour): set
+# JUDGE_KEY_LAG to take that many off its count, so the reserve holds.
 #
 #   scripts/demo.sh up         start it; snapshot the freshly seeded data when there is no
 #                              snapshot, or when it was built from other files
@@ -34,7 +35,7 @@ wait_api() {
 
 case "${1:-up}" in
   up)
-    LIVE_RATE="${LIVE_RATE:-0.3}" LIVE_LINGER="${LIVE_LINGER:-15}" JUDGE_KEY_LAG="${JUDGE_KEY_LAG:-6}" docker compose up --build -d
+    LIVE_RATE="${LIVE_RATE:-0.3}" LIVE_LINGER="${LIVE_LINGER:-15}" JUDGE_KEY_LAG="${JUDGE_KEY_LAG:-0}" docker compose up --build -d
     wait_api
     if why=$(current); then
       echo "snapshot: current"
@@ -67,7 +68,7 @@ case "${1:-up}" in
     docker compose exec -T db pg_restore -U roi -d roi --clean --if-exists --single-transaction < "$SNAP"
     docker compose exec -T db psql -q -U roi -d roi -c "TRUNCATE judge_verdicts"
     docker compose exec -T db pg_restore -U roi -d roi --data-only < data/verdicts.dump
-    LIVE_RATE="${LIVE_RATE:-0.3}" LIVE_LINGER="${LIVE_LINGER:-15}" JUDGE_KEY_LAG="${JUDGE_KEY_LAG:-6}" docker compose up -d api >/dev/null
+    LIVE_RATE="${LIVE_RATE:-0.3}" LIVE_LINGER="${LIVE_LINGER:-15}" JUDGE_KEY_LAG="${JUDGE_KEY_LAG:-0}" docker compose up -d api >/dev/null
     wait_api
     echo "restored $SNAP"
     ;;

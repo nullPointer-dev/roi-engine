@@ -73,6 +73,8 @@ def requests_left(s: dict[str, Any]) -> str:
             f" (OpenRouter's /key says {s.get('key_remaining')}, an overestimate: it runs about "
             f"{s['key_lag']} behind)"
         )
+    else:
+        out += " at most (OpenRouter's /key can run a few requests behind after a batch run)"
     return f"{out}; live judging stops at {s['reserve']} left"
 
 

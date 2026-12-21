@@ -27,5 +27,6 @@ def test_the_requests_left_read_the_key_count_as_an_overestimate():
         "live judging stops at 3 left"
     )
     assert requests_left({"remaining": 5, "key_lag": 0, "reserve": 3}) == (
-        "about 5; live judging stops at 3 left"
+        "about 5 at most (OpenRouter's /key can run a few requests behind after a batch run); "
+        "live judging stops at 3 left"
     )
