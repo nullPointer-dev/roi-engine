@@ -74,6 +74,8 @@ log = logging.getLogger("roi_api.judge_live")
 
 TxnKey = tuple[str, str]
 
+UNREACHABLE = "can't reach OpenRouter to read today's allowance"
+
 MAX_ATTEMPTS = 2
 """Automatic attempts per item; after that it waits for a person."""
 BACKOFF_FIRST = 60.0
@@ -143,7 +145,9 @@ class LiveJudge:
         self._lock = threading.Lock()
         self._ask = threading.Lock()  # one request at a time, for the budget's sake
         self._sent: deque[float] = deque()
-        self._allowance: tuple[float, Allowance] | None = None
+        self._allowance: tuple[float, Allowance | None] | None = None
+        self._unread: LLMError | None = None
+        """The last read of /key failed (cached with it for the TTL)."""
         self._since_read = 0
         self._failed: deque[float] = deque()
         self._backoff = 0.0
@@ -203,11 +207,24 @@ class LiveJudge:
     # ------------------------------------------------------------------ budget
 
     def _remaining(self) -> Allowance:
+        """The day's free requests left: read from /key at most once per TTL, counted
+        down per request sent since. A failed read is cached for the TTL too (raised
+        again without a new attempt), so a network outage costs one slow read a minute,
+        not one per page, and is logged once."""
         now = self.clock()
         if self._allowance is None or now - self._allowance[0] > self.allowance_ttl:
-            self._allowance = (now, allowance(self.client))
+            try:
+                self._allowance = (now, allowance(self.client))
+                self._unread = None
+            except LLMError as err:
+                self._allowance = (now, None)
+                self._unread = err
+                log.warning("live judge: %s (%s)", UNREACHABLE, err.status or "no answer")
             self._since_read = 0
+        if self._unread is not None:
+            raise self._unread
         a = self._allowance[1]
+        assert a is not None
         if a.remaining is None:
             return a
         return Allowance(a.limit, a.used, a.remaining - self._since_read)
@@ -235,8 +252,8 @@ class LiveJudge:
             return False
         try:
             a = self._remaining()
-        except LLMError as err:
-            self.stopped = f"could not read the day's allowance ({err.status})"
+        except LLMError:
+            self.stopped = UNREACHABLE
             return False
         if a.remaining is not None and a.remaining <= self.reserve:
             self.stopped = f"only {a.remaining} free requests left today (reserve {self.reserve})"
@@ -245,10 +262,11 @@ class LiveJudge:
         return True
 
     def status(self) -> Status:
+        unread = False
         try:
             a = self._remaining()
         except LLMError:
-            a = Allowance(None, None, None)
+            a, unread = Allowance(None, None, None), True
         now = self.clock()
         return Status(
             live=True,
@@ -261,9 +279,10 @@ class LiveJudge:
             sent_last_hour=sum(1 for t in self._sent if now - t <= 3600),
             failed_last_hour=sum(1 for t in self._failed if now - t <= 3600),
             pending=len(self._pending) + len(self._inbox),
-            # paused at the reserve or the cap even before it next tries to ask
-            stopped=self._why_stopped(now) or self._ask_blocked(now, a),
-            ask_blocked=self._ask_blocked(now, a),
+            # paused at the reserve or the cap even before it next tries to ask; and
+            # when today's allowance cannot be read, nothing may be asked
+            stopped=UNREACHABLE if unread else self._why_stopped(now) or self._ask_blocked(now, a),
+            ask_blocked=UNREACHABLE if unread else self._ask_blocked(now, a),
         )
 
     def _ask_blocked(self, now: float, a: Allowance) -> str | None:

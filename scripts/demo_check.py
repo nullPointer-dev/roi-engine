@@ -122,6 +122,11 @@ def main() -> int:
     )
     if not s["live"]:
         problems.append("live judging is off: is OPENROUTER_API_KEY in .env?")
+    if (s.get("stopped") or "").startswith("can't reach OpenRouter"):
+        problems.append(
+            "the API can't reach OpenRouter to read today's allowance: Ask now is blocked "
+            "(docker compose restart api, then check its network)"
+        )
     for p in problems:
         print(f"check: {p}")
     return 1 if problems else 0

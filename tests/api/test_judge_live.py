@@ -528,3 +528,42 @@ def test_a_rule_that_decides_alone_is_the_whole_trail(client: TestClient):
         None,
         None,
     )
+
+
+class NoNetwork(FakeClient):
+    """OpenRouter cannot be reached: /key fails like a DNS error."""
+
+    def __init__(self) -> None:
+        super().__init__(["echo"])
+        self.reads = 0
+
+    def get(self, path: str):
+        self.reads += 1
+        raise LLMError(0, "no answer from the judge: Temporary failure in name resolution")
+
+
+def test_an_unreadable_allowance_is_cached_said_and_blocks_asking(
+    client: TestClient, setup, caplog
+):
+    make, _ = setup
+    clock = Clock()
+    offline = NoNetwork()
+    worker = make(offline, clock=clock, today=lambda: clock.day)
+    client.post("/transactions/batch", json=events(1))
+    with caplog.at_level(logging.WARNING):
+        first = client.get("/judge/status").json()
+        second = client.get("/judge/status").json()
+    assert offline.reads == 1  # one slow read per minute, not one per page
+    for s in (first, second):
+        assert s["remaining"] is None
+        assert (
+            s["stopped"] == s["ask_blocked"] == "can't reach OpenRouter to read today's allowance"
+        )
+    assert caplog.text.count("can't reach OpenRouter") == 1  # logged once per minute
+    out = client.post("/transactions/j0/judge").json()  # Ask now: blocked, nothing sent
+    assert out["status"] == "waiting" and "can't reach OpenRouter" in out["detail"]
+    worker.flush()
+    assert offline.bodies == [] and offline.reads == 1
+    clock.now += 61  # after the minute it is read again
+    client.get("/judge/status")
+    assert offline.reads == 2

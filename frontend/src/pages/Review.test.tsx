@@ -53,6 +53,22 @@ describe("review", () => {
     ).toBeInTheDocument();
   });
 
+  it("says when the API can't read today's allowance", async () => {
+    serve([], mlMetrics(), {
+      remaining: null,
+      limit: null,
+      used: null,
+      stopped: "can't reach OpenRouter to read today's allowance",
+      ask_blocked: "can't reach OpenRouter to read today's allowance",
+    });
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    const line = await screen.findByLabelText("The judge's budget");
+    expect(line).toHaveTextContent(
+      /^Live judging has paused: can't reach OpenRouter to read today's allowance; new band items wait/,
+    );
+    expect(line).not.toHaveTextContent(/requests left today/);
+  });
+
   it("says when live judging backs off after failures, and that failures count", async () => {
     serve([], mlMetrics(), {
       failed_last_hour: 2,
