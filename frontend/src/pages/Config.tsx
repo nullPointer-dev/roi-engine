@@ -1,266 +1,1043 @@
 /**
- * Config (design/Coral-Config.dc.html): what the live version defines, its history with
- * rollback, the YAML diff, a value or penalty slider with its impact, and a new
- * industry from YAML. Every change is a new version; nothing is edited in place.
+ * Config (design/Coral-Config-v2.dc.html): one picture of an industry's config. How a
+ * transaction ends, what each ending is worth and what serving it costs, then the
+ * period's sum (worth less cost is net). Clicking a price opens a dark draft bar that
+ * re-prices the period at once (count x change) and can check it against a full
+ * re-score, publish it, or discard it. Under it, the versions as a timeline, each with
+ * its own summary, its price changes and, on request, its YAML diff.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router";
 
 import { ApiError, post, type S } from "../api/client";
 import { useDiff, useSummary, useValueRules, useVersion, useVersions } from "../api/queries";
-import { Seg, SelectField } from "../components/controls";
-import { Settled, Tag } from "../components/marks";
+import { Seg } from "../components/controls";
 import { NewIndustry } from "../components/NewIndustry";
 import { PageHead } from "../components/PageHead";
-import { Panel } from "../components/Panel";
 import { Region, SkeletonBlock, SkeletonRows } from "../components/states";
-import { editValue, fastPath, parseDiff } from "../lib/config";
-import { monthLabel, monthName } from "../lib/dates";
-import { count, money, NO_SCALE, percent, scaleFor } from "../lib/format";
+import { changeWords, driverRows, libWords, listWords } from "../lib/anatomy";
+import { editValues, fastPathMany, parseDiff } from "../lib/config";
+import { dayLabel, monthName } from "../lib/dates";
+import { count, money, NO_SCALE, percent, scaleFor, type Money } from "../lib/format";
 import { useGlobal } from "../lib/global";
-import { describeValueRule, humanise, inline, label } from "../lib/labels";
+import { inline, label, outcomeMark } from "../lib/labels";
+import { priceBoard, sliderRange, type Chip, type Draft } from "../lib/prices";
+import { countWords, describeRule, type Rule } from "../lib/rules";
+
+type Resolved = {
+  classification?: {
+    rules?: Rule[];
+    fallback?: { outcome: string; status?: string | null } | null;
+    ml?: { judge?: unknown } | null;
+  };
+};
+
+const price = (v: number, m: Money) =>
+  money(v, m, { scale: NO_SCALE, sign: true, compact: Number.isInteger(v) });
+
+function shortMonth(period: string | null, locale: string): string {
+  if (!period) return "the period";
+  return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(
+    new Date(`${period}-01T00:00:00Z`),
+  );
+}
+
+function shortDay(day: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
+type Done = { text: string; back: number | null };
 
 export function ConfigPage() {
+  // a new industry starts with nothing drafted
   const g = useGlobal();
-  const versions = useVersions(g.industry);
-  const list = versions.data ?? [];
-  const live = list.find((v) => v.live)?.version ?? g.config.live_version ?? null;
-  const draft = list.find((v) => v.status === "draft" && live != null && v.version > live);
-  const previous = list
-    .filter((v) => v.status === "published" && live != null && v.version < live)
-    .map((v) => v.version)
-    .sort((a, b) => b - a)[0];
-  // ?diff=N shows what version N changed against the version before it; otherwise the
-  // draft against live, or live against the version before
+  return <ConfigBody key={g.industry} />;
+}
+
+function ConfigBody() {
+  const g = useGlobal();
+  const m = g.money;
+  const client = useQueryClient();
   const [params, setParams] = useSearchParams();
+  const versions = useVersions(g.industry);
+  const list = useMemo(
+    () => [...(versions.data ?? [])].sort((a, b) => a.version - b.version),
+    [versions.data],
+  );
+  const live = list.find((v) => v.live)?.version ?? g.config.live_version ?? null;
+  const liveDetail = useVersion(g.industry, live);
+  const rules = useValueRules(g.industry, g.scope());
+  const summary = useSummary(g.scope());
+  const month = g.period ? monthName(g.period, m.locale) : "the period";
+
+  // the draft: rule id -> new constant; the price whose bar is open
+  const [draft, setDraft] = useState<Draft>({});
+  const [sel, setSel] = useState<string | null>(null);
+  const [checked, setChecked] = useState<{ net: number } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [draftPicked, setDraftPicked] = useState(false);
+  const [yamlOpen, setYamlOpen] = useState(params.has("diff"));
+  const [yamlStart, setYamlStart] = useState<"diff" | "file">("diff");
+  const versionsRef = useRef<HTMLElement | null>(null);
+
+  const next = g.config.latest_version + 1;
+  const board = useMemo(
+    () =>
+      priceBoard(rules.data ?? [], g.config.transaction_types, g.config.outcomes, g.labels, draft),
+    [rules.data, g.config.transaction_types, g.config.outcomes, g.labels, draft],
+  );
+  const changed = board.chips.filter((c) => c.changed && c.value != null && c.live != null);
+  const t = summary.data?.total;
+  const after = t
+    ? fastPathMany(
+        t,
+        changed.map((c) => ({ count: c.rule.count, value: c.live ?? 0, to: c.value ?? 0 })),
+      )
+    : null;
+  const changeText = changed.map(
+    (c) => `${c.short} ${price(c.live ?? 0, m)} → ${price(c.value ?? 0, m)}`,
+  );
+
   const asked = Number(params.get("diff"));
-  const before = (n: number) =>
-    list
-      .map((v) => v.version)
-      .filter((v) => v < n)
-      .sort((x, y) => y - x)[0];
-  const chosen = list.some((v) => v.version === asked) && before(asked) != null ? asked : null;
-  const [a, b] =
-    chosen != null
-      ? [before(chosen) ?? null, chosen]
-      : draft
-        ? [live, draft.version]
-        : [previous ?? null, live];
-  const showChanges = (n: number) =>
+  const selected =
+    draftPicked && changed.length ? null : list.some((v) => v.version === asked) ? asked : live;
+  const select = (n: number) => {
+    setDraftPicked(false);
     setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set("diff", String(n));
-      return next;
+      const p = new URLSearchParams(prev);
+      p.set("diff", String(n));
+      return p;
     });
+  };
+
+  const pick = (id: string) => {
+    setSel(id);
+    setDone(null);
+    setMessage(null);
+  };
+  const setValue = (c: Chip, v: number) => {
+    setDraft((d) => {
+      const out = { ...d };
+      if (v === c.live) delete out[c.id];
+      else out[c.id] = v;
+      return out;
+    });
+    setChecked(null);
+    setMessage(null);
+  };
+  const discard = () => {
+    setDraft({});
+    setSel(null);
+    setChecked(null);
+    setMessage(null);
+    setDraftPicked(false);
+  };
+
+  const draftYaml = () =>
+    liveDetail.data
+      ? editValues(
+          liveDetail.data.yaml,
+          Object.fromEntries(changed.map((c) => [c.id, c.value ?? 0])),
+          next,
+        )
+      : null;
+
+  const check = async () => {
+    const yaml = draftYaml();
+    if (!yaml) {
+      setMessage("One of these prices is not written on one line, so change it in the YAML.");
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const impact = await post<S["ImpactOut"]>(
+        `/configs/${encodeURIComponent(g.industry)}/preview`,
+        { yaml, ...(g.range ?? {}) },
+      );
+      setChecked({ net: impact.draft.net });
+    } catch (e) {
+      setMessage(e instanceof ApiError ? [e.message, ...e.problems].join(" ") : "the check failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const publish = async () => {
+    const yaml = draftYaml();
+    if (!yaml) {
+      setMessage("One of these prices is not written on one line, so change it in the YAML.");
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    const note = changeText.join(", ");
+    try {
+      const saved = await post<S["VersionInfo"]>("/configs", {
+        name: g.industry,
+        yaml,
+        change_note: note,
+      });
+      const out = await post<S["VersionInfo"]>(
+        `/configs/${encodeURIComponent(g.industry)}/publish`,
+        { version: saved.version, change_note: note, rescore: true },
+      );
+      // the page's figures are refetched first, so the callout never sits over stale ones
+      await client.invalidateQueries();
+      setDone({
+        text: `Published as v${out.version}: ${note}. ${count(out.rescored ?? 0, m.locale)} transactions re-scored.`,
+        back: live,
+      });
+      setDraft({});
+      setSel(null);
+      setChecked(null);
+      setDraftPicked(false);
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : "the publish failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rollback = async (to: number) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const out = await post<S["VersionInfo"]>(
+        `/configs/${encodeURIComponent(g.industry)}/rollback`,
+        { rescore: true, change_note: `Rolled back to v${to}` },
+        { to },
+      );
+      await client.invalidateQueries();
+      setDone({
+        text: `v${to} is live again, as v${out.version}. ${count(out.rescored ?? 0, m.locale)} transactions re-scored; nothing in the history was changed.`,
+        back: null,
+      });
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : "the rollback failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const viewYaml = () => {
+    if (live != null) select(live);
+    setYamlStart("file");
+    setYamlOpen(true);
+    const el = versionsRef.current;
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
+  };
+
+  const chosen = sel ? board.chips.find((c) => c.id === sel) : undefined;
 
   return (
     <main className="page">
       <PageHead
         title="Config"
-        sub={`Add an industry, or change its transaction types, outcomes, cost drivers and penalties, without touching code. See what a change does to ${g.period ? monthName(g.period, g.money.locale) : "the data"} before you publish it.`}
-        tools={<NewIndustry />}
+        sub={`Each industry runs on one versioned YAML file: how a transaction ends, what each ending is worth, and what serving it costs. Change a price, watch ${month} move, then publish. No code.`}
+        tools={
+          <button className="btn" type="button" onClick={viewYaml} disabled={live == null}>
+            View the YAML
+          </button>
+        }
       />
-      <div className="grid">
-        <VersionsPanel query={versions} live={live} onShow={showChanges} shown={b ?? null} />
-        <DiffPanel a={a ?? null} b={b ?? null} />
-        <ImpactPanel live={live} />
-      </div>
+      <IndustryRail />
+      <section className="panel" aria-labelledby="anat-h">
+        <Region query={liveDetail} what="The live config" skeleton={<SkeletonBlock lines={10} />}>
+          {(d) => (
+            <>
+              <div className="panel__head">
+                <div>
+                  <h2 id="anat-h">{g.config.label}</h2>
+                  <p className="anat__meta">
+                    <span className="live">v{d.version} live</span>
+                    {d.effective_from && (
+                      <span>applies from {dayLabel(d.effective_from, m.locale)}</span>
+                    )}
+                    <span>prices in {m.currency}</span>
+                    {d.hash && <span className="fig">sha {d.hash.slice(0, 7)}</span>}
+                    {d.lineage.length > 1 && (
+                      <span>built on {listWords(d.lineage.slice(0, -1).map(libWords))}</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="anat__cols">
+                <Endings resolved={(d.resolved ?? {}) as Resolved} />
+                <svg
+                  className="anat__arrow"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M5 12h14m0 0l-5-5m5 5l-5 5"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <div className="anat__col">
+                  <h3 className="anat__h">
+                    <span className="anat__n">2</span>What each ending is worth{" "}
+                    <small>values and penalties</small>
+                  </h3>
+                  <p className="anat__sub">
+                    Click any price to try a change. Bars show what it added up to in {month}.
+                  </p>
+                  <Region
+                    query={rules}
+                    what="Values and penalties"
+                    skeleton={<SkeletonBlock lines={8} />}
+                  >
+                    {() => <Prices board={board} sel={sel} onPick={pick} />}
+                  </Region>
+                </div>
+                <svg
+                  className="anat__arrow anat__arrow--minus"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M6 12h12"
+                    stroke="currentColor"
+                    strokeWidth="2.25"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <Drivers detail={d} />
+              </div>
+            </>
+          )}
+        </Region>
+
+        {t && (
+          <div className="eq" aria-label={`${month} with v${live ?? ""}`}>
+            <Sum t={t} m={m} month={month} />
+          </div>
+        )}
+
+        {done && !chosen && (
+          <div className="done" role="status">
+            <span>{done.text}</span>
+            {done.back != null ? (
+              <button
+                className="btn"
+                type="button"
+                disabled={busy}
+                onClick={() => void rollback(done.back as number)}
+              >
+                Roll back to v{done.back}
+              </button>
+            ) : (
+              <button className="btn" type="button" onClick={() => setDone(null)}>
+                Close
+              </button>
+            )}
+          </div>
+        )}
+
+        {chosen && t && after && (
+          <div className="whatif" role="region" aria-label={chosen.name}>
+            <div>
+              <p className="whatif__k">Draft v{next}, not saved</p>
+              <p className="whatif__name">{chosen.name}</p>
+              <p className="whatif__val">
+                <b>{chosen.value != null ? price(chosen.value, m) : chosen.formula}</b>
+                {chosen.changed && chosen.live != null && <s>live {price(chosen.live, m)}</s>}
+              </p>
+              <Slider chip={chosen} m={m} onChange={setValue} onEscape={() => setSel(null)} />
+            </div>
+            <div className="impact">
+              <p className="whatif__k">
+                {month}, all {count(t.count, m.locale)} transactions
+              </p>
+              <Impact t={t} after={after} m={m} />
+              <p className="impact__note">
+                {changed.length === 0
+                  ? `Move the slider to see what it does to ${month}.`
+                  : `Net return ${money(after.delta, m, { sign: true, scale: scaleFor([after.delta], m.locale, 1000) })}, ROI ${percent(t.roi, m.locale)} → ${percent(after.roi, m.locale)}. ${count(after.repriced, m.locale)} transactions re-priced; what was spent does not change.`}
+                {checked && Math.abs(checked.net - after.net) >= 0.5
+                  ? ` A full re-score gives net return ${money(checked.net, m)}.`
+                  : ""}
+              </p>
+              {message && (
+                <p className="impact__note" role="alert">
+                  {message}
+                </p>
+              )}
+            </div>
+            <div className="whatif__act">
+              {changed.length ? (
+                <>
+                  <button
+                    className="btn"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void publish()}
+                  >
+                    Publish as v{next}
+                  </button>
+                  <button
+                    className="btn btn--ghost"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void check()}
+                  >
+                    {checked && Math.abs(checked.net - after.net) < 0.5
+                      ? "Checked: it matches"
+                      : "Check every transaction"}
+                  </button>
+                  <button className="btn btn--ghost" type="button" onClick={discard}>
+                    Discard
+                  </button>
+                </>
+              ) : (
+                <button className="btn btn--ghost" type="button" onClick={() => setSel(null)}>
+                  Close
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {message && !chosen && (
+          <p className="callout" role="alert">
+            {message}
+          </p>
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="ver-h" ref={versionsRef}>
+        <Region query={versions} what="Versions" skeleton={<SkeletonBlock lines={4} />}>
+          {() => (
+            <Versions
+              list={list}
+              live={live}
+              selected={selected}
+              onSelect={select}
+              draftChanges={changeText}
+              draftVersion={next}
+              draftPicked={draftPicked && changed.length > 0}
+              onPickDraft={() => setDraftPicked(true)}
+              yamlOpen={yamlOpen}
+              yamlStart={yamlStart}
+              onToggleYaml={() => {
+                setYamlStart("diff");
+                setYamlOpen((o) => !o);
+              }}
+              onRollback={(n) => void rollback(n)}
+              busy={busy}
+            />
+          )}
+        </Region>
+      </section>
     </main>
   );
 }
 
-function VersionsPanel({
-  query,
-  live,
-  onShow,
-  shown,
-}: {
-  query: ReturnType<typeof useVersions>;
-  live: number | null;
-  onShow: (version: number) => void;
-  shown: number | null;
-}) {
+function IndustryRail() {
   const g = useGlobal();
-  const detail = useVersion(g.industry, live);
-  const client = useQueryClient();
-  const [confirm, setConfirm] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const resolved = (detail.data?.resolved ?? {}) as {
-    cost_drivers?: { name: string; label?: string | null }[];
-    value_rules?: S["ValueRuleOut"][];
-  };
-  const custom = g.config.outcomes.filter((o) => o.custom).length;
-
-  const rollback = async (to: number) => {
-    setError(null);
-    try {
-      await post(
-        `/configs/${encodeURIComponent(g.industry)}/rollback`,
-        {
-          rescore: true,
-          change_note: `Rolled back to v${to}`,
-        },
-        { to },
-      );
-      setConfirm(null);
-      await client.invalidateQueries();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "the rollback failed");
-    }
-  };
-
-  const defines: { name: string; n: number; items: string[] }[] = [
-    {
-      name: "Transaction types",
-      n: g.config.counts.transaction_types ?? 0,
-      items: g.config.transaction_types.map((t) => label(t, g.labels)),
-    },
-    {
-      name: custom ? `Outcome categories, ${custom} custom` : "Outcome categories",
-      n: g.config.counts.outcome_categories ?? 0,
-      items: g.config.outcomes.map((o) =>
-        o.custom
-          ? `${label(o.label, g.labels)} (${inline(label(o.outcome, g.labels))})`
-          : label(o.label, g.labels),
-      ),
-    },
-    {
-      name: "Cost drivers",
-      n: g.config.counts.cost_drivers ?? 0,
-      items: (resolved.cost_drivers ?? []).map((d) => d.label ?? humanise(d.name)),
-    },
-    {
-      name: "Values and penalties",
-      n: g.config.counts.value_rules ?? 0,
-      items: (resolved.value_rules ?? []).map(
-        (v) =>
-          `${describeValueRule(v, g.labels)}: ${typeof v.value === "number" ? money(v.value, g.money, { scale: NO_SCALE, sign: true }) : v.value}`,
-      ),
-    },
-  ];
-
+  const [, setParams] = useSearchParams();
+  const n = g.industries.length;
+  const go = (industry: string) =>
+    setParams((prev) => {
+      // as the top-bar select does: a new industry drops the page's own filters,
+      // keeping the period and Live mode
+      const p = new URLSearchParams();
+      p.set("industry", industry);
+      const period = prev.get("period");
+      if (period) p.set("period", period);
+      if (prev.get("live") === "1") p.set("live", "1");
+      return p;
+    });
   return (
-    <Panel id="versions" className="span-3" title={`${g.config.label} config`}>
-      <div className="defines">
-        <h3>What live v{live} defines</h3>
-        {defines.map((d) => (
-          <details key={d.name}>
-            <summary className="kv">
-              <span>{d.name}</span>
-              <span className="fig">{count(d.n, g.money.locale)}</span>
-            </summary>
-            <ul className="rlist">
-              {d.items.map((i) => (
-                <li key={i} className="note">
-                  {i}
-                </li>
-              ))}
-            </ul>
-          </details>
-        ))}
-      </div>
-      <h3 className="defines__h">Versions</h3>
-      {error && (
-        <p className="callout" role="alert">
-          {error}
-        </p>
-      )}
-      <Region query={query} what="Versions" skeleton={<SkeletonBlock lines={6} />}>
-        {(vs) => (
-          <ol className="rlist">
-            {[...vs]
-              .sort((x, y) => y.version - x.version)
-              .map((v) => (
-                <li key={v.version}>
-                  <div className="row">
-                    <span className={v.live ? "current fig" : "fig"}>v{v.version}</span>
-                    {v.live ? (
-                      <Settled>Live</Settled>
-                    ) : v.status === "draft" ? (
-                      <Tag>Draft</Tag>
-                    ) : (
-                      v.effective_from && (
-                        <span className="note">
-                          {monthLabel(v.effective_from.slice(0, 7), g.money.locale)}
-                        </span>
-                      )
-                    )}
-                  </div>
-                  <span className="note">
-                    {v.change_note ?? "No change note"}
-                    {v.rolled_back_from ? `, a rollback to v${v.rolled_back_from}` : ""}
-                  </span>
-                  {v.version > 1 && v.version !== shown && (
-                    <div>
-                      <button className="rowbtn" type="button" onClick={() => onShow(v.version)}>
-                        Show what v{v.version} changed
-                      </button>
-                    </div>
-                  )}
-                  {!v.live && v.status === "published" && live != null && (
-                    <div>
-                      {confirm === v.version ? (
-                        <button
-                          className="btn"
-                          type="button"
-                          onClick={() => void rollback(v.version)}
-                        >
-                          Confirm: publish v{v.version} again
-                        </button>
-                      ) : (
-                        <button
-                          className="rowbtn"
-                          type="button"
-                          onClick={() => setConfirm(v.version)}
-                        >
-                          Roll back to v{v.version}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </li>
-              ))}
-          </ol>
-        )}
-      </Region>
-      <p className="note">
-        Every result keeps the version that scored it, and a rollback publishes an old version again
-        as a new one, so history never changes quietly.
+    <div className="inds">
+      <p className="inds__label">
+        One engine, {n < 10 ? countWords(n).toLowerCase() : n} {n === 1 ? "industry" : "industries"}
+        . Each one is its own file.
       </p>
-    </Panel>
+      <div className="inds__row" role="group" aria-label="Industries">
+        {g.industries.map((c) => (
+          <button
+            key={c.industry}
+            className="ind"
+            type="button"
+            aria-pressed={c.industry === g.industry}
+            onClick={() => go(c.industry)}
+          >
+            {c.label}
+            {c.live_version != null && (
+              <>
+                {" "}
+                <span className="fig">v{c.live_version}</span>
+              </>
+            )}
+          </button>
+        ))}
+        <NewIndustry
+          trigger={
+            <button className="ind ind--add" type="button">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path
+                  d="M6 1.5v9M1.5 6h9"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+              New industry from YAML
+            </button>
+          }
+        />
+      </div>
+    </div>
   );
 }
 
-function DiffPanel({ a, b }: { a: number | null; b: number | null }) {
+function Endings({ resolved }: { resolved: Resolved }) {
   const g = useGlobal();
-  const [view, setView] = useState<"diff" | "file">("diff");
+  const rules = resolved.classification?.rules ?? [];
+  const fallback = resolved.classification?.fallback;
+  const canonical = Object.fromEntries(
+    g.config.outcomes.filter((o) => o.custom).map((o) => [o.label, o.outcome]),
+  );
+  const judge = Boolean(resolved.classification?.ml?.judge);
+  return (
+    <div className="anat__col">
+      <h3 className="anat__h">
+        <span className="anat__n">1</span>How it ends <small>outcome categories</small>
+      </h3>
+      <p className="anat__sub">
+        {countWords(rules.length)} {rules.length === 1 ? "rule" : "rules"}, checked in order. The
+        first that matches sets the outcome.
+      </p>
+      <ol className="rules" aria-label="Classification rules, in order">
+        {rules.map((r, i) => {
+          const w = describeRule(r, g.labels, canonical, judge);
+          return (
+            <li className="rule" key={r.id ?? i}>
+              <span className="rule__k">{i + 1}</span>
+              <span className="rule__b">
+                <span className="rule__w">{w.when}</span>
+                <span className="rule__o">
+                  <span className={`sw ${outcomeMark(w.outcome)}`} />
+                  {label(w.outcome, g.labels)}
+                  {w.custom && <small>{w.custom}</small>}
+                  {w.detail && <small>{w.detail}</small>}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {fallback && (
+        <p className="anat__foot">
+          Nothing matched: {inline(label(fallback.outcome, g.labels))}
+          {fallback.status === "needs_review" ? ", sent to Review." : "."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PriceChip({
+  c,
+  sel,
+  onPick,
+  withLabel = false,
+}: {
+  c: Chip;
+  sel: string | null;
+  onPick: (id: string) => void;
+  withLabel?: boolean;
+}) {
+  const g = useGlobal();
+  const m = g.money;
+  const mon = shortMonth(g.period, m.locale);
+  const shown = c.value != null ? price(c.value, m) : (c.formula ?? "");
+  const cls = [
+    "price",
+    c.value != null && c.value < 0 ? "is-pen" : "",
+    c.changed ? "is-draft" : "",
+    c.formula ? "is-formula" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <button
+      className={cls}
+      type="button"
+      aria-pressed={sel === c.id}
+      aria-label={`${c.name}, ${shown}, ${count(c.rule.count, m.locale)} transactions in ${g.period ? monthName(g.period, m.locale) : "the period"}`}
+      onClick={() => onPick(c.id)}
+    >
+      {withLabel && <span className="price__n">{c.short}</span>}
+      <span className="price__v">{shown}</span>
+      {c.changed && c.live != null && <span className="price__was">{price(c.live, m)}</span>}
+      <span className="price__n">
+        {count(c.rule.count, m.locale)} in {mon}
+      </span>
+      <span
+        className="price__bar"
+        style={{ width: `calc((100% - 24px) * ${c.frac.toFixed(4)})` }}
+      />
+    </button>
+  );
+}
+
+function Prices({
+  board,
+  sel,
+  onPick,
+}: {
+  board: ReturnType<typeof priceBoard>;
+  sel: string | null;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <>
+      {board.rows.length > 0 && (
+        <div
+          className="prices"
+          role="group"
+          aria-label="Values for a success, by transaction type"
+          style={{
+            gridTemplateColumns: `minmax(0, 1.05fr) repeat(${board.columns.length}, minmax(0, 1fr))`,
+          }}
+        >
+          <span className="prices__h">By type</span>
+          {board.columns.map((c) => (
+            <span className="prices__h" key={c.outcome}>
+              {c.label}
+            </span>
+          ))}
+          {board.rows.map((r) => (
+            <PriceRow key={r.type} row={r} sel={sel} onPick={onPick} />
+          ))}
+        </div>
+      )}
+      {board.others.length > 0 && (
+        <>
+          <p className="pens__h">
+            {board.rows.length ? "Failures, any type" : "Values and penalties"}
+          </p>
+          <div className="pens" role="group" aria-label="Penalties for a failure, any type">
+            {board.others.map((c) => (
+              <PriceChip key={c.id} c={c} sel={sel} onPick={onPick} withLabel />
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function PriceRow({
+  row,
+  sel,
+  onPick,
+}: {
+  row: ReturnType<typeof priceBoard>["rows"][number];
+  sel: string | null;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <>
+      <span className="prices__t">{row.label}</span>
+      {row.cells.map((c, i) =>
+        c ? (
+          <PriceChip key={c.id} c={c} sel={sel} onPick={onPick} />
+        ) : (
+          <span className="price price--none" key={`none-${i}`}>
+            no price
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
+function Drivers({ detail }: { detail: S["VersionDetail"] }) {
+  const g = useGlobal();
+  const rows = driverRows(
+    (detail.resolved ?? {}) as Parameters<typeof driverRows>[0],
+    g.money,
+    detail.inherited_drivers,
+    g.labels,
+  );
+  return (
+    <div className="anat__col">
+      <h3 className="anat__h">
+        <span className="anat__n">3</span>What serving it costs <small>cost drivers</small>
+      </h3>
+      <p className="anat__sub">
+        Each driver prices one thing a transaction used: infrastructure or people’s time.
+      </p>
+      <ul className="drivers">
+        {rows.map((d) => (
+          <li className="driver" key={d.name}>
+            <span className={`driver__dot drv-${d.kind}`} />
+            <span className="driver__b">
+              <span className="driver__n">
+                {d.label}
+                {d.rate && <span className="driver__r">{d.rate}</span>}
+              </span>
+              <span className="driver__d">
+                {d.detail}
+                {d.inherited && <span className="inh">inherited</span>}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="key">
+        <span>
+          <i className="drv-m" />
+          Measured
+        </span>
+        <span>
+          <i className="drv-a" />
+          Split from a monthly bill
+        </span>
+        <span>
+          <i className="drv-f" />
+          Free
+        </span>
+      </p>
+    </div>
+  );
+}
+
+function Sum({ t, m, month }: { t: S["TotalsOut"]; m: Money; month: string }) {
+  const scale = scaleFor([t.value, t.cost, t.net, t.gains, t.penalties], m.locale, 1000);
+  const f = (v: number) => money(v, m, { scale });
+  return (
+    <>
+      <div className="eq__t">
+        <span>What it was worth</span>
+        <span className="fig">{f(t.value)}</span>
+        <span>
+          {f(t.gains)} earned, {f(Math.abs(t.penalties))} in penalties
+        </span>
+      </div>
+      <span className="eq__op" aria-hidden="true">
+        −
+      </span>
+      <div className="eq__t">
+        <span>What it cost to serve</span>
+        <span className="fig">{f(t.cost)}</span>
+        <span>
+          infra {f(t.infra)}, labour {f(t.labour)}
+        </span>
+      </div>
+      <span className="eq__op" aria-hidden="true">
+        =
+      </span>
+      <div className="eq__t">
+        <span>Net return, {month}</span>
+        <span className="fig">{f(t.net)}</span>
+        <span>ROI {percent(t.roi, m.locale)}</span>
+      </div>
+    </>
+  );
+}
+
+function Slider({
+  chip,
+  m,
+  onChange,
+  onEscape,
+}: {
+  chip: Chip;
+  m: Money;
+  onChange: (c: Chip, v: number) => void;
+  onEscape: () => void;
+}) {
+  if (chip.live == null) {
+    return (
+      <p className="impact__note">
+        This price is a formula, {chip.formula}. Change it in the YAML.
+      </p>
+    );
+  }
+  const range = sliderRange(chip.live);
+  if (!range) return <p className="impact__note">This price is zero. Change it in the YAML.</p>;
+  return (
+    <>
+      <label className="whatif__range">
+        <span className="visually-hidden">{chip.name}</span>
+        <input
+          type="range"
+          min={range.min}
+          max={range.max}
+          step={range.step}
+          value={chip.value ?? chip.live}
+          aria-valuetext={price(chip.value ?? chip.live, m)}
+          onChange={(e) => onChange(chip, Number(e.target.value))}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") onEscape();
+          }}
+        />
+      </label>
+      <p className="whatif__ends" aria-hidden="true">
+        <span>{price(range.min, m)}</span>
+        <span>{price(range.max, m)}</span>
+      </p>
+    </>
+  );
+}
+
+function Impact({ t, after, m }: { t: S["TotalsOut"]; after: { net: number }; m: Money }) {
+  const top = Math.max(Math.abs(t.net), Math.abs(after.net), 1);
+  const scale = scaleFor([t.net, after.net], m.locale, 1000);
+  const w = (v: number) => `${((Math.max(0, v) / top) * 100).toFixed(2)}%`;
+  return (
+    <>
+      <div className="impact__row">
+        <span>Live</span>
+        <span className="impact__bar" style={{ width: w(t.net) }} />
+        <span className="impact__fig">{money(t.net, m, { scale })}</span>
+      </div>
+      <div className="impact__row">
+        <span>With this</span>
+        <span className="impact__bar is-draft" style={{ width: w(after.net) }} />
+        <span className="impact__fig">{money(after.net, m, { scale })}</span>
+      </div>
+    </>
+  );
+}
+
+function Versions({
+  list,
+  live,
+  selected,
+  onSelect,
+  draftChanges,
+  draftVersion,
+  draftPicked,
+  onPickDraft,
+  yamlOpen,
+  yamlStart,
+  onToggleYaml,
+  onRollback,
+  busy,
+}: {
+  list: S["VersionInfo"][];
+  live: number | null;
+  selected: number | null;
+  onSelect: (n: number) => void;
+  draftChanges: string[];
+  draftVersion: number;
+  draftPicked: boolean;
+  onPickDraft: () => void;
+  yamlOpen: boolean;
+  yamlStart: "diff" | "file";
+  onToggleYaml: () => void;
+  onRollback: (n: number) => void;
+  busy: boolean;
+}) {
+  const g = useGlobal();
+  const m = g.money;
+  const symbol =
+    new Intl.NumberFormat(m.locale, { style: "currency", currency: m.currency })
+      .formatToParts(0)
+      .find((p) => p.type === "currency")?.value ?? "";
+  const priced = list.filter((v) => v.price_changes.length > 0).length;
+  const hasDraft = draftChanges.length > 0;
+  const n = list.length + (hasDraft ? 1 : 0);
+  const cur = draftPicked ? null : list.find((v) => v.version === selected);
+  const prev = cur ? list.filter((v) => v.version < cur.version).at(-1) : undefined;
+  return (
+    <>
+      <div className="panel__head">
+        <div>
+          <h2 id="ver-h">Versions</h2>
+          <p className="note">
+            Prices changed in {priced} of {list.length} versions; the rest changed other parts of
+            the file. Each version applies from its date.
+          </p>
+        </div>
+        <p className="tl__key">
+          <span>
+            <span className="tl__dot tl__dot--price" />
+            Prices changed
+          </span>
+          <span>
+            <span className="tl__dot" />
+            Prices unchanged
+          </span>
+        </p>
+      </div>
+      <div
+        className="tl"
+        role="group"
+        aria-label="Versions, oldest first"
+        style={
+          {
+            "--n": n,
+            gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
+          } as CSSProperties
+        }
+      >
+        {list.map((v, i) => {
+          const price = v.price_changes.length > 0;
+          const before = list[i - 1];
+          const day =
+            v.effective_from && v.effective_from !== before?.effective_from
+              ? shortDay(v.effective_from, m.locale)
+              : "\u00a0";
+          return (
+            <button
+              key={v.version}
+              className={[
+                "tlv",
+                price ? "is-price" : "",
+                v.live ? "is-live" : "",
+                v.status === "draft" ? "is-draft" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              type="button"
+              aria-pressed={!draftPicked && v.version === selected}
+              aria-label={`v${v.version}${v.live ? ", live" : ""}${v.status === "draft" ? ", draft" : ""}, ${price ? "prices changed" : "prices unchanged"}`}
+              onClick={() => onSelect(v.version)}
+            >
+              <span className="tlv__dot" aria-hidden="true">
+                {price && v.status !== "draft" ? symbol : ""}
+              </span>
+              <span className="tlv__v">v{v.version}</span>
+              <span className="tlv__d">{v.status === "draft" ? "draft" : day}</span>
+            </button>
+          );
+        })}
+        {hasDraft && (
+          <button
+            className="tlv is-price is-draft"
+            type="button"
+            aria-pressed={draftPicked}
+            aria-label={`v${draftVersion}, draft, prices changed`}
+            onClick={onPickDraft}
+          >
+            <span className="tlv__dot" aria-hidden="true" />
+            <span className="tlv__v">v{draftVersion}</span>
+            <span className="tlv__d">draft</span>
+          </button>
+        )}
+      </div>
+      {draftPicked ? (
+        <div className="ver">
+          <div>
+            <h3 className="ver__h">Draft v{draftVersion}, not published</h3>
+            <p className="ver__t">Not saved yet: publish it from the draft bar above.</p>
+            <ul className="chg">
+              {draftChanges.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : (
+        cur && (
+          <>
+            <div className="ver">
+              <div>
+                <h3 className="ver__h">
+                  v{cur.version}
+                  {cur.live ? ", live" : cur.status === "draft" ? ", a saved draft" : ""}
+                  {cur.effective_from
+                    ? `, applies from ${shortDay(cur.effective_from, m.locale)}`
+                    : ""}
+                </h3>
+                <p className="ver__t">
+                  {cur.rolled_back_from
+                    ? `A rollback: v${cur.rolled_back_from} published again.`
+                    : (cur.summary ?? cur.change_note ?? "")}
+                  {cur.price_changes.length ? "" : " Prices unchanged."}
+                </p>
+                {prev && cur.price_changes.length > 0 && (
+                  <ul className="chg">
+                    {cur.price_changes.map((c) => (
+                      <li key={`${c.kind}-${c.what}`}>{changeWords(c, m, g.labels)}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="tools">
+                <button
+                  className="btn"
+                  type="button"
+                  aria-expanded={yamlOpen}
+                  onClick={onToggleYaml}
+                >
+                  {prev ? "Show the YAML diff" : "Show the YAML"}
+                </button>
+                {cur.version !== live && cur.status === "published" && (
+                  <button
+                    className="btn"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onRollback(cur.version)}
+                  >
+                    Roll back to v{cur.version}
+                  </button>
+                )}
+              </div>
+            </div>
+            {yamlOpen && (
+              <DiffView
+                key={`${cur.version}-${yamlStart}`}
+                a={prev?.version ?? null}
+                b={cur.version}
+                start={yamlStart}
+              />
+            )}
+          </>
+        )
+      )}
+    </>
+  );
+}
+
+function DiffView({ a, b, start }: { a: number | null; b: number | null; start: "diff" | "file" }) {
+  const g = useGlobal();
+  const [view, setView] = useState<"diff" | "file">(start);
   const diff = useDiff(g.industry, a, b);
   const newer = useVersion(g.industry, b);
   const lines = diff.data ? parseDiff(diff.data.text) : [];
   const changed = lines.filter((l) => l.kind === "add").length;
   return (
-    <Panel
-      id="diff"
-      className="span-5"
-      title={a != null && b != null ? `v${a} to v${b}` : "The live version"}
-      note={
-        diff.data
-          ? `configs/${g.industry}/v${b}.yaml, ${count(changed, g.money.locale)} ${changed === 1 ? "line" : "lines"} changed`
-          : undefined
-      }
-      tools={
-        <Seg
-          label="View"
-          options={[
-            { value: "diff", label: "Diff" },
-            { value: "file", label: "Full file" },
-          ]}
-          value={a != null ? view : "file"}
-          onChange={setView}
-        />
-      }
-    >
+    <div className="stack" id="diff">
+      <div className="panel__head">
+        <p className="note">
+          {a != null && diff.data
+            ? `configs/${g.industry}/v${b}.yaml against v${a}, ${count(changed, g.money.locale)} ${changed === 1 ? "line" : "lines"} changed`
+            : `configs/${g.industry}/v${b}.yaml`}
+        </p>
+        {a != null && (
+          <Seg
+            label="View"
+            options={[
+              { value: "diff", label: "Diff" },
+              { value: "file", label: "Full file" },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        )}
+      </div>
       {view === "diff" && a != null ? (
         <Region query={diff} what="The diff" skeleton={<SkeletonRows columns={1} rows={8} />}>
           {() => (
@@ -282,288 +1059,17 @@ function DiffPanel({ a, b }: { a: number | null; b: number | null }) {
         <Region query={newer} what="The file" skeleton={<SkeletonRows columns={1} rows={8} />}>
           {(d) => (
             <div className="code" role="region" aria-label={`v${d.version} in full`}>
-              {d.yaml.split("\n").map((t, i) => (
+              {d.yaml.split("\n").map((line, i) => (
                 <div key={i} className="ln">
                   <b>{i + 1}</b>
                   <i />
-                  <span>{t}</span>
+                  <span>{line}</span>
                 </div>
               ))}
             </div>
           )}
         </Region>
       )}
-      {newer.data && (
-        <p className="note">
-          Schema valid.{" "}
-          {newer.data.lineage.length > 1
-            ? `Inherits ${newer.data.lineage.slice(0, -1).join(" and ")}.`
-            : "Inherits nothing."}
-        </p>
-      )}
-    </Panel>
-  );
-}
-
-function ImpactPanel({ live }: { live: number | null }) {
-  const g = useGlobal();
-  const client = useQueryClient();
-  const month = g.period ? monthName(g.period, g.money.locale) : "the period";
-  const rules = useValueRules(g.industry, g.scope());
-  const summary = useSummary(g.scope());
-  const liveYaml = useVersion(g.industry, live);
-  const movable = (rules.data ?? []).filter((r) => r.constant && r.count > 0);
-  const defaultRule =
-    movable.filter((r) => Number(r.value) < 0).sort((x, y) => y.count - x.count)[0] ?? movable[0];
-  const [ruleId, setRuleId] = useState<string | null>(null);
-  const rule = movable.find((r) => r.id === ruleId) ?? defaultRule;
-  const current = rule ? Number(rule.value) : 0;
-  const [picked, setPicked] = useState<number | null>(null);
-  const value = picked ?? current;
-  const [note, setNote] = useState("");
-  // A checked edit: its YAML and its impact. Nothing is saved until Publish.
-  const [step, setStep] = useState<{ yaml: string; impact: S["ImpactOut"] } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const next = g.config.latest_version + 1;
-  const m = g.money;
-
-  // The slider runs on the amount's size, so for a penalty the smallest sits on the
-  // left and the largest on the right; the sign is put back on every value it gives.
-  const sign = current < 0 ? -1 : 1;
-  const lo = Math.round(Math.abs(current) * 0.5);
-  const hi = Math.round(Math.abs(current) * 2.5);
-  const stepSize = Math.max(1, Math.round(Math.abs(current) / 30));
-
-  const check = async () => {
-    if (!rule || !liveYaml.data) return;
-    const yaml = editValue(liveYaml.data.yaml, rule.id, value, next);
-    if (!yaml) {
-      setMessage(`Rule ${rule.id} is not written on one line, so change it in the YAML instead.`);
-      return;
-    }
-    setBusy(true);
-    setMessage(null);
-    try {
-      // The preview re-scores the edited YAML itself: checking saves no draft, so a
-      // check that is discarded leaves the version list as it was.
-      const impact = await post<S["ImpactOut"]>(
-        `/configs/${encodeURIComponent(g.industry)}/preview`,
-        { yaml, ...(g.range ?? {}) },
-      );
-      setStep({ yaml, impact });
-    } catch (e) {
-      setMessage(e instanceof ApiError ? [e.message, ...e.problems].join(" ") : "the check failed");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const publish = async () => {
-    if (!step || !rule) return;
-    setBusy(true);
-    try {
-      // Only now is the draft saved, then published.
-      const draft = await post<S["VersionInfo"]>("/configs", {
-        name: g.industry,
-        yaml: step.yaml,
-        change_note: note || `${rule.id} from ${current} to ${value}`,
-      });
-      const out = await post<S["VersionInfo"]>(
-        `/configs/${encodeURIComponent(g.industry)}/publish`,
-        {
-          version: draft.version,
-          change_note: note || undefined,
-          rescore: true,
-        },
-      );
-      setMessage(
-        `Published v${out.version}; ${count(out.rescored ?? 0, m.locale)} transactions re-scored.`,
-      );
-      setStep(null);
-      setPicked(null);
-      await client.invalidateQueries();
-    } catch (e) {
-      setMessage(e instanceof ApiError ? e.message : "the publish failed");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Panel
-      id="impact"
-      className="span-4"
-      title={`What a change does to ${month}`}
-      note={
-        summary.data &&
-        `All ${count(summary.data.total.count, m.locale)} transactions, priced again`
-      }
-    >
-      <Region
-        query={rules}
-        what="Values and penalties"
-        skeleton={<SkeletonBlock lines={8} />}
-        isEmpty={() => !rule}
-        empty={
-          <p className="note">No fixed value or penalty priced a transaction in this period.</p>
-        }
-      >
-        {() => {
-          if (!rule || !summary.data) return null;
-          const t = summary.data.total;
-          const after = fastPath(t, { count: rule.count, value: current }, value);
-          const scale = scaleFor([t.net, t.penalties, after.net, after.penalties], m.locale);
-          const fmt = (v: number) => money(v, m, { scale });
-          return (
-            <>
-              <SelectField
-                label="Value or penalty"
-                value={rule.id}
-                options={movable.map((r) => ({
-                  value: r.id,
-                  label: describeValueRule(r, g.labels),
-                }))}
-                onChange={(id) => {
-                  setRuleId(id);
-                  setPicked(null);
-                  setStep(null);
-                }}
-              />
-              <div>
-                <div className="panel__head">
-                  <label htmlFor="ruleValue">{describeValueRule(rule, g.labels)}</label>
-                  <span className="fig">{money(value, m, { scale: NO_SCALE, sign: true })}</span>
-                </div>
-                <input
-                  className="range"
-                  id="ruleValue"
-                  type="range"
-                  min={lo}
-                  max={hi}
-                  step={stepSize}
-                  value={Math.abs(value)}
-                  aria-valuetext={money(value, m, { scale: NO_SCALE, sign: true })}
-                  onChange={(e) => {
-                    setPicked(sign * Number(e.target.value));
-                    setStep(null);
-                  }}
-                />
-                <div className="panel__head">
-                  <span className="note fig">{money(sign * lo, m, { scale: NO_SCALE })}</span>
-                  <span className="note">
-                    v{live} uses {money(current, m, { scale: NO_SCALE })}
-                  </span>
-                  <span className="note fig">{money(sign * hi, m, { scale: NO_SCALE })}</span>
-                </div>
-              </div>
-              <table className="statement">
-                <thead>
-                  <tr>
-                    <th scope="col" style={{ width: "46%" }}>
-                      <span className="visually-hidden">Measure</span>
-                    </th>
-                    <th scope="col" className="r" style={{ width: "27%" }}>
-                      v{live}
-                    </th>
-                    <th scope="col" className="r" style={{ width: "27%" }}>
-                      Draft
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">Net return</th>
-                    <td className="r fig">{fmt(t.net)}</td>
-                    <td className="r fig">{fmt(after.net)}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">ROI</th>
-                    <td className="r fig">{percent(t.roi, m.locale)}</td>
-                    <td className="r fig">{percent(after.roi, m.locale)}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Cost of failure</th>
-                    <td className="r fig">{fmt(Math.abs(t.penalties))}</td>
-                    <td className="r fig">{fmt(Math.abs(after.penalties))}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Transactions it prices</th>
-                    <td className="r fig">{count(rule.count, m.locale)}</td>
-                    <td className="r fig">{count(rule.count, m.locale)}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p className="note">
-                Net return changes by{" "}
-                {t.net
-                  ? percent(after.delta / Math.abs(t.net), m.locale, { digits: 1, sign: true })
-                  : money(after.delta, m)}
-                . A value or penalty is a judgement about what an outcome is worth to the business:
-                it re-ranks the problems and never changes what was spent.
-              </p>
-              {step && (
-                <p className="callout" role="status">
-                  Full re-score of v{next}: net return {fmt(step.impact.draft.net)},{" "}
-                  {count(step.impact.changed, m.locale)} transactions change.
-                  {Math.abs(step.impact.draft.net - after.net) < 0.5
-                    ? " It agrees with the slider."
-                    : ""}
-                </p>
-              )}
-              {message && (
-                <p className="callout" role="alert">
-                  {message}
-                </p>
-              )}
-              <label className="field" htmlFor="note">
-                Change note
-              </label>
-              <textarea
-                className="input"
-                id="note"
-                name="note"
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <div className="tools">
-                {step ? (
-                  <button
-                    className="btn btn--primary"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void publish()}
-                  >
-                    Publish v{next}
-                  </button>
-                ) : (
-                  <button
-                    className="btn btn--primary"
-                    type="button"
-                    disabled={busy || value === current}
-                    onClick={() => void check()}
-                  >
-                    Check v{next} against every transaction
-                  </button>
-                )}
-                <button
-                  className="btn"
-                  type="button"
-                  disabled={busy || (value === current && !step)}
-                  onClick={() => {
-                    setPicked(null);
-                    setStep(null);
-                    setMessage(null);
-                  }}
-                >
-                  Discard
-                </button>
-              </div>
-            </>
-          );
-        }}
-      </Region>
-    </Panel>
+    </div>
   );
 }

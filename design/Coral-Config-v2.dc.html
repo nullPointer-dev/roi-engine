@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Config, redesigned, ROI Engine (Coral)</title>
+<meta name="description" content="One industry's config as one picture: how a transaction ends, what each ending is worth and what serving it costs. Try a price, see November move, publish.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./coral.css">
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./pages-v2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&family=Geist+Mono:wght@400&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-coral">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Coral-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Coral-Overview.dc.html">Overview</a>
+<a class="tab" href="Coral-Flows.dc.html">Flows</a>
+<a class="tab" href="Coral-Compare.dc.html">Compare</a>
+<a class="tab" href="Coral-Transactions-v2.dc.html">Transactions</a>
+<a class="tab" href="Coral-Costs.dc.html">Costs</a>
+<a class="tab" href="Coral-Config-v2.dc.html" aria-current="page">Config</a>
+<a class="tab" href="Coral-Review-v2.dc.html">Review <span class="count">541</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Support chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="false">Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>Config</h1>
+<p class="sub">Each industry runs on one versioned YAML file: how a transaction ends, what each ending is worth, and what serving it costs. Change a price, watch November move, then publish. No code.</p>
+</div>
+<button class="btn" type="button">View the YAML</button>
+</div>
+
+<div class="inds">
+<p class="inds__label">One engine, seven industries. Each one is its own file.</p>
+<div class="inds__row" role="group" aria-label="Industries">
+<sc-for list="{{inds}}" as="i" hint-placeholder-count="7"><button class="ind" type="button" aria-pressed="{{i.pressed}}" onClick="{{i.pick}}">{{i.name}} <span class="fig">{{i.meta}}</span></button></sc-for>
+<button class="ind ind--add" type="button"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>New industry from YAML</button>
+</div>
+</div>
+<sc-if value="{{otherInd}}" hint-placeholder-val="{{false}}"><p class="note">This design holds the chatbot’s file. The app loads the config of the industry you pick, and the page reads the same for each one.</p></sc-if>
+
+<section class="panel" aria-labelledby="anat-h">
+<div class="panel__head">
+<div>
+<h2 id="anat-h">Support chatbot</h2>
+<p class="anat__meta"><span class="live">{{liveV}} live</span><span>applies from 1 November</span><span>prices in INR</span><span class="fig">sha 7c0ff9c</span><span>built on shared LLM pricing v7 and chat v2</span></p>
+</div>
+</div>
+
+<div class="anat__cols">
+<div class="anat__col">
+<h3 class="anat__h"><span class="anat__n">1</span>How it ends <small>outcome categories</small></h3>
+<p class="anat__sub">Six rules, checked in order. The first that matches sets the outcome.</p>
+<ol class="rules">
+<li class="rule"><span class="rule__k">1</span><span class="rule__b"><span class="rule__w">A server error, code 500 or more, or a time out</span><span class="rule__o"><span class="sw m-r2"></span>Errored</span></span></li>
+<li class="rule"><span class="rule__k">2</span><span class="rule__b"><span class="rule__w">The customer asks the same thing again</span><span class="rule__o"><span class="sw m-hi"></span>Looped<small>similarity 0.85 or more</small></span></span></li>
+<li class="rule"><span class="rule__k">3</span><span class="rule__b"><span class="rule__w">Abandoned, or closed after going quiet</span><span class="rule__o"><span class="sw m-r3"></span>No answer</span></span></li>
+<li class="rule"><span class="rule__k">4</span><span class="rule__b"><span class="rule__w">Sent to the wrong team</span><span class="rule__o"><span class="sw m-r1"></span>Wrong<small>transferred wrong</small></span></span></li>
+<li class="rule"><span class="rule__k">5</span><span class="rule__b"><span class="rule__w">Escalated, and a person resolved it</span><span class="rule__o"><span class="sw m-ok"></span>Success<small>resolved by agent</small></span></span></li>
+<li class="rule"><span class="rule__k">6</span><span class="rule__b"><span class="rule__w">The bot replied</span><span class="rule__o"><span class="sw m-ok"></span>Success<small>checked by the classifier, and the judge when unsure</small></span></span></li>
+</ol>
+<p class="anat__foot">Nothing matched: no answer, sent to Review.</p>
+</div>
+<svg class="anat__arrow" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m0 0l-5-5m5 5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="anat__col">
+<h3 class="anat__h"><span class="anat__n">2</span>What each ending is worth <small>values and penalties</small></h3>
+<p class="anat__sub">Click any price to try a change. Bars show what it added up to in November.</p>
+<div class="prices" role="group" aria-label="Values for a success, by transaction type">
+<span class="prices__h">Success, by type</span><span class="prices__h">The bot answered</span><span class="prices__h">A person resolved it</span>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+<span class="prices__t">{{r.name}}</span>
+<button class="{{r.s.cls}}" type="button" aria-pressed="{{r.s.pressed}}" aria-label="{{r.s.aria}}" onClick="{{r.s.pick}}"><span class="price__v">{{r.s.txt}}</span><sc-if value="{{r.s.hasWas}}" hint-placeholder-val="{{false}}"><span class="price__was">{{r.s.was}}</span></sc-if><span class="price__n">{{r.s.n}}</span><span class="price__bar" style="width: calc((100% - 24px) * {{r.s.f}})"></span></button>
+<sc-if value="{{r.hasA}}" hint-placeholder-val="{{true}}"><button class="{{r.a.cls}}" type="button" aria-pressed="{{r.a.pressed}}" aria-label="{{r.a.aria}}" onClick="{{r.a.pick}}"><span class="price__v">{{r.a.txt}}</span><sc-if value="{{r.a.hasWas}}" hint-placeholder-val="{{false}}"><span class="price__was">{{r.a.was}}</span></sc-if><span class="price__n">{{r.a.n}}</span><span class="price__bar" style="width: calc((100% - 24px) * {{r.a.f}})"></span></button></sc-if>
+<sc-if value="{{r.noA}}" hint-placeholder-val="{{false}}"><span class="price price--none">no price</span></sc-if>
+</sc-for>
+</div>
+<p class="pens__h">Failures, any type</p>
+<div class="pens" role="group" aria-label="Penalties for a failure, any type">
+<sc-for list="{{pens}}" as="p" hint-placeholder-count="6">
+<button class="{{p.cls}}" type="button" aria-pressed="{{p.pressed}}" aria-label="{{p.aria}}" onClick="{{p.pick}}"><span class="price__n">{{p.label}}</span><span class="price__v">{{p.txt}}</span><sc-if value="{{p.hasWas}}" hint-placeholder-val="{{false}}"><span class="price__was">{{p.was}}</span></sc-if><span class="price__n">{{p.n}}</span><span class="price__bar" style="width: calc((100% - 24px) * {{p.f}})"></span></button>
+</sc-for>
+</div>
+</div>
+<svg class="anat__arrow anat__arrow--minus" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"/></svg>
+<div class="anat__col">
+<h3 class="anat__h"><span class="anat__n">3</span>What serving it costs <small>cost drivers</small></h3>
+<p class="anat__sub">Each driver prices one thing a transaction used: infrastructure or people’s time.</p>
+<ul class="drivers">
+<li class="driver"><span class="driver__dot drv-m"></span><span class="driver__b"><span class="driver__n">LLM tokens in<span class="driver__r">$0.15 a million</span></span><span class="driver__d">Infra, measured per transaction<span class="inh">inherited</span></span></span></li>
+<li class="driver"><span class="driver__dot drv-m"></span><span class="driver__b"><span class="driver__n">LLM tokens out<span class="driver__r">$0.60 a million</span></span><span class="driver__d">Infra, measured per transaction<span class="inh">inherited</span></span></span></li>
+<li class="driver"><span class="driver__dot drv-m"></span><span class="driver__b"><span class="driver__n">Speech to text<span class="driver__r">$0.024 a minute</span></span><span class="driver__d">Infra, measured on voice calls</span></span></li>
+<li class="driver"><span class="driver__dot drv-a"></span><span class="driver__b"><span class="driver__n">Cloud compute<span class="driver__r">₹71K a month</span></span><span class="driver__d">Infra, split from the cloud bill by compute time</span></span></li>
+<li class="driver"><span class="driver__dot drv-a"></span><span class="driver__b"><span class="driver__n">Support L1 time<span class="driver__r">₹3.40L a month</span></span><span class="driver__d">Labour, split from the L1 payroll by minutes worked</span></span></li>
+<li class="driver"><span class="driver__dot drv-a"></span><span class="driver__b"><span class="driver__n">Support L2 time<span class="driver__r">₹2.14L a month</span></span><span class="driver__d">Labour, split from the L2 payroll by minutes worked</span></span></li>
+<li class="driver"><span class="driver__dot drv-f"></span><span class="driver__b"><span class="driver__n">The LLM judge<span class="driver__r">₹0</span></span><span class="driver__d">Two free models read the unsure replies</span></span></li>
+</ul>
+<p class="key"><span><i class="drv-m"></i>Measured</span><span><i class="drv-a"></i>Split from a monthly bill</span><span><i class="drv-f"></i>Free</span></p>
+</div>
+</div>
+
+<div class="eq" aria-label="November with {{liveV}}">
+<div class="eq__t"><span>What it was worth</span><span class="fig">{{worth}}</span><span>{{worthNote}}</span></div>
+<span class="eq__op" aria-hidden="true">−</span>
+<div class="eq__t"><span>What it cost to serve</span><span class="fig">₹1.67L</span><span>infra ₹0.47L, labour ₹1.19L</span></div>
+<span class="eq__op" aria-hidden="true">=</span>
+<div class="eq__t"><span>Net return, November</span><span class="fig">{{netLive}}</span><span>ROI {{roiLive}}</span></div>
+</div>
+
+<sc-if value="{{showDone}}" hint-placeholder-val="{{false}}">
+<div class="done" role="status"><span>{{doneText}}</span><button class="btn" type="button" onClick="{{doneAct}}">{{doneLabel}}</button></div>
+</sc-if>
+<sc-if value="{{showBar}}" hint-placeholder-val="{{true}}">
+<div class="whatif" aria-label="Try a price">
+<div>
+<p class="whatif__k">{{draftV}}, not saved</p>
+<p class="whatif__name">{{selName}}</p>
+<p class="whatif__val"><b>{{selVal}}</b><sc-if value="{{selChanged}}" hint-placeholder-val="{{true}}"><s>live {{selLive}}</s></sc-if></p>
+<sc-if value="{{selEditable}}" hint-placeholder-val="{{true}}">
+<label class="whatif__range"><span class="visually-hidden">{{selName}}</span><input type="range" min="{{sMin}}" max="{{sMax}}" step="5" value="{{sVal}}" onInput="{{slide}}" onChange="{{slide}}"></label>
+<p class="whatif__ends"><span>{{sMinT}}</span><span>{{sMaxT}}</span></p>
+</sc-if>
+<sc-if value="{{selFormula}}" hint-placeholder-val="{{false}}"><p class="impact__note">This price is a formula, 4.4% of the basket. Change it in the YAML.</p></sc-if>
+</div>
+<div class="impact">
+<p class="whatif__k">November, all 11,466 transactions</p>
+<div class="impact__row"><span>Live</span><span class="impact__bar" style="width: {{w0}}"></span><span class="impact__fig">{{net0}}</span></div>
+<div class="impact__row"><span>With this</span><span class="impact__bar is-draft" style="width: {{w1}}"></span><span class="impact__fig">{{net1}}</span></div>
+<p class="impact__note">{{impactText}}</p>
+</div>
+<div class="whatif__act">
+<sc-if value="{{hasChange}}" hint-placeholder-val="{{true}}">
+<button class="btn" type="button" onClick="{{publish}}">{{publishLabel}}</button>
+<button class="btn btn--ghost" type="button" onClick="{{check}}">{{checkLabel}}</button>
+<button class="btn btn--ghost" type="button" onClick="{{discard}}">Discard</button>
+</sc-if>
+<sc-if value="{{noChange}}" hint-placeholder-val="{{false}}">
+<button class="btn btn--ghost" type="button" onClick="{{discard}}">Close</button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</section>
+
+<section class="panel" aria-labelledby="ver-h">
+<div class="panel__head">
+<div><h2 id="ver-h">Versions</h2><p class="note">Prices changed in {{priceTimes}} of {{verCount}} versions. The rest changed how outcomes are decided, the suggested fixes or the demo data. Each version applies from its date.</p></div>
+<p class="tl__key"><span><span class="tl__dot tl__dot--price"></span>Prices changed</span><span><span class="tl__dot"></span>Prices unchanged</span></p>
+</div>
+<div class="tl" style="--n: {{tlN}}; grid-template-columns: repeat({{tlN}}, minmax(0, 1fr))" role="group" aria-label="Versions, oldest first">
+<sc-for list="{{tl}}" as="v" hint-placeholder-count="13"><button class="{{v.cls}}" type="button" aria-pressed="{{v.pressed}}" aria-label="{{v.aria}}" onClick="{{v.pick}}"><span class="tlv__dot">{{v.glyph}}</span><span class="tlv__v">{{v.v}}</span><span class="tlv__d">{{v.d}}</span></button></sc-for>
+</div>
+<div class="ver">
+<div>
+<h3 class="ver__h">{{ver.h}}</h3>
+<p class="ver__t">{{ver.t}}</p>
+<sc-if value="{{ver.hasChg}}" hint-placeholder-val="{{true}}"><ul class="chg"><sc-for list="{{ver.chg}}" as="c" hint-placeholder-count="2"><li>{{c.t}}</li></sc-for></ul></sc-if>
+</div>
+<div class="tools">
+<button class="btn" type="button">{{ver.yaml}}</button>
+<sc-if value="{{ver.canRoll}}" hint-placeholder-val="{{false}}"><button class="btn" type="button">{{ver.roll}}</button></sc-if>
+</div>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1780}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // Support chatbot v12: each value rule with what it priced in November (count, total in rupees)
+    this.R = {
+      refund_answered: { label: 'Refund status, the bot answered', short: 'Refund status', v: 40, count: 1064, total: 42560 },
+      payment_answered: { label: 'Payment issue, the bot answered', short: 'Payment issue', v: 113, count: 551, total: 62263 },
+      order_answered: { label: 'Order tracking, the bot answered', short: 'Order tracking', v: 62, count: 3009, total: 186558 },
+      account_answered: { label: 'Account change, the bot answered', short: 'Account change', v: 82, count: 1022, total: 83804 },
+      product_answered: { label: 'Product question, the bot answered', short: 'Product question', v: 0, formula: '4.4% of basket', count: 1110, total: 61524 },
+      refund_by_agent: { label: 'Refund status, a person resolved it', short: 'Refund status, by a person', v: 62, count: 700, total: 43400 },
+      payment_by_agent: { label: 'Payment issue, a person resolved it', short: 'Payment issue, by a person', v: 90, count: 368, total: 33120 },
+      order_by_agent: { label: 'Order tracking, a person resolved it', short: 'Order tracking, by a person', v: 42, count: 180, total: 7560 },
+      account_by_agent: { label: 'Account change, a person resolved it', short: 'Account change, by a person', v: 48, count: 493, total: 23664 },
+      wrong: { label: 'Wrong, any type', short: 'Wrong', v: -45, count: 321, total: -14445 },
+      misrouted: { label: 'Sent to the wrong team, any type', short: 'Wrong team', v: -45, count: 133, total: -5985 },
+      loop: { label: 'Looped, any type', short: 'Looped', v: -90, count: 1492, total: -134280 },
+      loop_voice: { label: 'Looped on voice, any type', short: 'Looped on voice', v: -130, count: 179, total: -23270 },
+      errored: { label: 'Errored, any type', short: 'Errored', v: -40, count: 361, total: -14440 },
+      unanswered: { label: 'No answer, any type', short: 'No answer', v: -35, count: 483, total: -16905 },
+    };
+    this.types = [
+      ['Refund status', 'refund_answered', 'refund_by_agent'],
+      ['Payment issue', 'payment_answered', 'payment_by_agent'],
+      ['Order tracking', 'order_answered', 'order_by_agent'],
+      ['Account change', 'account_answered', 'account_by_agent'],
+      ['Product question', 'product_answered', null],
+    ];
+    this.penIds = ['wrong', 'misrouted', 'loop', 'loop_voice', 'errored', 'unanswered'];
+    this.live = {};
+    Object.keys(this.R).forEach(id => { this.live[id] = this.R[id].v; });
+    // November with v12, from /api/roi/summary
+    this.net = 168452; this.cost = 166676; this.pen = 209325; this.earned = 544453;
+    this.liveN = 12;
+    // from the YAML changelog and the resolved value rules of each version
+    this.versions = [
+      { v: 1, eff: '1 Sep', d: '1 Sep', price: true, note: 'The first version of the chatbot’s file.', chg: [] },
+      { v: 2, eff: '1 Oct', d: '1 Oct', price: true, note: 'Builds on shared LLM pricing v7 and chat v2, and prices a loop on voice on its own. October was booked with it: net ₹50.10K, or ₹1.85L re-priced with today’s v12.', chg: ['Looped −₹60 → −₹70', 'Looped on voice, new: −₹130', 'Shared LLM pricing v6 → v7'] },
+      { v: 3, eff: '1 Nov', d: '1 Nov', price: true, note: 'A loop costs more, for the repeat contacts that follow it.', chg: ['Looped −₹70 → −₹90'] },
+      { v: 4, eff: '1 Nov', d: '', price: true, note: 'Wrong now costs half a loop, as in the brief’s $5 against $10. A bot answer is worth ₹40 to ₹113 by type, and a person resolving one gets its own price.', chg: ['Wrong −₹250 → −₹45', 'Wrong team −₹180 → −₹45', 'Refund status +₹75 → +₹40', 'Payment issue +₹90 → +₹113', 'Order tracking +₹45 → +₹62', 'Account change +₹60 → +₹82', 'Product 3% → 4.4% of basket', 'Resolved by a person, new: +₹42 to +₹90', 'L1 payroll ₹3.10L → ₹3.40L a month'] },
+      { v: 5, eff: '1 Nov', d: '', price: false, note: 'Adds the fixes Overview suggests, each with its saving.', chg: [] },
+      { v: 6, eff: '1 Nov', d: '', price: false, note: 'Adds the classifier, a person’s check at ₹25, and the LLM judge for the replies the classifier is unsure about.', chg: [] },
+      { v: 7, eff: '1 Nov', d: '', price: false, note: 'Demo data: each answer is written for its own question.', chg: [] },
+      { v: 8, eff: '1 Nov', d: '', price: false, note: 'Demo data retuned after the classifier was rebuilt, so the 22 November bad deploy stays the month’s clearest spike.', chg: [] },
+      { v: 9, eff: '1 Nov', d: '', price: false, note: 'The judge moves to free models, asked in batches.', chg: [] },
+      { v: 10, eff: '1 Nov', d: '', price: false, note: 'The judge’s labels audited. Only the two named free models answer.', chg: [] },
+      { v: 11, eff: '1 Nov', d: '', price: false, note: 'The unsure band is priced with the judge in front of a person, and the judge reads 15 at a time.', chg: [] },
+      { v: 12, eff: '1 Nov', d: '', price: false, note: 'Demo data: wrong replies come in two kinds, off-topic and another type’s answer.', chg: [] },
+    ];
+    this.inds = [['Support chatbot', '', '₹'], ['E-commerce', 'v8', '$'], ['Hospital admin', 'v7', '₹'], ['Insurance claims', 'v1', '₹'], ['Professional services', 'v1', '₹'], ['Supply chain', 'v1', '₹'], ['Voice agent', 'v6', '₹']];
+    this.prev = null;
+    this.state = { sel: 'loop', vals: { loop: -120 }, ind: 0, verSel: -1, checked: false, done: null };
+  }
+
+  sgn(v) { const a = Math.abs(v); return (v < 0 ? '−' : '+') + '₹' + (Number.isInteger(a) ? a : a.toFixed(2)); }
+  lakh(v) { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return a >= 1e5 ? s + '₹' + (a / 1e5).toFixed(2) + 'L' : s + '₹' + (a / 1e3).toFixed(2) + 'K'; }
+  pct(v) { return Math.round(v * 100) + '%'; }
+
+  renderVals() {
+    const st = this.state;
+    const nf = new Intl.NumberFormat('en-IN');
+    const MAX = 186558;
+    const val = id => (st.vals[id] !== undefined ? st.vals[id] : this.live[id]);
+    const chip = id => {
+      const r = this.R[id];
+      const v = val(id);
+      const changed = !r.formula && st.vals[id] !== undefined && st.vals[id] !== this.live[id];
+      const total = r.formula ? r.total : v * r.count;
+      return {
+        label: r.short, txt: r.formula ? r.formula : this.sgn(v), was: changed ? this.sgn(this.live[id]) : '', hasWas: changed,
+        n: nf.format(r.count) + ' in Nov', f: Math.min(1, Math.abs(total) / MAX).toFixed(4),
+        cls: 'price' + (v < 0 ? ' is-pen' : '') + (changed ? ' is-draft' : '') + (r.formula ? ' is-formula' : ''),
+        pressed: st.sel === id ? 'true' : 'false',
+        aria: r.label + ', ' + (r.formula ? r.formula : this.sgn(v)) + ', ' + nf.format(r.count) + ' transactions in November',
+        pick: () => this.setState({ sel: id, checked: false, done: null }),
+      };
+    };
+    const rows = this.types.map(t => ({ name: t[0], s: chip(t[1]), a: t[2] ? chip(t[2]) : {}, hasA: !!t[2], noA: !t[2] }));
+    const pens = this.penIds.map(chip);
+
+    // the draft: every changed price, priced over November (moving a constant by d moves net by count x d)
+    let delta = 0, repriced = 0;
+    const changes = [];
+    Object.keys(st.vals).forEach(id => {
+      const r = this.R[id];
+      if (r && !r.formula && st.vals[id] !== this.live[id]) {
+        delta += (st.vals[id] - this.live[id]) * r.count;
+        repriced += r.count;
+        changes.push(r.short + ' ' + this.sgn(this.live[id]) + ' → ' + this.sgn(st.vals[id]));
+      }
+    });
+    const net0 = this.net, net1 = this.net + delta;
+    const top = Math.max(net0, net1, 1);
+    const sel = st.sel ? this.R[st.sel] : null;
+    const selV = sel ? val(st.sel) : 0;
+    const lv = sel ? this.live[st.sel] : 0;
+    let sMin = 0, sMax = 0;
+    if (sel && !sel.formula) {
+      if (lv < 0) { sMin = Math.round(lv * 2.5 / 5) * 5; sMax = Math.round(lv * 0.5 / 5) * 5; }
+      else { sMin = Math.round(lv * 0.5 / 5) * 5; sMax = Math.round(lv * 2 / 5) * 5; }
+    }
+    const noChange = changes.length === 0;
+    const draftN = this.liveN + 1;
+    const impactText = noChange
+      ? 'Move the slider to see what it does to November.'
+      : 'Net return ' + (delta < 0 ? '−' : '+') + this.lakh(Math.abs(delta)) + ', ROI ' + this.pct(net0 / this.cost) + ' → ' + this.pct(net1 / this.cost) + '. ' + nf.format(repriced) + ' transactions re-priced; what was spent does not change.';
+
+    // versions, oldest first, with the draft at the end
+    const list = this.versions.map(x => ({ ...x, live: x.v === this.liveN, draft: false }));
+    if (!noChange) list.push({ v: draftN, eff: '1 Nov', d: 'draft', price: true, note: 'Not published yet.', chg: changes, live: false, draft: true });
+    const liveI = list.findIndex(x => x.live);
+    const selI = st.verSel >= 0 && st.verSel < list.length ? st.verSel : liveI;
+    const tl = list.map((x, i) => ({
+      v: 'v' + x.v, d: x.d || '\u00a0', glyph: x.price && !x.draft ? '₹' : '',
+      cls: 'tlv' + (x.price ? ' is-price' : '') + (x.live ? ' is-live' : '') + (x.draft ? ' is-draft' : ''),
+      pressed: i === selI ? 'true' : 'false',
+      aria: 'v' + x.v + (x.live ? ', live' : '') + (x.draft ? ', draft' : '') + (x.price ? ', prices changed' : ', prices unchanged'),
+      pick: () => this.setState({ verSel: i }),
+    }));
+    const sv = list[selI];
+    const ver = {
+      v: 'v' + sv.v,
+      h: sv.draft ? 'Draft v' + sv.v + ', not published' : 'v' + sv.v + (sv.live ? ', live' : '') + ', applies from ' + sv.eff,
+      t: sv.note + (sv.price || sv.draft ? '' : ' Prices unchanged.'),
+      chg: sv.chg.map(t => ({ t })), hasChg: sv.chg.length > 0,
+      canRoll: !sv.live && !sv.draft, roll: 'Roll back to v' + sv.v,
+      yaml: sv.draft ? 'Show the draft YAML' : (sv.v === 1 ? 'Show the YAML' : 'Show the YAML diff'),
+    };
+
+    return {
+      inds: this.inds.map((x, i) => ({ name: x[0], meta: i === 0 ? 'v' + this.liveN : x[1], pressed: st.ind === i ? 'true' : 'false', pick: () => this.setState({ ind: i }) })),
+      otherInd: st.ind !== 0,
+      liveV: 'v' + this.liveN,
+      rows, pens,
+      showDone: !!st.done && !sel, doneText: st.done ? st.done.text : '', doneLabel: st.done ? st.done.label : '',
+      doneAct: () => (this.prev ? this.undo() : this.setState({ done: null })),
+      showBar: !!sel,
+      draftV: 'Draft v' + draftN, publishLabel: 'Publish as v' + draftN,
+      selName: sel ? sel.label : '', selVal: sel ? (sel.formula ? sel.formula : this.sgn(selV)) : '', selLive: sel ? this.sgn(lv) : '',
+      selChanged: !!sel && !sel.formula && selV !== lv, selEditable: !!sel && !sel.formula, selFormula: !!sel && !!sel.formula,
+      sMin, sMax, sVal: selV, sMinT: this.sgn(sMin), sMaxT: this.sgn(sMax),
+      slide: e => {
+        const v = Number(e.target.value);
+        const id = this.state.sel;
+        if (!id || Number.isNaN(v) || v === val(id)) return;
+        const vals = Object.assign({}, this.state.vals);
+        if (v === this.live[id]) delete vals[id]; else vals[id] = v;
+        this.setState({ vals, checked: false, verSel: -1 });
+      },
+      w0: (net0 / top * 100).toFixed(2) + '%', w1: (Math.max(0, net1) / top * 100).toFixed(2) + '%',
+      net0: this.lakh(net0), net1: this.lakh(net1), impactText, noChange, hasChange: !noChange,
+      checkLabel: st.checked ? 'Checked: it matches' : 'Check every transaction',
+      check: () => this.setState({ checked: true }),
+      discard: () => this.setState({ vals: {}, sel: null, checked: false, verSel: -1 }),
+      publish: () => this.publish(changes, delta),
+      worth: this.lakh(this.earned - this.pen), worthNote: this.lakh(this.earned) + ' earned, ' + this.lakh(this.pen) + ' in penalties', netLive: this.lakh(this.net), roiLive: this.pct(this.net / this.cost),
+      priceTimes: this.versions.filter(x => x.price).length, verCount: this.versions.length,
+      tl, tlN: tl.length, ver,
+    };
+  }
+
+  publish(changes, delta) {
+    if (!changes.length) return;
+    this.prev = { live: Object.assign({}, this.live), net: this.net, pen: this.pen, earned: this.earned, liveN: this.liveN };
+    const was = this.liveN;
+    Object.keys(this.state.vals).forEach(id => {
+      const r = this.R[id];
+      const d = (this.state.vals[id] - this.live[id]) * r.count;
+      if (this.live[id] < 0) this.pen -= d; else this.earned += d;
+      this.live[id] = this.state.vals[id];
+    });
+    this.net += delta;
+    this.liveN += 1;
+    this.versions.push({ v: this.liveN, eff: '1 Nov', d: 'new', price: true, note: 'Published from this page. Every November transaction was re-priced with it.', chg: changes });
+    this.setState({ vals: {}, sel: null, checked: false, verSel: -1, done: { text: 'Published as v' + this.liveN + ': ' + changes.join(', ') + '. Every November transaction is re-priced.', label: 'Roll back to v' + was } });
+  }
+
+  undo() {
+    if (!this.prev) return;
+    const back = this.prev.liveN;
+    this.live = this.prev.live; this.net = this.prev.net; this.pen = this.prev.pen; this.earned = this.prev.earned;
+    this.liveN += 1;
+    this.versions.push({ v: this.liveN, eff: '1 Nov', d: 'new', price: true, note: 'v' + back + ' published again. The history keeps every version.', chg: ['Rolled back to v' + back] });
+    this.prev = null;
+    this.setState({ verSel: -1, done: { text: 'v' + back + ' is live again, as v' + this.liveN + '. Nothing in the history was changed.', label: 'Close' } });
+  }
+}
+</script>
+</body>
+</html>

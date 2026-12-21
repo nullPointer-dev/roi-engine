@@ -4,12 +4,12 @@
  */
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ApiError, post, type S } from "../api/client";
 
-export function NewIndustry() {
+export function NewIndustry({ trigger }: { trigger?: ReactNode } = {}) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -80,9 +80,11 @@ export function NewIndustry() {
       }}
     >
       <Dialog.Trigger asChild>
-        <button className="btn" type="button">
-          New industry from YAML
-        </button>
+        {trigger ?? (
+          <button className="btn" type="button">
+            New industry from YAML
+          </button>
+        )}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog__overlay" />

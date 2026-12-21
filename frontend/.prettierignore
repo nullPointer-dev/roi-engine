@@ -4,3 +4,4 @@ src/api/schema.gen.ts
 openapi.json
 src/styles/coral.css
 src/styles/app.css
+src/styles/pages-v2.css

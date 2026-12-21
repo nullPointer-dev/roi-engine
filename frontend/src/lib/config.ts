@@ -69,3 +69,38 @@ export function parseDiff(text: string): DiffLine[] {
   }
   return out;
 }
+
+/**
+ * Several constants moved at once: each moves net return by its count x change, and
+ * the changes add up, since no rule's value changes which rule prices a transaction.
+ */
+export function fastPathMany(
+  t: { net: number; cost: number; penalties: number },
+  changes: { count: number; value: number; to: number }[],
+): { net: number; roi: number | null; penalties: number; delta: number; repriced: number } {
+  let delta = 0;
+  let penalties = t.penalties;
+  let repriced = 0;
+  for (const c of changes) {
+    if (c.to === c.value) continue;
+    const one = fastPath({ ...t, penalties: 0 }, { count: c.count, value: c.value }, c.to);
+    delta += one.delta;
+    penalties += one.penalties;
+    repriced += c.count;
+  }
+  const net = t.net + delta;
+  return { net, roi: t.cost ? net / t.cost : null, penalties, delta, repriced };
+}
+
+/** The next version's YAML with several rules' constants changed; null if any rule is not on one line. */
+export function editValues(
+  yaml: string,
+  values: Record<string, number>,
+  version: number,
+): string | null {
+  let out: string | null = yaml;
+  for (const [id, v] of Object.entries(values)) {
+    out = out == null ? null : editValue(out, id, v, version);
+  }
+  return out;
+}

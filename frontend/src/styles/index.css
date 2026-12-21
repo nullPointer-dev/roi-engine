@@ -13,6 +13,7 @@
 @import "./coral.css";
 @import "./app.css";
 @import "./ledger.css";
+@import "./pages-v2.css";
 @import "@fontsource/geist-mono/400.css";
 @import "tailwindcss/utilities.css" layer(utilities);
 
