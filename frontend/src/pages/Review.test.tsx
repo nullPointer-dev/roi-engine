@@ -195,7 +195,39 @@ describe("review", () => {
     expect(
       within(cls).getByText(/On simulated traffic held out from training/),
     ).toBeInTheDocument();
-    expect(within(clf).getByText(/8% goes to review/)).toBeInTheDocument();
+    // shares to one decimal
+    expect(
+      within(clf).getByText(
+        /92\.0% is decided without a person at 95\.0% accuracy, and 8\.0% goes to review/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("never rounds a judge's accuracy up to 100%, and says a zero cost is free models", async () => {
+    const m = mlMetrics();
+    m.classifier!.judge = {
+      ...m.classifier!.judge!,
+      automatic_with_judge: 0.988,
+      accuracy_with_judge: 0.9984,
+      review_share: 0.012,
+    };
+    m.judge_cost = 0;
+    serve([], m);
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    expect(
+      await screen.findByText(
+        /98\.8% is decided without a person at 99\.8% accuracy, and 1\.2% goes to review/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("₹0.00 (free models)")).toBeInTheDocument();
+  });
+
+  it("prints 100% accuracy only when the judge was right n of n times", async () => {
+    const m = mlMetrics();
+    m.classifier!.judge = { ...m.classifier!.judge!, accuracy_with_judge: 1 };
+    serve([], m);
+    renderApp("/review?industry=alpha_ops&period=2026-11");
+    expect(await screen.findByText(/at 100% accuracy/)).toBeInTheDocument();
   });
 
   it("says when no classifier has been evaluated", async () => {

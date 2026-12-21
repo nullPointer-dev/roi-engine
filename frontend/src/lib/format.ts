@@ -128,6 +128,17 @@ export function percent(
   );
 }
 
+/** A share or an accuracy to one decimal: 98.8%. "100%" only when it is exactly n of n
+ * (0.9984 is never rounded up to 100%: it reads ">99.9%"), and "0%" only when none. */
+export function proportion(ratio: number | null | undefined, locale: string): string {
+  if (ratio == null || !Number.isFinite(ratio)) return "";
+  if (ratio >= 1) return percent(1, locale);
+  if (ratio <= 0) return percent(0, locale);
+  if (ratio >= 0.9995) return `>${percent(0.999, locale, { digits: 1 })}`;
+  if (ratio < 0.0005) return `<${percent(0.001, locale, { digits: 1 })}`;
+  return percent(ratio, locale, { digits: 1 });
+}
+
 /** A count: 48,210 (en-US) or 48,21,000 (en-IN). */
 export function count(value: number | null | undefined, locale: string): string {
   if (value == null || !Number.isFinite(value)) return "";

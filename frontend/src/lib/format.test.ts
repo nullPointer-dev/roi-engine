@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { amount, count, MINUS, money, percent, scaleFor, times, unitName } from "./format";
+import {
+  amount,
+  count,
+  MINUS,
+  money,
+  percent,
+  proportion,
+  scaleFor,
+  times,
+  unitName,
+} from "./format";
 
 const INR = { currency: "INR", locale: "en-IN" };
 const USD = { currency: "USD", locale: "en-US" };
@@ -55,6 +65,18 @@ describe("percent and counts", () => {
     expect(count(48210, "en-US")).toBe("48,210");
     expect(count(4821000, "en-IN")).toBe("48,21,000");
     expect(times(3.2, "en-IN")).toBe("3.2×");
+  });
+});
+
+describe("proportion", () => {
+  it("prints one decimal, and 100% only when it is n of n", () => {
+    expect(proportion(0.988, "en-IN")).toBe("98.8%");
+    expect(proportion(0.9984, "en-IN")).toBe("99.8%");
+    expect(proportion(0.9996, "en-IN")).toBe(">99.9%"); // never rounded up to 100%
+    expect(proportion(1, "en-IN")).toBe("100%");
+    expect(proportion(0.0003, "en-IN")).toBe("<0.1%");
+    expect(proportion(0, "en-IN")).toBe("0%");
+    expect(proportion(null, "en-IN")).toBe("");
   });
 });
 

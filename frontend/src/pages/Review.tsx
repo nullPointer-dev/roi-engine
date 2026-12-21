@@ -15,7 +15,7 @@ import { PageHead } from "../components/PageHead";
 import { Panel } from "../components/Panel";
 import { EmptyState, Region, SkeletonBlock, SkeletonRows } from "../components/states";
 import { monthName } from "../lib/dates";
-import { count, money, NO_SCALE, percent } from "../lib/format";
+import { count, money, NO_SCALE, percent, proportion } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import { inline, label, outcomeMark, OUTCOMES } from "../lib/labels";
 import {
@@ -138,7 +138,11 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
                       : []),
                     {
                       label: "The judge’s own cost",
-                      value: money(m.judge_cost, g.money, { scale: NO_SCALE }),
+                      value:
+                        money(m.judge_cost, g.money, { scale: NO_SCALE }) +
+                        (m.judge_cost === 0 && (m.decided_by.judge ?? 0) > 0
+                          ? " (free models)"
+                          : ""),
                     },
                   ]}
                 />
@@ -149,7 +153,7 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
                   <h3>{`Held-out test set, ${count(e.transactions, loc)} labelled transactions`}</h3>
                   <StatRow
                     items={[
-                      { label: "Accuracy", value: percent(e.accuracy, loc, { digits: 1 }) },
+                      { label: "Accuracy", value: proportion(e.accuracy, loc) },
                       { label: "Macro F1", value: two(e.macro_f1, loc) },
                     ]}
                   />
@@ -270,7 +274,8 @@ function Classifier({ query }: { query: MetricsQuery }) {
   const c = query.data?.classifier;
   const cash = (v: number) =>
     money(v, { currency: c?.currency ?? g.money.currency, locale: loc }, { scale: NO_SCALE });
-  const share = (v: number) => percent(v, loc, { digits: 0 });
+  // one decimal, and 100% only when it is n of n
+  const share = (v: number) => proportion(v, loc);
   const num = (v: number) => two(v, loc);
   return (
     <Panel
