@@ -238,7 +238,7 @@ function Trail({ r }: { r: S["Receipt"] }) {
   const c = t.classifier;
   // two decimals, or three when the chance and a threshold would print the same at two
   // ("0.07 ... below 0.07 ... in between" says nothing)
-  const digits = c && collide([c.p_wrong, c.lo, c.hi], loc) ? 3 : 2;
+  const digits = c ? distinctDigits([c.p_wrong, c.lo, c.hi, c.guard?.line], loc) : 2;
   const two = (v: number) =>
     new Intl.NumberFormat(loc, {
       minimumFractionDigits: digits,
@@ -250,14 +250,18 @@ function Trail({ r }: { r: S["Receipt"] }) {
     const share =
       c.share != null ? `, at ${percent(c.share, loc, { digits: 1 })} of replies wrong` : "";
     const edges =
-      c.lo != null && c.hi != null
+      c.lo != null && c.hi != null && !c.guard
         ? c.automatic_wrong
           ? ` It calls a reply a success below ${two(c.lo)} and wrong from ${two(c.hi)}.`
           : ` It calls a reply a success below ${two(c.lo)} and never calls wrong on its own.`
         : "";
-    const then = c.decided
-      ? ` So it decided: ${out(r.outcome)}.`
-      : ` That is in between, so it leans ${out(c.leans)} and passes it on.`;
+    const gd = c.guard;
+    const then = gd
+      ? // the guard blocked the call: behaviour alone pulled the score across a line
+        ` ${two(c.p_wrong)} is ${gd.crossed === "success" ? "below" : "above"} its ${two(gd.line)} ${gd.crossed} line, but only because of how the person behaved afterwards; the text alone does not read it as ${gd.crossed === "success" ? "a success" : "wrong"}, and behaviour never decides alone, so it passes it on, leaning ${out(gd.leans)} (${two(gd.text_side)}) as the text does${c.share != null ? ` at ${percent(c.share, loc, { digits: 1 })} wrong` : ""}.`
+      : c.decided
+        ? ` So it decided: ${out(r.outcome)}.`
+        : ` That is in between, so it leans ${out(c.leans)} and passes it on.`;
     const model = c.model_version
       ? `Model ${c.model_version}${c.model_hash ? `, sha ${c.model_hash.slice(0, 7)}` : ""}${c.thresholds_known ? "" : "; its thresholds are not the current model’s"}.`
       : undefined;
@@ -353,7 +357,13 @@ function decidedBy(r: S["Receipt"], locale: string, labels: Labels): string {
     new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
   if (r.status === "needs_review" && r.method === "ml") {
     const leans = label(r.outcome, labels).toLowerCase();
-    const chance = r.p_wrong != null ? ` (chance of wrong ${two(r.p_wrong)})` : "";
+    const guard = r.trail?.classifier?.guard;
+    // blocked by the guard, it leans as the text alone does: say that figure, as Review does
+    const chance = guard
+      ? ` (${two(guard.text_side)}, as the text alone reads it)`
+      : r.p_wrong != null
+        ? ` (chance of wrong ${two(r.p_wrong)})`
+        : "";
     const who = r.judge_available ? "the judge or a person" : "a person";
     return `Not decided yet: the ML classifier leans ${leans}${chance}, so it waits for ${who}.`;
   }
@@ -364,11 +374,18 @@ function decidedBy(r: S["Receipt"], locale: string, labels: Labels): string {
   return `Decided by ${methodPhrase(r.method)}, confidence ${two(r.confidence)}`;
 }
 
-/** Whether any two of these would print the same at two decimals. */
-function collide(values: (number | null | undefined)[], locale: string): boolean {
-  const f = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const shown = values.filter((v): v is number => v != null).map((v) => f.format(v));
-  return new Set(shown).size < shown.length;
+/** Two decimals, or more (up to four) until no two different figures print the same:
+ * "0.07 is below its 0.07 line" says nothing; "0.0700 is below its 0.0723 line" does. */
+function distinctDigits(values: (number | null | undefined)[], locale: string): number {
+  const given = [...new Set(values.filter((v): v is number => v != null))];
+  for (const digits of [2, 3, 4]) {
+    const f = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    if (new Set(given.map((v) => f.format(v))).size === given.length) return digits;
+  }
+  return 4;
 }
 
 function AskJudge({ id, tenant }: { id: string; tenant: string }) {

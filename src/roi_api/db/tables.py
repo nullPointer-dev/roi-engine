@@ -189,6 +189,8 @@ class ResultRow(Base):
     """The trained model that scored it (when the classifier was asked), with its hash."""
     model_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     p_wrong: Mapped[float | None] = mapped_column(Float, nullable=True)
+    guard: Mapped[dict[str, Any] | None] = mapped_column(Json, nullable=True)
+    """When the classifier's guard blocked an automatic call (roi_engine.models.Guard)."""
     """The classifier's p' for the reply, when it read one (for monitoring the prior)."""
     judge_model: Mapped[str | None] = mapped_column(String(128), nullable=True)
     """When the judge was asked: the model that answered, and the provenance below."""

@@ -202,6 +202,26 @@ class ModelStamp:
 
 
 @dataclass(slots=True, frozen=True)
+class Guard:
+    """The classifier's guard blocked an automatic call: behaviour pulled the score
+    across a threshold the text alone does not cross, so it leans the way the text does
+    and passes the reply on (behaviour never decides alone)."""
+
+    crossed: str
+    """The line the score crossed: "success" (below it) or "wrong" (at or above it)."""
+    line: float
+    """That threshold."""
+    text_p: float
+    """The text-only twin's probability of wrong at the balanced prior."""
+    text_prime: float | None
+    """The twin's p' in traffic, when it is calibrated."""
+    leans: str
+    """Which way the text alone leans: success or wrong."""
+    text_side: float
+    """How sure the text alone is of that leaning."""
+
+
+@dataclass(slots=True)
 class Classification:
     outcome: Outcome
     custom_label: str | None
@@ -216,6 +236,8 @@ class Classification:
     model: ModelStamp | None = None
     p_wrong: float | None = None
     """The classifier's chance the reply is wrong in traffic (p'), when it read one."""
+    guard: Guard | None = None
+    """When the guard blocked the classifier's automatic call."""
 
 
 @dataclass(slots=True)
@@ -260,6 +282,8 @@ class Result:
     """The classifier's p' when it read the reply: what monitoring the prior reads."""
     verdict: Verdict | None = None
     """The judge's answer, when the judge was asked: with its provenance."""
+    guard: Guard | None = None
+    """When the guard blocked the classifier's automatic call (the receipt says why)."""
     signals: dict[str, Any] = field(default_factory=dict)
     missing_signals: list[str] = field(default_factory=list)
     unknown_type: bool = False

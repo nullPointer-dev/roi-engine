@@ -323,6 +323,21 @@ class ExchangeOut(BaseModel):
     reply: str | None
 
 
+class GuardOut(BaseModel):
+    """The guard blocked the classifier's automatic call: the score crossed a line only
+    because of how the person behaved afterwards; the text alone does not cross it."""
+
+    crossed: str
+    """success (below the success line) or wrong (at or above the wrong line)."""
+    line: float
+    text_p: float
+    """The text-only twin's probability of wrong at the balanced prior."""
+    text_prime: float | None
+    """The twin's p' in traffic."""
+    leans: str
+    text_side: float
+
+
 class ClassifierStep(BaseModel):
     """The classifier's reading: its chance of wrong (p', at the industry's wrong share)
     against the thresholds it was set with."""
@@ -342,6 +357,8 @@ class ClassifierStep(BaseModel):
     model_hash: str | None
     thresholds_known: bool
     """The thresholds are those of the model that read it (the current model)."""
+    guard: GuardOut | None = None
+    """When the guard blocked an automatic call: why it passed the reply on anyway."""
 
 
 class JudgeStep(BaseModel):

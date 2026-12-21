@@ -378,6 +378,16 @@
             "title": "Decided",
             "type": "boolean"
           },
+          "guard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuardOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hi": {
             "anyOf": [
               {
@@ -1508,6 +1518,52 @@
           "totals"
         ],
         "title": "GroupRow",
+        "type": "object"
+      },
+      "GuardOut": {
+        "description": "The guard blocked the classifier's automatic call: the score crossed a line only\nbecause of how the person behaved afterwards; the text alone does not cross it.",
+        "properties": {
+          "crossed": {
+            "title": "Crossed",
+            "type": "string"
+          },
+          "leans": {
+            "title": "Leans",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "number"
+          },
+          "text_p": {
+            "title": "Text P",
+            "type": "number"
+          },
+          "text_prime": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Prime"
+          },
+          "text_side": {
+            "title": "Text Side",
+            "type": "number"
+          }
+        },
+        "required": [
+          "crossed",
+          "line",
+          "text_p",
+          "text_prime",
+          "leans",
+          "text_side"
+        ],
+        "title": "GuardOut",
         "type": "object"
       },
       "HTTPValidationError": {

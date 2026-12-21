@@ -844,3 +844,37 @@ def test_the_guard_reads_the_text_at_the_balanced_prior():
     twin = np.array([0.55, 0.45, 0.45, 0.55])  # the text alone, at the balanced prior
     # wrong needs the text at 0.5 or more; success needs it below; otherwise the band
     assert decisions(p, twin, t).tolist() == [1, -1, 0, -1]
+
+
+def test_a_blocked_call_records_the_guard_in_each_direction():
+    """The receipt says why a reply was passed on: which line the score crossed only
+    because of behaviour, and how the text alone reads it, at the balanced prior and in
+    traffic."""
+    from roi_engine.ml.model import ModelClassifier, Thresholds
+    from roi_engine.models import Guard
+
+    clf = ModelClassifier.__new__(ModelClassifier)
+    clf.stamp = None
+    # below the success line, but the text alone reads wrong at the balanced prior; at
+    # the traffic's share the text leans success (0.77)
+    t = Thresholds(lo=0.0723, hi=1.5, expected_cost=0, precision_wrong=None, band_share=0, lean=0.4)
+    low = clf._prediction(0.0700, 0.55, t, 0.23)
+    assert low.decided is False and low.outcome.value == "success"
+    assert low.guard == Guard(
+        crossed="success",
+        line=0.0723,
+        text_p=0.55,
+        text_prime=0.23,
+        leans="success",
+        text_side=0.77,
+    )
+    # at the wrong line, but the text alone reads success
+    t2 = Thresholds(lo=0.05, hi=0.7, expected_cost=0, precision_wrong=1, band_share=0, lean=0.4)
+    high = clf._prediction(0.80, 0.30, t2, 0.05)
+    assert high.decided is False and high.outcome.value == "success"
+    assert high.guard == Guard(
+        crossed="wrong", line=0.7, text_p=0.3, text_prime=0.05, leans="success", text_side=0.95
+    )
+    # not blocked: no guard
+    assert clf._prediction(0.02, 0.2, t2, 0.01).guard is None
+    assert clf._prediction(0.40, 0.6, t2, 0.3).guard is None

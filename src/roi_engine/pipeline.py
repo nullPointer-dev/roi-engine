@@ -425,6 +425,7 @@ def _result(s: _Scored) -> Result:
         model_version=c.model.version if c.model else None,
         model_hash=c.model.hash if c.model else None,
         p_wrong=c.p_wrong,
+        guard=c.guard,
         verdict=c.verdict,
         signals=txn.signals,
         missing_signals=list(priced.missing),

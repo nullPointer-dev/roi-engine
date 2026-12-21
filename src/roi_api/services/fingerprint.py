@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from roi_api.db.tables import Base, MetaRow
 
-SEED_CODE_VERSION = 2
+SEED_CODE_VERSION = 3
 """Bump when the seed or the generator changes what it writes, so deployed databases rebuild."""
 
 KEY = "seed_fingerprint"

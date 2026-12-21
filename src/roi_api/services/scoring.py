@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -206,6 +206,7 @@ def persist(session: Session, results: Sequence[Result], versions: Versions, tri
                 "config_hash": r.config_hash,
                 "model_version": r.model_version,
                 "p_wrong": r.p_wrong,
+                "guard": asdict(r.guard) if r.guard else None,
                 "judge_model": r.verdict.model if r.verdict else None,
                 "judge_at": r.verdict.at if r.verdict else None,
                 "judge_live": r.verdict.live if r.verdict else None,

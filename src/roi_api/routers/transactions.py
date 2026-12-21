@@ -17,6 +17,7 @@ from roi_api.schemas import (
     CostLineOut,
     EvidenceOut,
     ExchangeOut,
+    GuardOut,
     HistoryEntry,
     JudgeProvenance,
     JudgeStep,
@@ -152,6 +153,7 @@ def _trail(
             model_version=current.model_version,
             model_hash=current.model_hash,
             thresholds_known=known,
+            guard=GuardOut(**current.guard) if current.guard else None,
         )
     jc = cfg.classification.ml.judge
     if txn is not None and jc is not None:

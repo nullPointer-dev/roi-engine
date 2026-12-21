@@ -874,6 +874,7 @@ export interface components {
             automatic_wrong: boolean;
             /** Decided */
             decided: boolean;
+            guard?: components["schemas"]["GuardOut"] | null;
             /** Hi */
             hi: number | null;
             /** Leans */
@@ -1210,6 +1211,25 @@ export interface components {
             previous?: components["schemas"]["TotalsOut"] | null;
             previous_as_booked?: components["schemas"]["TotalsOut"] | null;
             totals: components["schemas"]["TotalsOut"];
+        };
+        /**
+         * GuardOut
+         * @description The guard blocked the classifier's automatic call: the score crossed a line only
+         *     because of how the person behaved afterwards; the text alone does not cross it.
+         */
+        GuardOut: {
+            /** Crossed */
+            crossed: string;
+            /** Leans */
+            leans: string;
+            /** Line */
+            line: number;
+            /** Text P */
+            text_p: number;
+            /** Text Prime */
+            text_prime: number | null;
+            /** Text Side */
+            text_side: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

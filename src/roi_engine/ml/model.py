@@ -43,7 +43,7 @@ from typing import Any
 from roi_engine.classify import Prediction, request_of_signal
 from roi_engine.config.schema import BEHAVIOURS, MLFeatures
 from roi_engine.loops.text import normalise
-from roi_engine.models import ModelStamp, Outcome
+from roi_engine.models import Guard, ModelStamp, Outcome
 
 Encoder = Callable[[list[str]], Any]
 """Texts in, unit-length vectors out (n, d)."""
@@ -725,6 +725,7 @@ class ModelClassifier:
         blocked = (wants_wrong and text_wrong is False) or (p < t.lo and text_wrong is True)
         decided = (wants_wrong or p < t.lo) and not blocked
         why = f"the classifier puts the chance the reply is wrong at {p:.2f}"
+        guard: Guard | None = None
         if blocked:
             assert text_p is not None
             assert text_wrong is not None
@@ -738,6 +739,14 @@ class ModelClassifier:
                 f"{which} ({text_side:.2f}), so it leans that way"
             )
             confidence = text_side
+            guard = Guard(
+                crossed="wrong" if wants_wrong else "success",
+                line=round(t.hi if wants_wrong else t.lo, 4),
+                text_p=round(text_p, 4),
+                text_prime=None if text_prime is None else round(text_prime, 4),
+                leans="wrong" if leans_wrong else "success",
+                text_side=round(text_side, 4),
+            )
         else:
             leans_wrong = p >= t.lean
             confidence = p if leans_wrong else 1 - p
@@ -759,6 +768,7 @@ class ModelClassifier:
             decided=decided,
             p_wrong=round(p, 4),
             model=self.stamp,
+            guard=guard,
         )
 
 

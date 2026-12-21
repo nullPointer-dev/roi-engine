@@ -24,7 +24,7 @@ from typing import Any, Literal, Protocol
 
 from roi_engine.compiled import CompiledConfig
 from roi_engine.config.schema import IndustryConfig
-from roi_engine.models import Classification, Method, ModelStamp, Outcome, Verdict
+from roi_engine.models import Classification, Guard, Method, ModelStamp, Outcome, Verdict
 
 
 @dataclass(slots=True, frozen=True)
@@ -38,6 +38,8 @@ class Prediction:
     uncertain band. None: a classifier without thresholds (`review_threshold` applies)."""
     p_wrong: float | None = None
     model: ModelStamp | None = None
+    guard: Guard | None = None
+    """When the guard blocked an automatic call: which line, and how the text alone reads."""
 
 
 class Judge(Protocol):
@@ -138,6 +140,7 @@ def _from_prediction(
             reason=p.reason if confident else f"{p.reason} (confidence below {threshold:g})",
             model=p.model,
             p_wrong=p.p_wrong,
+            guard=p.guard,
         )
     if p.decided:
         return Classification(
@@ -151,6 +154,7 @@ def _from_prediction(
             reason=p.reason,
             model=p.model,
             p_wrong=p.p_wrong,
+            guard=p.guard,
         )
     verdict = judge(request_of(ctx, cc), text, ctx, cc) if judge is not None else None
     if verdict is None:
@@ -172,6 +176,7 @@ def _from_prediction(
             reason=f"{p.reason}; it is in the uncertain band and {why}",
             model=p.model,
             p_wrong=p.p_wrong,
+            guard=p.guard,
         )
     agree = verdict.outcome == p.outcome
     return Classification(
@@ -191,6 +196,7 @@ def _from_prediction(
         verdict=verdict,
         model=p.model,
         p_wrong=p.p_wrong,
+        guard=p.guard,
     )
 
 

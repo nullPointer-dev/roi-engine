@@ -620,3 +620,35 @@ def test_the_review_queue_splits_what_it_holds_and_shows_both_opinions(client: T
         "wrong",
         0.5,
     )
+
+
+class Guarded:
+    """The guard blocked the call: below the success line only because of behaviour."""
+
+    def predict(self, text: str, ctx: Any) -> Prediction:
+        from roi_engine.models import Guard
+
+        return Prediction(
+            Outcome.SUCCESS,
+            0.77,
+            "the classifier puts the chance the reply is wrong at 0.07, but behaviour "
+            "pulled it across; the text alone reads it as a success (0.77), so it leans that way",
+            decided=False,
+            p_wrong=0.07,
+            guard=Guard("success", 0.0723, 0.55, 0.23, "success", 0.77),
+        )
+
+
+def test_the_receipt_carries_the_guard_when_it_blocked_a_call(client: TestClient, monkeypatch):
+    monkeypatch.setattr(scoring, "classifier", lambda: Guarded())
+    client.post("/transactions/batch", json=events(1))
+    c = receipt(client, "j0")["trail"]["classifier"]
+    assert c["guard"] == {
+        "crossed": "success",
+        "line": 0.0723,
+        "text_p": 0.55,
+        "text_prime": 0.23,
+        "leans": "success",
+        "text_side": 0.77,
+    }
+    assert c["decided"] is False and c["leans"] == "success"

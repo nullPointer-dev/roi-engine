@@ -523,6 +523,79 @@ describe("transactions", () => {
     expect(items[1]).toMatch(/^It waits for a person: \S+ v\d+ has no judge\.$/);
   });
 
+  it.each([
+    [
+      "success",
+      0.07,
+      0.0723,
+      "0.070 is below its 0.072 success line, but only because of how the person behaved afterwards; the text alone does not read it as a success, and behaviour never decides alone, so it passes it on, leaning success (0.770) as the text does at 4.5% wrong.",
+    ],
+    [
+      "wrong",
+      0.81,
+      0.8,
+      "0.81 is above its 0.80 wrong line, but only because of how the person behaved afterwards; the text alone does not read it as wrong, and behaviour never decides alone, so it passes it on, leaning success (0.77) as the text does at 4.5% wrong.",
+    ],
+  ])(
+    "says plainly when the guard blocked a call over the %s line",
+    async (crossed, p, line, said) => {
+      serve();
+      server.use(
+        http.get(`${API}/transactions/:id`, ({ params }) =>
+          HttpResponse.json({
+            ...receipt(String(params.id)),
+            status: "needs_review",
+            method: "ml",
+            outcome: "success",
+            confidence: 0.77,
+            p_wrong: p,
+            judge_available: true,
+            trail: {
+              rule_decided: false,
+              hands_over: true,
+              classifier: {
+                p_wrong: p,
+                lo: crossed === "success" ? line : 0.05,
+                hi: crossed === "wrong" ? line : 1.5,
+                share: 0.045,
+                automatic_wrong: crossed === "wrong",
+                decided: false,
+                leans: "success",
+                model_version: "m1",
+                model_hash: "abc1234",
+                thresholds_known: true,
+                guard: {
+                  crossed,
+                  line,
+                  text_p: 0.55,
+                  text_prime: 0.23,
+                  leans: "success",
+                  text_side: 0.77,
+                },
+              },
+              judge: null,
+              person: null,
+              fallback: false,
+              waiting_for: "judge_or_person",
+            },
+          }),
+        ),
+      );
+      renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+      await screen.findByRole("button", { name: "t-1-2" });
+      const steps = await screen.findByRole("list", { name: "How it was decided" });
+      const first = within(steps).getAllByRole("listitem")[0]!.textContent!;
+      expect(first).toContain(said);
+      expect(first).not.toMatch(/in between/);
+      // the waiting line leans by the same figure Review's queue shows
+      expect(
+        screen.getByText(
+          /^Not decided yet: the ML classifier leans success \(0\.77(00)?, as the text alone reads it\)/,
+        ),
+      ).toBeInTheDocument();
+    },
+  );
+
   it("pages forward and back", async () => {
     serve();
     renderApp("/transactions?industry=alpha_ops&period=2026-11");
