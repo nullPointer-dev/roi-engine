@@ -31,6 +31,7 @@ import {
   monthName,
   monthRange,
   previousMonth,
+  previousWindow,
   rangeLabel,
 } from "../lib/dates";
 import {
@@ -63,7 +64,9 @@ export function OverviewPage() {
   const g = useGlobal();
   if (!g.period || !g.range) return <NoDataYet />;
   const month = monthName(g.period, g.money.locale);
-  const before = monthName(previousMonth(g.period), g.money.locale);
+  // the window the API compares with: the month before, or for a month to date the
+  // same days of it ("1 to 15 November")
+  const before = previousWindow(g.period, g.range, g.money.locale);
   return <Overview month={month} before={before} range={g.range} />;
 }
 
@@ -323,7 +326,7 @@ function FixesPanel({ month }: { month: string }) {
   const note = !shown
     ? undefined
     : anyFix && anyDay
-      ? `Savings re-scored on ${month}’s transactions, then the days net return broke its pattern`
+      ? `Savings re-scored on ${month}’s transactions, then the days when net return broke its pattern`
       : anyFix
         ? `Savings re-scored on ${month}’s transactions`
         : anyDay

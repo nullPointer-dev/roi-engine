@@ -59,13 +59,18 @@ export function dayLabel(day: string, locale: string): string {
  * "1 to 30 November 2026" in en-IN, "November 1 to 30, 2026" in en-US: the start day
  * goes next to the end date's own day, so the locale's order holds.
  */
-export function rangeLabel(from: string, to: string, locale: string): string {
+export function rangeLabel(
+  from: string,
+  to: string,
+  locale: string,
+  opts: { year?: boolean } = {},
+): string {
   const a = utcDate(from);
   const b = utcDate(to);
   const full = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "long",
-    year: "numeric",
+    year: opts.year === false ? undefined : "numeric",
     timeZone: "UTC",
   });
   if (from.slice(0, 7) !== to.slice(0, 7)) {
@@ -81,6 +86,28 @@ export function rangeLabel(from: string, to: string, locale: string): string {
     .formatToParts(b)
     .map((p) => (p.type === "day" ? `${startDay} to ${p.value}` : p.value))
     .join("");
+}
+
+/**
+ * The window a period is compared with, as the API picks it: the month before
+ * ("October"), or for a month to date the same days of the month before ("1 to 15
+ * November"), never a whole month it is not compared with.
+ */
+export function previousWindow(
+  period: string,
+  range: { from: string; to: string } | null,
+  locale: string,
+): string {
+  const before = previousMonth(period);
+  const month = monthRange(period);
+  if (!range || range.from !== month.from || range.to >= month.to) {
+    return monthName(before, locale);
+  }
+  const last = monthRange(before).to;
+  const day = String(Number(range.to.slice(8, 10))).padStart(2, "0");
+  const end = `${before}-${day}` < last ? `${before}-${day}` : last;
+  if (end === last) return monthName(before, locale);
+  return rangeLabel(`${before}-01`, end, locale, { year: false });
 }
 
 /** An instant in the industry's timezone: "30 November 2026 at 18:42". */

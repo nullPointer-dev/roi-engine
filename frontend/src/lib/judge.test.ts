@@ -18,6 +18,6 @@ describe("the judge's provenance", () => {
         "en-IN",
         "Asia/Kolkata",
       ),
-    ).toBe("Judged live at 14:02 by vendor/judge:free in 3.4 s.");
+    ).toBe("Judged live on 22 Dec at 14:02 by vendor/judge:free in 3.4 s.");
   });
 });

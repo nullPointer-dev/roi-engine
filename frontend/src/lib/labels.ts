@@ -84,6 +84,7 @@ export function methodPhrase(method: string): string {
   const phrases: Record<string, string> = {
     rule: "a rule",
     ml: "the ML classifier",
+    judge: "the judge",
     human: "a person",
     fallback: "the fallback, as nothing else could decide",
   };

@@ -365,6 +365,9 @@ class Receipt(TransactionRowOut):
     model_hash: str | None = None
     judge: JudgeProvenance | None = None
     """When the judge was asked: which model, when, how fast, batch or live."""
+    p_wrong: float | None = None
+    """The classifier's chance that the reply is wrong, when it read one: for a result
+    still waiting, its leaning, not a decision."""
     judge_available: bool = False
     """Whether the judge can be asked about it: its config version has a judge (with a
     free model) and there is a reply to judge. Without one it waits for a person."""

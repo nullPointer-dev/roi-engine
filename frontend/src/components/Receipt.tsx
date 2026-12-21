@@ -19,6 +19,7 @@ import {
   humanise,
   inline,
   label,
+  type Labels,
   methodPhrase,
   outcomeMark,
 } from "../lib/labels";
@@ -142,13 +143,7 @@ function Body({ r }: { r: S["Receipt"] }) {
       <div>
         <h3>Why it ended this way</h3>
         <p className="prose">{why(r)}</p>
-        <p className="note">
-          Decided by {methodPhrase(r.method)}, confidence{" "}
-          {new Intl.NumberFormat(m.locale, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          }).format(r.confidence)}
-        </p>
+        <p className="note">{decidedBy(r, m.locale, g.labels)}</p>
         {r.judge && <p className="note">{provenance(r.judge, m.locale, g.timezone)}</p>}
         {r.status === "needs_review" && r.method === "ml" && r.judge_available && (
           <AskJudge id={r.transaction_id} tenant={r.tenant} />
@@ -224,6 +219,21 @@ function Body({ r }: { r: S["Receipt"] }) {
 }
 
 /** "Ask the judge now": one request for this transaction, the verdict shown when it lands. */
+/** Who decided, and how sure; a result still waiting is a leaning, not a decision. */
+function decidedBy(r: S["Receipt"], locale: string, labels: Labels): string {
+  const two = (v: number) =>
+    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+      v,
+    );
+  if (r.status === "needs_review" && r.method === "ml") {
+    const leans = label(r.outcome, labels).toLowerCase();
+    const chance = r.p_wrong != null ? ` (chance of wrong ${two(r.p_wrong)})` : "";
+    const who = r.judge_available ? "the judge or a person" : "a person";
+    return `Not decided yet: the ML classifier leans ${leans}${chance}, so it waits for ${who}.`;
+  }
+  return `Decided by ${methodPhrase(r.method)}, confidence ${two(r.confidence)}`;
+}
+
 function AskJudge({ id, tenant }: { id: string; tenant: string }) {
   const client = useQueryClient();
   // off or paused (the day's limit, the reserve, the hourly cap): the button cannot

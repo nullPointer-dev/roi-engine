@@ -1,6 +1,6 @@
 /**
  * The judge's provenance in words: a batch answer ("Judged in the 20 Dec batch by …")
- * or a live one ("Judged live at 14:02 by … in 3.4 s").
+ * or a live one ("Judged live on 21 Dec at 14:02 by … in 3.4 s").
  */
 import type { S } from "../api/client";
 
@@ -24,6 +24,7 @@ export function provenance(j: S["JudgeProvenance"], locale: string, timeZone: st
     j.latency_s != null
       ? ` in ${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(j.latency_s)} s`
       : "";
-  if (j.live) return `Judged live${time ? ` at ${time}` : ""} by ${j.model}${fast}.`;
+  if (j.live)
+    return `Judged live${day ? ` on ${day}` : ""}${time ? ` at ${time}` : ""} by ${j.model}${fast}.`;
   return `Judged in the ${day ?? "earlier"} batch${time ? ` at ${time}` : ""} by ${j.model}${fast}.`;
 }

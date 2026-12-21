@@ -105,6 +105,15 @@ describe("overview", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the same days of the month before for a month to date", async () => {
+    serve();
+    renderApp("/?industry=alpha_ops&period=2026-12");
+    expect(
+      await screen.findByText(/from 1 to 15 December 2026, compared with 1 to 15 November\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/compared with November/)).toBeNull();
+  });
+
   it("heads the fixes panel by what it shows: only anomaly days are days to look into", async () => {
     serve();
     server.use(
@@ -124,7 +133,7 @@ describe("overview", () => {
     const panel = await screen.findByRole("region", { name: "Fix these first" });
     expect(
       await within(panel).findByText(
-        "Savings re-scored on November’s transactions, then the days net return broke its pattern",
+        "Savings re-scored on November’s transactions, then the days when net return broke its pattern",
       ),
     ).toBeInTheDocument();
   });

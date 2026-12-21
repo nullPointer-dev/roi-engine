@@ -1649,6 +1649,8 @@ export interface components {
             outcome: string;
             /** Outcome Value */
             outcome_value: number;
+            /** P Wrong */
+            p_wrong?: number | null;
             /** Primary Team */
             primary_team: string | null;
             /** Reason */

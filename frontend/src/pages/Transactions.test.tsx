@@ -235,8 +235,9 @@ describe("transactions", () => {
     await screen.findByRole("button", { name: "t-1-2" }); // the list, then its receipt
     await userEvent.click(await screen.findByRole("button", { name: "Ask the judge now" }));
     expect(
-      await screen.findByText("Judged live at 14:02 by vendor/judge:free in 3.4 s."),
+      await screen.findByText("Judged live on 22 Dec at 14:02 by vendor/judge:free in 3.4 s."),
     ).toBeInTheDocument();
+    expect(screen.getByText(/^Decided by the judge, confidence/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ask the judge now" })).toBeNull();
   });
 
@@ -290,6 +291,8 @@ describe("transactions", () => {
           judge: null,
           // t-1-1 was scored by a config version without a judge: it waits for a person
           judge_available: params.id !== "t-1-1",
+          outcome: "wrong",
+          p_wrong: 0.45,
         }),
       ),
       http.get(`${API}/judge/status`, () =>
@@ -311,13 +314,24 @@ describe("transactions", () => {
     );
     const { unmount } = renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
     await screen.findByRole("button", { name: "t-1-2" });
-    await screen.findByText(/Decided by/);
+    // a leaning, not a decision: never "Decided by the ML classifier, confidence 0.45"
+    expect(
+      await screen.findByText(
+        "Not decided yet: the ML classifier leans wrong (chance of wrong 0.45), so it waits for a person.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Decided by the ML classifier/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Ask the judge now" })).toBeNull();
     unmount();
     renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-2");
     await screen.findByRole("button", { name: "t-1-1" });
     const ask = await screen.findByRole("button", { name: "Ask the judge now" });
     await waitFor(() => expect(ask).toBeDisabled());
+    expect(
+      screen.getByText(
+        "Not decided yet: the ML classifier leans wrong (chance of wrong 0.45), so it waits for the judge or a person.",
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         "The judge cannot be asked now: only 3 free requests left today (reserve 3).",

@@ -2892,6 +2892,17 @@
             "title": "Outcome Value",
             "type": "number"
           },
+          "p_wrong": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Wrong"
+          },
           "primary_team": {
             "anyOf": [
               {

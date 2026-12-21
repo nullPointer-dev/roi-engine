@@ -219,6 +219,7 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         )
         if current.judge_model
         else None,
+        p_wrong=current.p_wrong,
         judge_available=_judge_available(cfg, txn),
         lineage=list(rc.lineage),
         history=[

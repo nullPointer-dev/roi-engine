@@ -395,6 +395,7 @@ def test_the_receipt_says_whether_a_judge_can_be_asked(client: TestClient, setup
     october[0]["timestamp"] = "2026-10-12T10:00:00+00:00"
     client.post("/transactions/batch", json=events(1) + october)
     assert receipt(client, "j0")["judge_available"] is True
+    assert receipt(client, "j0")["p_wrong"] == 0.5  # the leaning, for the receipt's words
     r = receipt(client, "j40")
     assert r["status"] == "needs_review" and r["judge_available"] is False
 
