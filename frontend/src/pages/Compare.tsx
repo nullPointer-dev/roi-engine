@@ -507,7 +507,12 @@ function HandlingModes() {
   const title = !modes.data
     ? "Handling modes"
     : recommended
-      ? `${jName}: ${modeLabel(recommended.handling_mode, g.labels)} returns the most per transaction`
+      ? // when every mode loses money, the best one loses the least: never "returns"
+        `${jName}: ${modeLabel(recommended.handling_mode, g.labels)} ${
+          (recommended.totals.net_per_transaction ?? recommended.totals.net) < 0
+            ? "loses the least per transaction"
+            : "returns the most per transaction"
+        }`
       : `${jName} is handled one way`;
 
   return (

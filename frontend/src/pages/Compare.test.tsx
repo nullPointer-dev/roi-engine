@@ -162,6 +162,38 @@ describe("compare", () => {
     await waitFor(() => expect(seen.some((q) => q.get("baseline") === "no_answer")).toBe(true));
   });
 
+  it("says the best mode loses the least when every mode loses money", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/roi/handling-modes`, () =>
+        HttpResponse.json({
+          industry: "alpha_ops",
+          currency: "INR",
+          rows: [
+            {
+              handling_mode: "ai_only",
+              totals: totals(loss),
+              success_rate: 0.6,
+              recommended: false,
+            },
+            {
+              handling_mode: "ai_then_human",
+              totals: { ...totals(loss), net: -80, net_per_transaction: -8.04 },
+              success_rate: 0.9,
+              recommended: true,
+            },
+          ],
+        }),
+      ),
+    );
+    renderApp("/compare?industry=alpha_ops&period=2026-11");
+    expect(
+      await screen.findByRole("heading", { name: /loses the least per transaction$/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /returns the most/ })).toBeNull();
+    expect(screen.getByText("Recommended")).toBeInTheDocument();
+  });
+
   it("compares handling modes on the journey that loses the most", async () => {
     const seen = serve();
     renderApp("/compare?industry=alpha_ops&period=2026-11");
