@@ -861,6 +861,13 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **Templates:** the report gives how many reply templates the sample covers (22 to 24 an industry) and says why these intervals are optimistic: items from one template are correlated.
 - **Trade-off:** honest about n, silent about clustering; the template count is there so a reader can discount it.
 
+**When the judge and the classifier disagree, a person still decides.** A finding from the 21 Dec band; the rule is unchanged.
+- **What the band shows:** chatbot has 340 transactions where the judge disagreed with the classifier's leaning (the API's review queue). In 266 of them the judge said success where the classifier leaned wrong; in 74 it said wrong.
+- **What the sample says:** every success the judge called on its evaluation sample was right, 67 of 67 (exact 95% interval 0.946 to 1.000, `models/judge_metrics.json`). But only 52 of chatbot's 120 sample items fall in the band, and the judge agreed with the classifier on 69% of those, so about 16 disagreements: too few to set a rule on.
+- **Some of the 266 look doubtful.** In cha-7-0028141 the customer asked for delivery by the weekend; the reply gave Tuesday; the judge read that as success ("gives delivery date Tuesday, addressing weekend delivery question").
+- **So the rule stays:** two opinions that disagree go to a person. Trusting the judge's success calls is the first thing to test once there are more labels: it would cut chatbot's disagreements waiting for a person from 340 to 74.
+- **Trade-off:** 266 transactions wait for a person that the judge may have settled right, against booking a plausible-sounding wrong reply as a success.
+
 ## Part B, step 8: receipts, small screens and the weekly summary
 
 **The receipt traces the decision** (`trail` and `exchange` on `GET /transactions/{id}`).
