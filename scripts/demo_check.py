@@ -31,6 +31,13 @@ def get(base: str, path: str) -> Any:
         return json.loads(resp.read())
 
 
+def live_state(s: dict[str, Any]) -> str:
+    """off; on; or paused, with why (the reserve, the cap, a backoff, no allowance read)."""
+    if not s["live"]:
+        return "off"
+    return f"paused: {s['stopped']}" if s.get("stopped") else "on"
+
+
 def main() -> int:
     base = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000"
     problems: list[str] = []
@@ -117,8 +124,11 @@ def main() -> int:
     s = get(base, "/judge/status")
     left = "unknown" if s["remaining"] is None else s["remaining"]
     print(f"judge requests left today: {left} (live judging stops at {s['reserve']} left)")
+    print(f"live judging: {live_state(s)}")
+    oldest = s.get("oldest_pending_s")
     print(
-        f"live judging: {'on' if s['live'] else 'off'}{'; ' + s['stopped'] if s['stopped'] else ''}"
+        f"waiting to ask: {s.get('pending', 0)}"
+        + (f" (the oldest for {oldest:.0f} s)" if oldest is not None else "")
     )
     if not s["live"]:
         problems.append("live judging is off: is OPENROUTER_API_KEY in .env?")
