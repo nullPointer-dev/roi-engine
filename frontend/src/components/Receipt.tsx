@@ -235,11 +235,17 @@ function Trail({ r }: { r: S["Receipt"] }) {
   const g = useGlobal();
   const loc = r.locale;
   const t = r.trail!;
+  const c = t.classifier;
+  // two decimals, or three when the chance and a threshold would print the same at two
+  // ("0.07 ... below 0.07 ... in between" says nothing)
+  const digits = c && collide([c.p_wrong, c.lo, c.hi], loc) ? 3 : 2;
   const two = (v: number) =>
-    new Intl.NumberFormat(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+    new Intl.NumberFormat(loc, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(v);
   const out = (o: string) => label(o, g.labels).toLowerCase();
   const steps: { key: string; text: string; detail?: string }[] = [];
-  const c = t.classifier;
   if (c) {
     const share =
       c.share != null ? `, at ${percent(c.share, loc, { digits: 1 })} of replies wrong` : "";
@@ -290,7 +296,9 @@ function Trail({ r }: { r: S["Receipt"] }) {
       key: "waiting",
       text:
         t.waiting_for === "person"
-          ? "It waits for a person."
+          ? !r.judge_available && !j
+            ? `It waits for a person: ${r.config_name} v${r.config_version} has no judge.`
+            : "It waits for a person."
           : "It waits for the judge, then a person if they disagree.",
     });
   }
@@ -349,7 +357,18 @@ function decidedBy(r: S["Receipt"], locale: string, labels: Labels): string {
     const who = r.judge_available ? "the judge or a person" : "a person";
     return `Not decided yet: the ML classifier leans ${leans}${chance}, so it waits for ${who}.`;
   }
+  if (r.status === "needs_review" && r.method === "judge") {
+    // the judge and the classifier disagree: the judge's verdict is booked, not decided
+    return `Booked as the judge’s verdict (${label(r.outcome, labels).toLowerCase()}, ${two(r.confidence)}) until a person decides.`;
+  }
   return `Decided by ${methodPhrase(r.method)}, confidence ${two(r.confidence)}`;
+}
+
+/** Whether any two of these would print the same at two decimals. */
+function collide(values: (number | null | undefined)[], locale: string): boolean {
+  const f = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const shown = values.filter((v): v is number => v != null).map((v) => f.format(v));
+  return new Set(shown).size < shown.length;
 }
 
 function AskJudge({ id, tenant }: { id: string; tenant: string }) {

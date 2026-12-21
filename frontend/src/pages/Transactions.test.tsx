@@ -436,6 +436,93 @@ describe("transactions", () => {
     expect(screen.getByText("Your password was reset.")).toBeInTheDocument();
   });
 
+  it("books a disagreement as the judge's verdict until a person decides", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/transactions/:id`, ({ params }) =>
+        HttpResponse.json({
+          ...receipt(String(params.id)),
+          status: "needs_review",
+          method: "judge",
+          outcome: "success",
+          confidence: 0.95,
+          trail: {
+            rule_decided: false,
+            hands_over: true,
+            classifier: null,
+            judge: {
+              model: "vendor/judge:free",
+              at: "2026-12-20",
+              live: false,
+              latency_s: null,
+              label: "success",
+              confidence: 0.95,
+              reason: "it answers the question",
+              agreed: false,
+            },
+            person: null,
+            fallback: false,
+            waiting_for: "person",
+          },
+        }),
+      ),
+    );
+    renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+    await screen.findByRole("button", { name: "t-1-2" });
+    expect(
+      await screen.findByText(
+        "Booked as the judge’s verdict (success, 0.95) until a person decides.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Decided by the judge/)).toBeNull();
+  });
+
+  it("prints three decimals when the chance and a threshold would read the same, and says why it waits for a person", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/transactions/:id`, ({ params }) =>
+        HttpResponse.json({
+          ...receipt(String(params.id)),
+          status: "needs_review",
+          method: "ml",
+          outcome: "wrong",
+          p_wrong: 0.0712,
+          judge_available: false,
+          trail: {
+            rule_decided: false,
+            hands_over: true,
+            classifier: {
+              p_wrong: 0.0712,
+              lo: 0.0704,
+              hi: 0.72,
+              share: 0.045,
+              automatic_wrong: false,
+              decided: false,
+              leans: "wrong",
+              model_version: "m1",
+              model_hash: "abc1234",
+              thresholds_known: true,
+            },
+            judge: null,
+            person: null,
+            fallback: false,
+            waiting_for: "person",
+          },
+        }),
+      ),
+    );
+    renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+    await screen.findByRole("button", { name: "t-1-2" });
+    const steps = await screen.findByRole("list", { name: "How it was decided" });
+    const items = within(steps)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(items[0]).toMatch(
+      /chance of wrong at 0\.071, .*a success below 0\.070 and never calls wrong/,
+    );
+    expect(items[1]).toMatch(/^It waits for a person: \S+ v\d+ has no judge\.$/);
+  });
+
   it("pages forward and back", async () => {
     serve();
     renderApp("/transactions?industry=alpha_ops&period=2026-11");
