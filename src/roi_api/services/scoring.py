@@ -426,6 +426,11 @@ def sweep_idle(session: Session, *, now: datetime | None = None) -> int:
     if not keys:
         return 0
     report = rescore(session, keys, trigger="idle", now=at, source=source)
+    # a transaction closed by the idle timeout can land in the band like any other:
+    # it joins live judging too
+    from roi_api.services import judge_live
+
+    judge_live.notice(report.results)
     return sum(1 for r in report.results if r.state is State.CLOSED)
 
 

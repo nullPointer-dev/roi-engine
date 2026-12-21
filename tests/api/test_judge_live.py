@@ -412,3 +412,38 @@ def test_the_review_queue_counts_what_only_a_person_can_settle(client: TestClien
     reasons = {i["transaction_id"]: i["reason"] for i in q["items"]}
     assert reasons["j40"].endswith("has no judge, so it waits for a person")
     assert reasons["j0"].endswith("the judge has not answered it yet")
+
+
+def test_a_transaction_closed_by_the_idle_timeout_joins_live_judging(client: TestClient, setup, db):
+    from datetime import UTC, datetime, timedelta
+
+    from roi_api.services.scoring import sweep_idle
+
+    from tests.conftest import ROOT, latest_version
+
+    make, _ = setup
+    # a version whose rules leave an idle close to the classifier (the shipped ones call it
+    # no answer first; a config added from YAML need not)
+    live = latest_version("chatbot")
+    text = (ROOT / "configs" / "chatbot" / f"v{live}.yaml").read_text()
+    text = text.replace(f"version: {live}", f"version: {live + 1}", 1).replace(
+        ", {field: idle_closed, op: eq, value: true}", ""
+    )
+    assert "idle_closed" not in text
+    assert client.post("/configs", json={"name": "chatbot", "yaml": text}).status_code == 201
+    published = client.post("/configs/chatbot/publish", json={"version": live + 1})
+    assert published.status_code == 200, published.text
+    fake = FakeClient(["echo"])
+    worker = make(fake)
+    quiet = events(1)
+    del quiet[0]["signals"]["status"]  # never completed: it closes when it goes quiet
+    quiet[0]["timestamp"] = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+    client.post("/transactions/batch", json=quiet)
+    assert receipt(client, "j0")["status"] == "open"
+    worker.flush()
+    assert fake.bodies == []  # open: nothing to judge yet
+    assert sweep_idle(db, now=datetime.fromisoformat(quiet[0]["timestamp"]) + timedelta(days=1))
+    assert receipt(client, "j0")["status"] == "needs_review"
+    worker.flush()
+    assert len(fake.bodies) == 1
+    assert receipt(client, "j0")["method"] == "judge"
