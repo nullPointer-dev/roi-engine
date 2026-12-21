@@ -215,9 +215,44 @@ def deterministic(f: Facts) -> str:
 _TOKEN = re.compile(
     r"(?P<sign>[\u2212\-+])?(?P<sym>[₹$€£])?(?P<num>\d[\d,]*(?:\.\d+)?)(?P<unit>%|L\b|K\b)?"
 )
-UP = frozenset({"up", "rose", "risen", "rising", "higher", "increase", "increased", "increasing"})
+UP = frozenset(
+    {
+        "up",
+        "rose",
+        "rise",
+        "rises",
+        "risen",
+        "rising",
+        "higher",
+        "increase",
+        "increased",
+        "increasing",
+        "gain",
+        "gains",
+        "gained",
+        "grew",
+        "growth",
+        "climbed",
+    }
+)
 DOWN = frozenset(
-    {"down", "fell", "fallen", "falling", "lower", "decrease", "decreased", "decreasing"}
+    {
+        "down",
+        "fell",
+        "fallen",
+        "falling",
+        "lower",
+        "decrease",
+        "decreased",
+        "decreasing",
+        "drop",
+        "drops",
+        "dropped",
+        "decline",
+        "declines",
+        "declined",
+        "slipped",
+    }
 )
 
 

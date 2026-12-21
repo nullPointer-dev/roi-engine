@@ -107,6 +107,11 @@ def test_the_check_keeps_the_sign_the_unit_and_the_direction():
     assert weekly.wrong_direction("Net return fell 6.1% on the week before.", f)
     assert weekly.wrong_direction("Net return moved 6.1% on the week before.", f)
     assert not weekly.wrong_direction("Net return rose 6.1% on the week before.", f)
+    # the other ways a model says it: "a 6.1% rise" is right, not a reason to fall back
+    for said in ("a 6.1% rise", "it gained 6.1%", "it grew 6.1%", "6.1% growth", "it climbed 6.1%"):
+        assert not weekly.wrong_direction(f"Net return showed {said} on the week before.", f)
+    for said in ("a 6.1% drop", "it dropped 6.1%", "a 6.1% decline", "it slipped 6.1%"):
+        assert weekly.wrong_direction(f"Net return showed {said} on the week before.", f)
     assert not weekly.wrong_direction(weekly.deterministic(f), f)
     # each case falls back to the template
     for bad in (
