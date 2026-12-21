@@ -238,12 +238,16 @@ function Trail({ r }: { r: S["Receipt"] }) {
   const c = t.classifier;
   // two decimals, or three when the chance and a threshold would print the same at two
   // ("0.07 ... below 0.07 ... in between" says nothing)
+  // p and its thresholds get two decimals, or more when two of them would print the same
+  // ("0.07 ... below 0.07" says nothing); confidences always get two
   const digits = c ? distinctDigits([c.p_wrong, c.lo, c.hi, c.guard?.line], loc) : 2;
-  const two = (v: number) =>
+  const fig = (v: number) =>
     new Intl.NumberFormat(loc, {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     }).format(v);
+  const two = (v: number) =>
+    new Intl.NumberFormat(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
   const out = (o: string) => label(o, g.labels).toLowerCase();
   const steps: { key: string; text: string; detail?: string }[] = [];
   if (c) {
@@ -252,13 +256,13 @@ function Trail({ r }: { r: S["Receipt"] }) {
     const edges =
       c.lo != null && c.hi != null && !c.guard
         ? c.automatic_wrong
-          ? ` It calls a reply a success below ${two(c.lo)} and wrong from ${two(c.hi)}.`
-          : ` It calls a reply a success below ${two(c.lo)} and never calls wrong on its own.`
+          ? ` It calls a reply a success below ${fig(c.lo)} and wrong from ${fig(c.hi)}.`
+          : ` It calls a reply a success below ${fig(c.lo)} and never calls wrong on its own.`
         : "";
     const gd = c.guard;
     const then = gd
       ? // the guard blocked the call: behaviour alone pulled the score across a line
-        ` ${two(c.p_wrong)} is ${gd.crossed === "success" ? "below" : "above"} its ${two(gd.line)} ${gd.crossed} line, but only because of how the person behaved afterwards; the text alone does not read it as ${gd.crossed === "success" ? "a success" : "wrong"}, and behaviour never decides alone, so it passes it on, leaning ${out(gd.leans)} (${two(gd.text_side)}) as the text does${c.share != null ? ` at ${percent(c.share, loc, { digits: 1 })} wrong` : ""}.`
+        ` ${fig(c.p_wrong)} is ${gd.crossed === "success" ? "below" : "above"} its ${fig(gd.line)} ${gd.crossed} line, but only because of how the customer behaved afterwards. Read on its own, the text is less sure, and behaviour never decides alone, so it passes it on, leaning ${out(gd.leans)} (${two(gd.text_side)}).`
       : c.decided
         ? ` So it decided: ${out(r.outcome)}.`
         : ` That is in between, so it leans ${out(c.leans)} and passes it on.`;
@@ -267,7 +271,7 @@ function Trail({ r }: { r: S["Receipt"] }) {
       : undefined;
     steps.push({
       key: "classifier",
-      text: `The classifier puts the chance of wrong at ${two(c.p_wrong)}${share}.${edges}${then}`,
+      text: `The classifier puts the chance of wrong at ${fig(c.p_wrong)}${share}.${edges}${then}`,
       detail: model,
     });
   }

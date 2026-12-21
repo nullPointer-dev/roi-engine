@@ -528,13 +528,13 @@ describe("transactions", () => {
       "success",
       0.07,
       0.0723,
-      "0.070 is below its 0.072 success line, but only because of how the person behaved afterwards; the text alone does not read it as a success, and behaviour never decides alone, so it passes it on, leaning success (0.770) as the text does at 4.5% wrong.",
+      "0.070 is below its 0.072 success line, but only because of how the customer behaved afterwards. Read on its own, the text is less sure, and behaviour never decides alone, so it passes it on, leaning success (0.77).",
     ],
     [
       "wrong",
       0.81,
       0.8,
-      "0.81 is above its 0.80 wrong line, but only because of how the person behaved afterwards; the text alone does not read it as wrong, and behaviour never decides alone, so it passes it on, leaning success (0.77) as the text does at 4.5% wrong.",
+      "0.81 is above its 0.80 wrong line, but only because of how the customer behaved afterwards. Read on its own, the text is less sure, and behaviour never decides alone, so it passes it on, leaning success (0.77).",
     ],
   ])(
     "says plainly when the guard blocked a call over the %s line",
