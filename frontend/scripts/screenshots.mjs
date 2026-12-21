@@ -20,14 +20,33 @@ const industry = process.argv[3] ?? "chatbot";
 const period = process.argv[4] ?? "2026-11";
 const query = `industry=${encodeURIComponent(industry)}&period=${encodeURIComponent(period)}`;
 
+// SHOTS_TXN: a receipt to open on Transactions (a judge-decided one shows the whole
+// decision trail); SHOTS_DIFF: the version whose changes Config shows (one that changes a
+// value or penalty); SHOTS_ONLY: a comma-separated subset of the names below.
+const txn = process.env.SHOTS_TXN;
+const diff = process.env.SHOTS_DIFF;
+const only = (process.env.SHOTS_ONLY ?? "").split(",").filter(Boolean);
+
+/** Config: move the looped penalty's slider a few steps, so the impact preview shows a
+ * change. Client-side only: nothing is checked or published. */
+async function moveSlider(page) {
+  const rule = page.getByLabel("Value or penalty");
+  const options = await rule.locator("option").allTextContents();
+  const looped = options.find((o) => /looped/i.test(o));
+  if (looped) await rule.selectOption({ label: looped });
+  const slider = page.locator("#ruleValue");
+  await slider.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+}
+
 const TABS = [
-  ["overview", "/"],
-  ["flows", "/flows"],
-  ["compare", "/compare"],
-  ["transactions", "/transactions"],
-  ["costs", "/costs"],
-  ["config", "/config"],
-  ["review", "/review"],
+  ["1-overview", "/"],
+  ["2-flows", "/flows"],
+  ["3-compare", "/compare"],
+  ["4-transactions", "/transactions", txn ? `&txn=${encodeURIComponent(txn)}` : ""],
+  ["5-costs", "/costs"],
+  ["6-config", "/config", diff ? `&diff=${encodeURIComponent(diff)}` : "", moveSlider],
+  ["7-review", "/review"],
 ];
 
 /** Wait until the page has its data: no request in flight, no skeleton, fonts loaded. */
@@ -43,10 +62,14 @@ async function settled(page) {
   await page.waitForTimeout(500); // charts finish their first paint
 }
 
-async function capture(browser, name, path, viewport) {
+async function capture(browser, name, path, viewport, extra = "", prepare = null) {
   const page = await browser.newPage({ viewport, reducedMotion: "reduce", deviceScaleFactor: 1 });
-  await page.goto(`${base}${path}?${query}`);
+  await page.goto(`${base}${path}?${query}${extra}`);
   await settled(page);
+  if (prepare) {
+    await prepare(page);
+    await settled(page);
+  }
   const file = resolve(out, `${name}.png`);
   await page.screenshot({ path: file });
   await page.close();
@@ -56,10 +79,13 @@ async function capture(browser, name, path, viewport) {
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  for (const [i, [name, path]] of TABS.entries()) {
-    await capture(browser, `${i + 1}-${name}`, path, { width: 1280, height: 800 });
+  for (const [name, path, extra, prepare] of TABS) {
+    if (only.length && !only.includes(name)) continue;
+    await capture(browser, name, path, { width: 1280, height: 800 }, extra, prepare);
   }
-  await capture(browser, "overview-390", "/", { width: 390, height: 844 });
+  if (!only.length || only.includes("overview-390")) {
+    await capture(browser, "overview-390", "/", { width: 390, height: 844 });
+  }
 } finally {
   await browser.close();
 }

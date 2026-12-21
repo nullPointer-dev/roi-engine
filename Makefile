@@ -1,5 +1,5 @@
 # Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
-.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check screenshots gif llm-status llm-probe summarise-week judge-day evaluate-judge
+.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check screenshots screenshots-stack gif llm-status llm-probe summarise-week judge-day evaluate-judge
 
 FRONTEND := $(wildcard frontend/package.json)
 
@@ -78,6 +78,15 @@ demo-check:
 # Playwright (a capture tool, not tests) from the keyless self-contained image.
 screenshots:
 	sh scripts/screenshots.sh
+
+# The three screenshots taken from the running keyed stack (make demo), read-only: Review
+# with the judge's budget, a judge-decided receipt, and a version's value changes with the
+# penalty slider moved (client-side only: nothing is checked or published).
+SHOTS_TXN ?= cha-7-0028750
+SHOTS_DIFF ?= 4
+screenshots-stack:
+	cd frontend && SHOTS_ONLY=4-transactions,6-config,7-review SHOTS_TXN=$(SHOTS_TXN) \
+	  SHOTS_DIFF=$(SHOTS_DIFF) node scripts/screenshots.mjs http://localhost:8080
 
 # The README's GIF, cut from the recording: make gif VIDEO=rec.mp4 START=01:12 SECONDS=12
 # (at most 15 s; the width steps down until it is under 5 MB).
