@@ -486,6 +486,15 @@ Money misattributed per 1,000 is the same with and without the judge in chatbot,
 | hospital_admin | 63 | 202 | 161 |
 | voice_agent | 65 | 228 | 190 |
 
+**The seed's band, judged so far** (`models/judge_band.json` against the cache): 1,170 of 1,760 items in 78 of 124 batches, 95.1% of the money at risk (each batch's money at stake over the cost of a person's review). The rest waits for a person.
+
+| Industry | Items judged | Batches judged |
+|---|---|---|
+| chatbot | 915 of 1,339 | 61 of 92 |
+| ecommerce | 30 of 38 | 2 of 3 |
+| hospital_admin | 15 of 74 | 1 of 7 |
+| voice_agent | 210 of 309 | 14 of 22 |
+
 ## The whole chain on simulated traffic
 
 `scripts/evaluate.py` generates the demo traffic at scale 1.0 and scores it with

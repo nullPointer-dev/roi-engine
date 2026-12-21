@@ -251,6 +251,50 @@ def _and(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
+def band_section() -> str:
+    """The seed's uncertain band (models/judge_band.json) against the committed cache: how
+    much the daily batch runs have judged, and what is left for a person."""
+    band_path = MODELS / "judge_band.json"
+    if not band_path.exists():
+        return ""
+    from roi_api.services.judge import read_cache
+
+    cache = read_cache(MODELS / "judge_cache.jsonl")
+    band = json.loads(band_path.read_text())
+    review = {k: v["review_cost"] for k, v in band["summary"].items()}
+    rows: dict[str, list[int]] = {}
+    weight = cleared = 0.0
+    for g in band["groups"]:
+        items = g["items"]
+        got = sum(
+            1 for it in items if (a := cache.get(it["key"])) is not None and a.model in g["models"]
+        )
+        r = rows.setdefault(g["industry"], [0, 0, 0, 0])
+        r[0] += got
+        r[1] += len(items)
+        r[2] += got == len(items)
+        r[3] += 1
+        at_risk = sum(it.get("at_risk", 0) for it in items) / review[g["industry"]]
+        weight += at_risk
+        cleared += at_risk if got == len(items) else 0
+    items_done = sum(r[0] for r in rows.values())
+    items_all = sum(r[1] for r in rows.values())
+    done = sum(r[2] for r in rows.values())
+    batches = sum(r[3] for r in rows.values())
+    out = [
+        f"**The seed's band, judged so far** (`models/judge_band.json` against the cache): "
+        f"{items_done:,} of {items_all:,} items in {done} of {batches} batches, "
+        f"{cleared / weight:.1%} of the money at risk (each batch's money at stake over the "
+        "cost of a person's review). The rest waits for a person.",
+        "",
+        "| Industry | Items judged | Batches judged |",
+        "|---|---|---|",
+    ]
+    for name, r in sorted(rows.items()):
+        out.append(f"| {name} | {r[0]:,} of {r[1]:,} | {r[2]} of {r[3]} |")
+    return "\n".join(out)
+
+
 def judge_section(judge: dict[str, Any]) -> str:
     rows = {n: r for n, r in judge.get("industries", {}).items() if "judge" in r}
     if not rows:
@@ -603,6 +647,7 @@ def main() -> None:
         reliability_of=reliability_of,
         reliability=reliability_table(test[reliability_of]["reliability"]),
         judge=judge_section(judge),
+        band=band_section(),
         judge_model=judge.get("model") or "the first model in each config",
         chain=chain_table(chain),
         prior=prior_table(chain),
@@ -939,6 +984,8 @@ On its sample of the frozen test split (`models/judge_sample.json`: 120 items pe
 industry, stratified by journey and true label):
 
 {judge}
+
+{band}
 
 ## The whole chain on simulated traffic
 
