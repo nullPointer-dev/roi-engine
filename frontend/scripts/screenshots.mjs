@@ -22,21 +22,19 @@ const query = `industry=${encodeURIComponent(industry)}&period=${encodeURICompon
 
 // SHOTS_TXN: a receipt to open on Transactions (a judge-decided one shows the whole
 // decision trail); SHOTS_DIFF: the version whose changes Config shows (one that changes a
-// value or penalty); SHOTS_ONLY: a comma-separated subset of the names below.
+// value or penalty; by default the live one); SHOTS_ONLY: a comma-separated subset of the names below.
 const txn = process.env.SHOTS_TXN;
 const diff = process.env.SHOTS_DIFF;
 const only = (process.env.SHOTS_ONLY ?? "").split(",").filter(Boolean);
 
-/** Config: move the looped penalty's slider a few steps, so the impact preview shows a
- * change. Client-side only: nothing is checked or published. */
+/** Config: click the looped penalty (any type) and move its slider six steps toward a
+ * bigger penalty, so the draft bar shows the change. Client-side only: nothing is checked
+ * or published. */
 async function moveSlider(page) {
-  const rule = page.getByLabel("Value or penalty");
-  const options = await rule.locator("option").allTextContents();
-  const looped = options.find((o) => /looped/i.test(o));
-  if (looped) await rule.selectOption({ label: looped });
-  const slider = page.locator("#ruleValue");
+  await page.getByRole("button", { name: /^Looped, any type, / }).click();
+  const slider = page.locator(".whatif input[type=range]");
   await slider.focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
 }
 
 /** Transactions: bring the receipt's decision trail into view, so the judge's step shows. */

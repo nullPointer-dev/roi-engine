@@ -53,9 +53,10 @@ A retake after `make demo-reset` spends 1 or 2, because the Ask-now verdict is k
 - On a retake after `make demo-reset`, the same transaction already shows "Judged live on …", with no new request.
 
 **2:30 to 3:05: Config: change a penalty, publish v13, no code.**
-- On Config, in the impact preview, choose **Any type, looped** and move the penalty slider. Net return, ROI and the cost of failure change for November.
-- Click **Check v13 against every transaction**: a full re-score agrees with the slider.
-- Add a change note and click **Publish v13**. The version list shows v13 live, and v12 can be rolled back.
+- On Config, the page is the chatbot's whole file in one picture: how a transaction ends (six rules in order), what each ending is worth, and what serving it costs, with November's sum under it.
+- Click **Looped −₹90** under "Failures, any type". The dark draft bar opens: drag its slider to **−₹120**. "With this" drops from ₹1.68L to ₹1.24L, and the note says 1,492 transactions are re-priced and what was spent does not change.
+- Click **Check every transaction**: a full re-score runs, and the button turns into "Checked: it matches".
+- Click **Publish as v13**. The callout says what was published and how many transactions were re-scored; v13 joins the timeline as live, and **Roll back to v12** is one click away.
 
 **3:05 to 3:50: a new industry from YAML, streaming in Live mode.**
 - On Config, click **New industry from YAML** and paste `examples/new_industry.yaml` (field service, rules only, no judge).
