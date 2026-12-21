@@ -21,6 +21,8 @@ os.environ.setdefault("MODELS_DIR", str(Path(__file__).resolve().parent / "no-mo
 # Tests never call the LLM judge: no key, and its run-time cache stays out of the repo.
 os.environ.pop("OPENROUTER_API_KEY", None)
 os.environ.setdefault("JUDGE_CACHE_WRITE", "/dev/null/judge_cache.jsonl")
+# No start-up work in the background (known verdicts, cache warming): tests call it.
+os.environ.setdefault("WARM_START", "0")
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "problem_statement"

@@ -93,6 +93,17 @@ def _warm_models() -> None:
     ml_models.classifier()
 
 
+def _warm_start(factory: sessionmaker[Session]) -> None:
+    """Start-up work that needs no request: apply known judge verdicts to transactions
+    still waiting (a snapshot restored from before they were bought)."""
+    from roi_api.services.judge_live import apply_known
+
+    try:
+        apply_known(factory, ml_models.judge)
+    except Exception:  # the API serves either way; the worker applies them on demand
+        log.exception("applying known judge verdicts failed")
+
+
 def create_app(
     factory: sessionmaker[Session] | None = None, *, sweep_seconds: int | None = None
 ) -> FastAPI:
@@ -114,6 +125,11 @@ def create_app(
         warm = (
             asyncio.create_task(asyncio.to_thread(_warm_models)) if settings.warm_models else None
         )
+        start = (
+            asyncio.create_task(asyncio.to_thread(_warm_start, factory))
+            if settings.warm_start
+            else None
+        )
         from roi_api.services import judge_live
 
         worker = app.state.judge or _live_judge(factory, hub, settings)
@@ -126,6 +142,8 @@ def create_app(
         await hub.close()
         if warm:
             warm.cancel()
+        if start:
+            start.cancel()
         if task:
             task.cancel()
 

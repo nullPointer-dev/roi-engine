@@ -8,7 +8,9 @@ returned or sent to the browser). Tests and CI use a fake transport.
 - **What is asked.** A transaction the classifier leaves in the band (status
   needs_review, decided by ML, with a reply) gets its judge item: the same prompt,
   policy, free models and JSON schema as scripts/judge_day.py, by the same cache key.
-  A key already answered (in the committed batch cache or the database) is never asked.
+  A key already answered (in the committed batch cache or the database) is never asked:
+  its transactions are re-scored with the known verdict straight away (and at start-up,
+  for any left waiting, say by restoring a snapshot taken before the verdict).
 - **Batches.** Up to `batch` items of one policy per request, flushed every `flush_s`
   seconds; a request times out after the client's timeout (30 s). One attempt: a batch
   that fails or times out leaves its items waiting for the judge or a person.
@@ -138,48 +140,37 @@ class LiveJudge:
             with self._lock:
                 self._inbox.extend(keys)
 
-    def _items(self, session: Session, keys: Sequence[TxnKey]) -> list[Pending]:
-        """The judge items for these transactions, if still waiting and not answered."""
+    def _items(
+        self, session: Session, keys: Sequence[TxnKey]
+    ) -> tuple[list[Pending], list[TxnKey]]:
+        """For these transactions, if still waiting: the judge items still to ask, and the
+        transactions whose verdict is already known (to re-score, never to ask again)."""
         if not keys:
+            return [], []
+        return split_waiting(session, self.known(session), waiting(session, keys))
+
+    def known(self, session: Session) -> CachedJudge:
+        """Every verdict already bought: the committed batch cache and the database."""
+        base = self.cached() if self.cached else CachedJudge([])
+        return base.with_answers(stored_answers(session))
+
+    def _rescore_known(self, txns: Sequence[TxnKey]) -> list[Any]:
+        """Apply verdicts already bought to transactions still waiting: no request."""
+        if not txns:
             return []
-        source = DbSource(session)
-        known = self.cached() if self.cached else None
-        stored = stored_answers(session)
-        out: dict[str, Pending] = {}
-        for tenant, txn_id in dict.fromkeys(keys):
-            r = session.scalar(
-                select(ResultRow).where(
-                    ResultRow.tenant == tenant,
-                    ResultRow.transaction_id == txn_id,
-                    ResultRow.is_current.is_(True),
-                )
-            )
-            if r is None or r.status != "needs_review" or r.method != "ml":
-                continue
-            t = session.scalar(
-                select(TransactionRow).where(
-                    TransactionRow.tenant == tenant, TransactionRow.transaction_id == txn_id
-                )
-            )
-            if t is None:
-                continue
-            cfg = source.resolve(r.config_name, r.config_version).config
-            jc = cfg.classification.ml.judge
-            ex = exchange_of(t.signals, cfg)
-            if jc is None or ex.reply is None:
-                continue
-            models = tuple(m for m in jc.models if is_free(m))
-            if not models:
-                continue
-            policy = policy_for(jc, t.journey)
-            key = cache_key(policy, ex.request, ex.reply)
-            if key in stored or (
-                known is not None and known.answer(policy, ex.request, ex.reply, models)
-            ):
-                continue
-            p = out.setdefault(key, Pending(key, ex.request, ex.reply, policy, models, r.industry))
-            p.txns.add((tenant, txn_id))
-        return list(out.values())
+        with self.factory() as session:
+            results = list(scoring.rescore(session, sorted(set(txns)), trigger="judge").results)
+        self._announce(results)
+        return results
+
+    def _announce(self, results: Sequence[Any]) -> None:
+        if not self.on_update or not results:
+            return
+        by_industry: dict[str, list[Any]] = {}
+        for r in results:
+            by_industry.setdefault(r.industry, []).append(r)
+        for industry, rs in by_industry.items():
+            self.on_update(industry, rs)
 
     # ------------------------------------------------------------------ budget
 
@@ -326,17 +317,19 @@ class LiveJudge:
         """Ask about everything waiting, in batches of one policy; the re-scored results."""
         with self._lock:
             inbox, self._inbox = self._inbox, []
+        done: list[Any] = []
         if inbox:
             with self.factory() as session:
-                for p in self._items(session, inbox):
-                    held = self._pending.setdefault(p.key, p)
-                    held.txns |= p.txns
+                items, known = self._items(session, inbox)
+            for p in items:
+                held = self._pending.setdefault(p.key, p)
+                held.txns |= p.txns
+            done.extend(self._rescore_known(known))
         if not self._pending:
-            return []
+            return done
         groups: dict[tuple[str, tuple[str, ...]], list[Pending]] = {}
         for p in self._pending.values():
             groups.setdefault((p.policy, p.models), []).append(p)
-        done: list[Any] = []
         for items in groups.values():
             for i in range(0, len(items), self.batch):
                 part = items[i : i + self.batch]
@@ -349,29 +342,95 @@ class LiveJudge:
                     self._pending.pop(key, None)
                 results = self._apply(answers, part)
                 done.extend(results)
-                if self.on_update:
-                    by_industry: dict[str, list[Any]] = {}
-                    for r in results:
-                        by_industry.setdefault(r.industry, []).append(r)
-                    for industry, rs in by_industry.items():
-                        self.on_update(industry, rs)
+                self._announce(results)
         return done
 
     def ask_now(self, tenant: str, transaction_id: str) -> tuple[list[Any], str | None]:
         """One request for one waiting transaction: its re-scored result, or why not."""
         with self.factory() as session:
-            items = self._items(session, [(tenant, transaction_id)])
+            items, known = self._items(session, [(tenant, transaction_id)])
+        if known:  # bought before (a batch run, or live before a reset): apply it
+            return self._rescore_known(known), None
         if not items:
-            return [], "it is not waiting for the judge, or its verdict is already known"
+            return [], "it is not waiting for the judge"
         answers = self._request(items)
         if not answers:
             return [], self.stopped or "the judge did not answer; it stays waiting"
         self._pending.pop(items[0].key, None)
         results = self._apply(answers, items)
-        if self.on_update:
-            for r in results:
-                self.on_update(r.industry, [r])
+        self._announce(results)
         return results, None
+
+
+def waiting(session: Session, keys: Sequence[TxnKey] | None = None) -> list[tuple[Any, Any]]:
+    """Current results waiting for the judge (needs_review, decided by ML), with their
+    transactions: these keys only, or all of them."""
+    q = (
+        select(ResultRow, TransactionRow)
+        .join(
+            TransactionRow,
+            (TransactionRow.tenant == ResultRow.tenant)
+            & (TransactionRow.transaction_id == ResultRow.transaction_id),
+        )
+        .where(
+            ResultRow.is_current.is_(True),
+            ResultRow.status == "needs_review",
+            ResultRow.method == "ml",
+        )
+    )
+    if keys is None:
+        return [(r, t) for r, t in session.execute(q)]
+    wanted = set(keys)
+    out: list[tuple[Any, Any]] = []
+    ids = sorted({txn for _, txn in wanted})
+    for i in range(0, len(ids), 500):
+        part = ids[i : i + 500]
+        for r, t in session.execute(q.where(ResultRow.transaction_id.in_(part))):
+            if (r.tenant, r.transaction_id) in wanted:
+                out.append((r, t))
+    return out
+
+
+def split_waiting(
+    session: Session, judge: CachedJudge, rows: Sequence[tuple[Any, Any]]
+) -> tuple[list[Pending], list[TxnKey]]:
+    """Waiting transactions, split into judge items still to ask (grouped by cache key)
+    and transactions whose verdict is already known. A transaction whose config has no
+    judge, or no reply to judge, is neither: it waits for a person."""
+    source = DbSource(session)
+    out: dict[str, Pending] = {}
+    known: list[TxnKey] = []
+    for r, t in rows:
+        cfg = source.resolve(r.config_name, r.config_version).config
+        jc = cfg.classification.ml.judge
+        ex = exchange_of(t.signals, cfg)
+        if jc is None or ex.reply is None:
+            continue
+        models = tuple(m for m in jc.models if is_free(m))
+        if not models:
+            continue
+        policy = policy_for(jc, t.journey)
+        if judge.answer(policy, ex.request, ex.reply, models) is not None:
+            known.append((r.tenant, r.transaction_id))
+            continue
+        key = cache_key(policy, ex.request, ex.reply)
+        p = out.setdefault(key, Pending(key, ex.request, ex.reply, policy, models, r.industry))
+        p.txns.add((r.tenant, r.transaction_id))
+    return list(out.values()), known
+
+
+def apply_known(factory: sessionmaker[Session], cached: Callable[[], CachedJudge]) -> int:
+    """At start-up: re-score every transaction waiting for the judge whose verdict is
+    already known (bought after a snapshot that is then restored, say). No request.
+    Returns how many were re-scored."""
+    with factory() as session:
+        judge = cached().with_answers(stored_answers(session))
+        _, known = split_waiting(session, judge, waiting(session))
+        if known:
+            scoring.rescore(session, sorted(set(known)), trigger="judge")
+    if known:
+        log.info("applied %d known judge verdicts to waiting transactions", len(known))
+    return len(known)
 
 
 def _listing(ids: dict[str, Pending]) -> str:

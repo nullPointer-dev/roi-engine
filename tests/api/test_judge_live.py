@@ -183,3 +183,100 @@ def test_a_reseed_keeps_the_verdicts_the_api_bought(client: TestClient, setup, d
     fingerprint.wipe(db)
     assert db.scalar(select(func.count(ResultRow.id))) == 0  # the demo data is gone
     assert db.scalar(select(func.count()).select_from(JudgeVerdictRow)) == 1  # bought: kept
+
+
+def restore_before_verdict(db, txns: list[str]) -> None:
+    """What restoring a snapshot taken before the verdict does to these transactions:
+    the judge's result goes, the earlier one (waiting) is current again. The verdict
+    stays, as judge_verdicts survives a reset."""
+    from sqlalchemy import delete, select, update
+
+    from roi_api.db.tables import ResultRow
+
+    for txn in txns:
+        rows = db.scalars(
+            select(ResultRow).where(ResultRow.transaction_id == txn).order_by(ResultRow.id)
+        ).all()
+        judged = [r.id for r in rows if r.method == "judge"]
+        before = max(r.id for r in rows if r.method != "judge")
+        db.execute(delete(ResultRow).where(ResultRow.id.in_(judged)))
+        db.execute(update(ResultRow).where(ResultRow.id == before).values(is_current=True))
+    db.commit()
+
+
+def test_a_known_verdict_is_applied_at_start_up_and_never_asked_again(
+    client: TestClient, setup, db, monkeypatch
+):
+    import time
+
+    from roi_api.main import create_app
+    from roi_api.settings import get_settings
+
+    make, _ = setup
+    fake = FakeClient(["echo"])
+    worker = make(fake)
+    client.post("/transactions/batch", json=events(2))
+    worker.flush()
+    assert len(fake.bodies) == 1
+    bought = receipt(client, "j0")["judge"]["at"]
+    restore_before_verdict(db, ["j0", "j1"])
+    assert receipt(client, "j0")["status"] == "needs_review"  # the snapshot's state
+
+    # the API starts again on the restored data: known verdicts are applied, no request
+    monkeypatch.setenv("WARM_START", "1")
+    get_settings.cache_clear()
+    monkeypatch.setattr("roi_api.main.ml_models.judge", lambda: CachedJudge([]))
+    try:
+        with TestClient(create_app(db.info["factory"], sweep_seconds=0)) as fresh:
+            fresh.app.state.judge = worker
+            deadline = time.monotonic() + 10
+            while receipt(fresh, "j0")["method"] != "judge" and time.monotonic() < deadline:
+                time.sleep(0.05)
+            for txn in ("j0", "j1"):
+                r = receipt(fresh, txn)
+                assert r["method"] == "judge" and r["status"] != "needs_review"
+                assert r["judge"]["live"] is True and r["judge"]["at"] == bought  # when bought
+    finally:
+        get_settings.cache_clear()
+    assert len(fake.bodies) == 1  # nothing was asked again
+
+
+def test_ask_now_on_a_known_verdict_applies_it_without_a_request(client: TestClient, setup, db):
+    make, _ = setup
+    fake = FakeClient(["echo"])
+    worker = make(fake)
+    client.post("/transactions/batch", json=events(1))
+    worker.flush()
+    restore_before_verdict(db, ["j0"])
+    out = client.post("/transactions/j0/judge").json()
+    assert out["status"] == "judged"  # never "already known": applied
+    assert out["receipt"]["method"] == "judge" and out["receipt"]["judge"]["live"] is True
+    assert len(fake.bodies) == 1
+
+
+def test_the_worker_re_scores_a_known_verdict_instead_of_skipping_it(client: TestClient, setup, db):
+    make, updates = setup
+    fake = FakeClient(["echo"])
+    worker = make(fake)
+    client.post("/transactions/batch", json=events(1))
+    worker.flush()
+    restore_before_verdict(db, ["j0"])
+    updates.clear()
+    worker.notice(
+        [
+            type(
+                "R",
+                (),
+                {
+                    "tenant": "default",
+                    "transaction_id": "j0",
+                    "status": type("S", (), {"value": "needs_review"})(),
+                    "method": type("M", (), {"value": "ml"})(),
+                },
+            )()
+        ]
+    )
+    worker.flush()
+    assert receipt(client, "j0")["method"] == "judge"
+    assert len(fake.bodies) == 1  # no second request
+    assert [r.transaction_id for _, rs in updates for r in rs] == ["j0"]  # viewers hear

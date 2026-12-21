@@ -44,6 +44,10 @@ class Settings:
     demo_clock: bool = False
     """Live transactions are stamped on the seeded window's last day at the current time
     of day (DEMO_CLOCK=1), so the demo's December reads as one month."""
+    warm_start: bool = True
+    """At start-up, in the background (WARM_START=1, the default; tests set 0): apply
+    judge verdicts already bought to transactions still waiting, and warm the Overview and
+    Compare caches, so a restored snapshot and the first page load are both ready."""
     judge_live: bool = False
     """The API asks the judge about new band items (JUDGE_LIVE=1, and a key at run time).
     On in docker compose; off in tests and CI."""
@@ -74,6 +78,7 @@ def get_settings() -> Settings:
         live_linger=float(os.environ.get("LIVE_LINGER", "120")),
         live_heartbeat=float(os.environ.get("LIVE_HEARTBEAT", "15")),
         demo_clock=os.environ.get("DEMO_CLOCK", "0") == "1",
+        warm_start=os.environ.get("WARM_START", "1") != "0",
         judge_live=os.environ.get("JUDGE_LIVE", "0") == "1",
         judge_reserve=int(os.environ.get("JUDGE_RESERVE", "3")),
         judge_max_per_hour=int(os.environ.get("JUDGE_MAX_PER_HOUR", "20")),
