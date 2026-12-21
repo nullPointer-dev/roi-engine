@@ -856,6 +856,11 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **The idle sweep:** a transaction closed by the idle sweep joins live judging like any other.
 - **The budget check:** `make llm-status` no longer spends a request (`make llm-probe` does), so checking the budget never costs any.
 
+**The judge's intervals are exact on items.** The cluster bootstrap over templates collapsed to "1.000 (1.000 to 1.000)" whenever the judge made no mistake, which reads as certainty from 120 items.
+- **Now:** accuracy, precision and recall carry 95% Clopper-Pearson intervals on items. 120 of 120 is 0.970 to 1.000, and 118 of 120 is 0.941 to 0.998. F1's interval comes from the bounds on precision and recall.
+- **Templates:** the report gives how many reply templates the sample covers (22 to 24 an industry) and says why these intervals are optimistic: items from one template are correlated.
+- **Trade-off:** honest about n, silent about clustering; the template count is there so a reader can discount it.
+
 ## Part B, step 8: receipts, small screens and the weekly summary
 
 **The receipt traces the decision** (`trail` and `exchange` on `GET /transactions/{id}`).
