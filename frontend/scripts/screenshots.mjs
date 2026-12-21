@@ -39,11 +39,17 @@ async function moveSlider(page) {
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
 }
 
+/** Transactions: bring the receipt's decision trail into view, so the judge's step shows. */
+async function showTrail(page) {
+  const trail = page.getByRole("list", { name: "How it was decided" });
+  if (await trail.count()) await trail.scrollIntoViewIfNeeded();
+}
+
 const TABS = [
   ["1-overview", "/"],
   ["2-flows", "/flows"],
   ["3-compare", "/compare"],
-  ["4-transactions", "/transactions", txn ? `&txn=${encodeURIComponent(txn)}` : ""],
+  ["4-transactions", "/transactions", txn ? `&txn=${encodeURIComponent(txn)}` : "", showTrail],
   ["5-costs", "/costs"],
   ["6-config", "/config", diff ? `&diff=${encodeURIComponent(diff)}` : "", moveSlider],
   ["7-review", "/review"],
