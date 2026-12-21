@@ -261,7 +261,8 @@ class LiveJudge:
             sent_last_hour=sum(1 for t in self._sent if now - t <= 3600),
             failed_last_hour=sum(1 for t in self._failed if now - t <= 3600),
             pending=len(self._pending) + len(self._inbox),
-            stopped=self._why_stopped(now),
+            # paused at the reserve or the cap even before it next tries to ask
+            stopped=self._why_stopped(now) or self._ask_blocked(now, a),
             ask_blocked=self._ask_blocked(now, a),
         )
 

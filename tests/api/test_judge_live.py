@@ -110,6 +110,15 @@ def test_ask_the_judge_now_for_one_item(client: TestClient, setup):
     assert receipt(client, "j0")["status"] == "needs_review"  # the other still waits
 
 
+def test_the_status_says_live_judging_is_paused_at_the_reserve_before_it_asks(
+    client: TestClient, setup
+):
+    make, _ = setup
+    make(FakeClient(["echo"], used=47))  # a fresh worker, nothing asked yet: 3 left
+    status = client.get("/judge/status").json()
+    assert status["live"] is True and "reserve" in (status["stopped"] or "")
+
+
 def test_the_reserve_and_the_hourly_cap_stop_calls(client: TestClient, setup):
     make, _ = setup
     near_limit = FakeClient(["echo"], used=47)  # 3 left: the reserve
