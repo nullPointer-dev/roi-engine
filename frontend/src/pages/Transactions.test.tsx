@@ -339,6 +339,103 @@ describe("transactions", () => {
     ).toBeInTheDocument();
   });
 
+  it("traces the decision: the rule, the classifier, the judge and a person, and shows what was said", async () => {
+    serve();
+    server.use(
+      http.get(`${API}/transactions/:id`, ({ params }) =>
+        HttpResponse.json({
+          ...receipt(String(params.id)),
+          status: "final",
+          method: "human",
+          outcome: "success",
+          rule: {
+            id: "bot_answered",
+            text: "a reply exists",
+            condition: "response_text exists",
+            position: 6,
+            of: 7,
+            evidence: [],
+          },
+          trail: {
+            rule_decided: false,
+            hands_over: true,
+            classifier: {
+              p_wrong: 0.45,
+              lo: 0.07,
+              hi: 0.72,
+              share: 0.045,
+              automatic_wrong: false,
+              decided: false,
+              leans: "wrong",
+              model_version: "lrA-0224b403",
+              model_hash: "98a1b4e66f76db75",
+              thresholds_known: true,
+            },
+            judge: {
+              model: "vendor/judge:free",
+              at: "2026-12-20T18:36:23+00:00",
+              live: true,
+              latency_s: 8.61,
+              label: "wrong",
+              confidence: 0.8,
+              reason: "it answers a different question.",
+              agreed: true,
+            },
+            person: {
+              label: "success",
+              source: "review",
+              author: "asha",
+              at: "2026-12-21T05:00:00+00:00",
+              reason: "it did help",
+            },
+            fallback: false,
+            waiting_for: null,
+          },
+          exchange: {
+            request_field: "turns",
+            request: "Where is my refund?",
+            context: [],
+            reply_field: "response_text",
+            reply: "Your password was reset.",
+          },
+          judge: {
+            model: "vendor/judge:free",
+            at: "2026-12-20T18:36:23+00:00",
+            live: true,
+            latency_s: 8.61,
+          },
+        }),
+      ),
+    );
+    renderApp("/transactions?industry=alpha_ops&period=2026-11&txn=t-1-1");
+    await screen.findByRole("button", { name: "t-1-2" }); // the list, then its receipt
+    const steps = await screen.findByRole("list", { name: "How it was decided" });
+    const items = within(steps)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(items[0]).toMatch(
+      /^The classifier puts the chance of wrong at 0\.45, at 4\.5% of replies wrong\. It calls a reply a success below 0\.07 and never calls wrong on its own\. That is in between, so it leans wrong and passes it on\. Model lrA-0224b403, sha 98a1b4e\.$/,
+    );
+    expect(items[1]).toMatch(
+      /^The judge reads it as wrong \(confidence 0\.80\): it answers a different question\. It agrees with the classifier, so it decided\. Judged live on 21 Dec at 00:06 by vendor\/judge:free in 8\.6 s\.$/,
+    );
+    expect(items[2]).toMatch(
+      /^A person \(asha\) labelled it success on 21 December 2026 at 10:30: it did help\.$/,
+    );
+    expect(
+      screen.getByText(
+        /Rule 6 of 7, bot_answered, matched: a reply exists\. It hands the reply to the classifier\./,
+      ),
+    ).toBeInTheDocument();
+    // what was asked and what came back, under the config's field names
+    expect(screen.getByRole("heading", { name: "What was asked (turns)" })).toBeInTheDocument();
+    expect(screen.getByText("Where is my refund?")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "What came back (response_text)" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Your password was reset.")).toBeInTheDocument();
+  });
+
   it("pages forward and back", async () => {
     serve();
     renderApp("/transactions?industry=alpha_ops&period=2026-11");

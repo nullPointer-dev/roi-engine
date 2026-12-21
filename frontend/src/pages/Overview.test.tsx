@@ -111,7 +111,7 @@ describe("overview", () => {
     expect(
       await screen.findByText(/from 1 to 15 December 2026, compared with 1 to 15 November\./),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/compared with November/)).toBeNull();
+    expect(screen.queryByText(/compared with November/)).toBeNull();
   });
 
   it("heads the fixes panel by what it shows: only anomaly days are days to look into", async () => {

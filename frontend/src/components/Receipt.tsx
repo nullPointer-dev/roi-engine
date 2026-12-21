@@ -12,7 +12,7 @@ import { useJudgeStatus, useReceipt } from "../api/queries";
 import { provenance } from "../lib/judge";
 import { instantLabel } from "../lib/dates";
 import { unitsText } from "../lib/receipt";
-import { money, NO_SCALE, percent } from "../lib/format";
+import { count, money, NO_SCALE, percent } from "../lib/format";
 import { useGlobal } from "../lib/global";
 import {
   describeValueRule,
@@ -67,7 +67,13 @@ function why(r: S["Receipt"]): string {
   // the values it had, in words from the API.
   const rule = r.rule;
   let decided = `${r.reason.charAt(0).toUpperCase()}${r.reason.slice(1)}.`;
-  if (rule && r.method === "rule") {
+  if (r.trail?.hands_over) {
+    // the steps after the rule are the trail's: here only the rule, and the hand-over
+    const place = rule?.position && rule.of ? `Rule ${rule.position} of ${rule.of}` : "A rule";
+    decided = rule
+      ? `${place}${rule.id ? `, ${rule.id}` : ""}, matched: ${rule.text}. It hands the reply to the classifier.`
+      : "No rule decided it, so the classifier read the reply.";
+  } else if (rule && r.method === "rule") {
     const evidence = rule.evidence ?? [];
     const held = evidence.filter((e) => e.held);
     const facts = (held.length ? held : evidence).map((e) => e.text).filter(Boolean);
@@ -143,22 +149,28 @@ function Body({ r }: { r: S["Receipt"] }) {
       <div>
         <h3>Why it ended this way</h3>
         <p className="prose">{why(r)}</p>
+        {r.trail && <Trail r={r} />}
         <p className="note">{decidedBy(r, m.locale, g.labels)}</p>
-        {r.judge && <p className="note">{provenance(r.judge, m.locale, g.timezone)}</p>}
+        {r.judge && !r.trail?.judge && (
+          <p className="note">{provenance(r.judge, m.locale, g.timezone)}</p>
+        )}
         {r.status === "needs_review" && r.method === "ml" && r.judge_available && (
           <AskJudge id={r.transaction_id} tenant={r.tenant} />
         )}
       </div>
+      {r.exchange && <Exchange x={r.exchange} />}
       <Statement
         lines={r.cost_lines.map((l, i) => ({
           key: `${l.driver}-${i}`,
           label:
-            l.units != null && l.rate != null
-              ? `${l.label ?? humanise(l.driver)}, ${unitsText(l.units, l.rate, l.signal, {
-                  currency: l.original_currency ?? m.currency,
-                  locale: m.locale,
-                })}`
-              : (l.label ?? humanise(l.driver)),
+            l.driver === "judge"
+              ? `The judge, ${count(l.units ?? 0, m.locale)} tokens${l.amount === 0 ? " on a free model" : ""}`
+              : l.units != null && l.rate != null
+                ? `${l.label ?? humanise(l.driver)}, ${unitsText(l.units, l.rate, l.signal, {
+                    currency: l.original_currency ?? m.currency,
+                    locale: m.locale,
+                  })}`
+                : (l.label ?? humanise(l.driver)),
           detail: `${humanise(l.category)}, ${l.provenance}${l.owner_team ? `, owned by ${label(l.owner_team, g.labels)}` : ""}`,
           figure: money(l.amount, m, exact),
         }))}
@@ -218,13 +230,119 @@ function Body({ r }: { r: S["Receipt"] }) {
   );
 }
 
-/** "Ask the judge now": one request for this transaction, the verdict shown when it lands. */
+/** How it was decided after the rule: the classifier, the judge, a person. */
+function Trail({ r }: { r: S["Receipt"] }) {
+  const g = useGlobal();
+  const loc = r.locale;
+  const t = r.trail!;
+  const two = (v: number) =>
+    new Intl.NumberFormat(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+  const out = (o: string) => label(o, g.labels).toLowerCase();
+  const steps: { key: string; text: string; detail?: string }[] = [];
+  const c = t.classifier;
+  if (c) {
+    const share =
+      c.share != null ? `, at ${percent(c.share, loc, { digits: 1 })} of replies wrong` : "";
+    const edges =
+      c.lo != null && c.hi != null
+        ? c.automatic_wrong
+          ? ` It calls a reply a success below ${two(c.lo)} and wrong from ${two(c.hi)}.`
+          : ` It calls a reply a success below ${two(c.lo)} and never calls wrong on its own.`
+        : "";
+    const then = c.decided
+      ? ` So it decided: ${out(r.outcome)}.`
+      : ` That is in between, so it leans ${out(c.leans)} and passes it on.`;
+    const model = c.model_version
+      ? `Model ${c.model_version}${c.model_hash ? `, sha ${c.model_hash.slice(0, 7)}` : ""}${c.thresholds_known ? "" : "; its thresholds are not the current model’s"}.`
+      : undefined;
+    steps.push({
+      key: "classifier",
+      text: `The classifier puts the chance of wrong at ${two(c.p_wrong)}${share}.${edges}${then}`,
+      detail: model,
+    });
+  }
+  const j = t.judge;
+  if (j) {
+    const verdict = `The judge reads it as ${out(j.label)} (confidence ${two(j.confidence)}): ${j.reason.replace(/\.$/, "")}.`;
+    const then = j.agreed
+      ? " It agrees with the classifier, so it decided."
+      : " It disagrees with the classifier, so a person decides.";
+    steps.push({
+      key: "judge",
+      text: verdict + then,
+      detail: provenance(
+        { model: j.model, at: j.at, live: j.live, latency_s: j.latency_s },
+        loc,
+        g.timezone,
+      ),
+    });
+  }
+  const p = t.person;
+  if (p) {
+    const who = p.author ? `A person (${p.author})` : "A person";
+    const when = instantLabel(p.at, loc, g.timezone);
+    steps.push({
+      key: "person",
+      text: `${who} labelled it ${out(p.label)} on ${when}${p.reason ? `: ${p.reason.replace(/\.$/, "")}` : ""}.`,
+    });
+  } else if (t.waiting_for) {
+    steps.push({
+      key: "waiting",
+      text:
+        t.waiting_for === "person"
+          ? "It waits for a person."
+          : "It waits for the judge, then a person if they disagree.",
+    });
+  }
+  if (t.fallback)
+    steps.push({ key: "fallback", text: "Nothing else could decide it, so the fallback applied." });
+  if (steps.length === 0) return null;
+  return (
+    <ol className="trail" aria-label="How it was decided">
+      {steps.map((s) => (
+        <li key={s.key}>
+          {s.text}
+          {s.detail && (
+            <>
+              {" "}
+              <span className="note">{s.detail}</span>
+            </>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** What was asked and what came back, under the config's own field names. */
+function Exchange({ x }: { x: S["ExchangeOut"] }) {
+  return (
+    <div>
+      {x.request && (
+        <>
+          <h3>
+            What was asked{" "}
+            {x.request_field && <span className="said__field">({x.request_field})</span>}
+          </h3>
+          <p className="said">{x.request}</p>
+        </>
+      )}
+      {x.reply && (
+        <>
+          <h3>
+            What came back {x.reply_field && <span className="said__field">({x.reply_field})</span>}
+          </h3>
+          <p className="said">{x.reply}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Who decided, and how sure; a result still waiting is a leaning, not a decision. */
 function decidedBy(r: S["Receipt"], locale: string, labels: Labels): string {
   const two = (v: number) =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
-      v,
-    );
+    new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
   if (r.status === "needs_review" && r.method === "ml") {
     const leans = label(r.outcome, labels).toLowerCase();
     const chance = r.p_wrong != null ? ` (chance of wrong ${two(r.p_wrong)})` : "";

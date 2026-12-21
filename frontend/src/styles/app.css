@@ -191,6 +191,10 @@
 .receipt__fig { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
 .receipt__fig--end { align-items: flex-end; text-align: right; }
 .receipt__net .netfig { font-size: var(--text-2xl); }
+.trail { margin: 0; padding-inline-start: var(--space-lg); display: grid; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); max-width: 65ch; }
+.trail li { padding-inline-start: var(--space-2xs); }
+.said { margin: 0; padding: var(--space-2xs) var(--space-sm); border-inline-start: var(--rule-hair) solid var(--color-rule-2); font-size: var(--text-sm); color: var(--color-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.said__field { font-family: var(--font-code); font-weight: 400; color: var(--color-muted); }
 .receipt h3 { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; letter-spacing: 0; max-width: none; }
 
 /* Config: what a version defines */
