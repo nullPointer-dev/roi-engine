@@ -186,6 +186,7 @@ def test_figures_come_from_the_api_and_overview_reads_the_latest(
     get_settings.cache_clear()
     try:
         assert client.get("/insights/weekly?industry=chatbot").json() is None  # not run yet
+
         def short(g: dict[str, str]) -> str:
             return f"{g['industry']} made {g['net_return']} of net return in {g['week']}."
 

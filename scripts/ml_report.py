@@ -255,17 +255,19 @@ def judge_section(judge: dict[str, Any]) -> str:
             "(`make judge-day`, then `make evaluate-judge`). Until then the band goes to review._"
         )
     out = [
-        "**The judge alone**, against the true labels of its sample, with 95% cluster-bootstrap "
-        "intervals over reply templates:",
+        "**The judge alone**, against the true labels of its sample, with exact 95% intervals "
+        "on items (Clopper-Pearson; F1's from the bounds on precision and recall). Items from "
+        "one reply template are correlated, so these intervals are optimistic: the templates "
+        "column says how many the sample covers.",
         "",
-        "| Industry | Judged (of the sample) | Accuracy | Wrong: precision | Wrong: recall | Wrong: F1 | Answered by |",
-        "|---|---|---|---|---|---|---|",
+        "| Industry | Judged (of the sample) | Templates | Accuracy | Wrong: precision | Wrong: recall | Wrong: F1 | Answered by |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for name, r in rows.items():
         j, w = r["judge"], r["judge"]["wrong"]
         by = ", ".join(f"{m} {v['items']}" for m, v in r["by_model"].items())
         out.append(
-            f"| {name} | {r['answered']} ({r['sample']}) | "
+            f"| {name} | {r['answered']} ({r['sample']}) | {j.get('templates', '')} | "
             f"{_ci(j['accuracy'], j['accuracy_interval'], f3)} | "
             f"{_ci(w['precision'], w['intervals']['precision'])} | "
             f"{_ci(w['recall'], w['intervals']['recall'])} | {_ci(w['f1'], w['intervals']['f1'])} | {by} |"
@@ -892,7 +894,11 @@ each goes to the band or is called wrong (`models/hard_templates.json`, from
 ## The LLM judge
 
 The judge (`roi_api/services/judge.py`) works as follows:
-- **Asking:** only `scripts/judge_day.py` calls a model, once a day on the free tier.
+- **Asking:** two places call a model, both on the free tier: `scripts/judge_day.py`,
+  once a day, for the evaluation sample and the seed's band; and the API's live judge
+  worker (`roi_api/services/judge_live.py`), only with `JUDGE_LIVE` on and a key at run
+  time, for band items that arrive while it runs (batches of up to 5, a reserve of 3,
+  at most 20 an hour, backing off after a failure).
   A request carries up to `batch_size` items (15) from one journey, so one policy, and names the
   config's free models as fallbacks ({judge_model} first), at temperature 0, with
   reasoning at low effort and a strict JSON schema for
@@ -903,8 +909,8 @@ The judge (`roi_api/services/judge.py`) works as follows:
   apart.
 - **Cache:** answers are kept by a hash of the prompt version, policy, request and
   reply, with the model that gave each one; only answers from a model the config still
-  lists count. The committed cache is all the API, the seed and the image ever read:
-  they never call a model.
+  lists count. The seed and the image read only the committed cache; the API reads it
+  and the verdicts its live worker bought (the `judge_verdicts` table).
 - **Not cached:** the rest of the band goes to review.
 
 On its sample of the frozen test split (`models/judge_sample.json`: 120 items per

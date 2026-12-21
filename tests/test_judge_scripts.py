@@ -161,3 +161,23 @@ def test_the_band_is_packed_into_one_journey_batches_ranked_by_money(tmp_path: P
     (tmp_path / "judge_band.json").write_text(json.dumps(out))
     batches = band_batches(tmp_path, {})
     assert [[i.key for i in b.items] for b in batches] == [["k2", "k3"], ["k4"], ["k1"]]
+
+
+def test_the_judge_intervals_are_exact_on_items_and_stay_honest_at_n_of_n():
+    import numpy as np
+
+    from evaluate_judge import exact, judge_alone
+
+    assert exact(120, 120) == [0.9697, 1.0]  # never "1.000 (1.000 to 1.000)"
+    assert exact(118, 120) == [0.9411, 0.998]
+    assert exact(0, 5)[0] == 0.0 and exact(0, 0) is None
+    y = np.array([1] * 10 + [0] * 10)
+    jy = np.array([1] * 9 + [0] + [0] * 9 + [1])
+    out = judge_alone(y, jy, [f"t{i % 4}" for i in range(20)])
+    assert out["templates"] == 4 and out["accuracy_counts"] == [18, 20]
+    assert out["accuracy_interval"] == exact(18, 20)
+    w = out["wrong"]
+    assert w["counts"] == {"right": 9, "called": 10, "actual": 10}
+    assert w["intervals"]["precision"] == exact(9, 10) == w["intervals"]["recall"]
+    lo, hi = w["intervals"]["f1"]
+    assert lo == exact(9, 10)[0] and hi == exact(9, 10)[1]  # equal P and R bounds

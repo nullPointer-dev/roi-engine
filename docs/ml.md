@@ -437,7 +437,11 @@ each goes to the band or is called wrong (`models/hard_templates.json`, from
 ## The LLM judge
 
 The judge (`roi_api/services/judge.py`) works as follows:
-- **Asking:** only `scripts/judge_day.py` calls a model, once a day on the free tier.
+- **Asking:** two places call a model, both on the free tier: `scripts/judge_day.py`,
+  once a day, for the evaluation sample and the seed's band; and the API's live judge
+  worker (`roi_api/services/judge_live.py`), only with `JUDGE_LIVE` on and a key at run
+  time, for band items that arrive while it runs (batches of up to 5, a reserve of 3,
+  at most 20 an hour, backing off after a failure).
   A request carries up to `batch_size` items (15) from one journey, so one policy, and names the
   config's free models as fallbacks (the first model in each config first), at temperature 0, with
   reasoning at low effort and a strict JSON schema for
@@ -448,21 +452,21 @@ The judge (`roi_api/services/judge.py`) works as follows:
   apart.
 - **Cache:** answers are kept by a hash of the prompt version, policy, request and
   reply, with the model that gave each one; only answers from a model the config still
-  lists count. The committed cache is all the API, the seed and the image ever read:
-  they never call a model.
+  lists count. The seed and the image read only the committed cache; the API reads it
+  and the verdicts its live worker bought (the `judge_verdicts` table).
 - **Not cached:** the rest of the band goes to review.
 
 On its sample of the frozen test split (`models/judge_sample.json`: 120 items per
 industry, stratified by journey and true label):
 
-**The judge alone**, against the true labels of its sample, with 95% cluster-bootstrap intervals over reply templates:
+**The judge alone**, against the true labels of its sample, with exact 95% intervals on items (Clopper-Pearson; F1's from the bounds on precision and recall). Items from one reply template are correlated, so these intervals are optimistic: the templates column says how many the sample covers.
 
-| Industry | Judged (of the sample) | Accuracy | Wrong: precision | Wrong: recall | Wrong: F1 | Answered by |
-|---|---|---|---|---|---|---|
-| chatbot | 120 (120) | 0.983 (0.941 to 1.000) | 0.96 (0.86 to 1.00) | 1.00 (1.00 to 1.00) | 0.98 (0.93 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
-| ecommerce | 120 (120) | 1.000 (1.000 to 1.000) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
-| hospital_admin | 120 (120) | 1.000 (1.000 to 1.000) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
-| voice_agent | 120 (120) | 1.000 (1.000 to 1.000) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | 1.00 (1.00 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
+| Industry | Judged (of the sample) | Templates | Accuracy | Wrong: precision | Wrong: recall | Wrong: F1 | Answered by |
+|---|---|---|---|---|---|---|---|
+| chatbot | 120 (120) | 24 | 0.983 (0.941 to 0.998) | 0.96 (0.87 to 1.00) | 1.00 (0.93 to 1.00) | 0.98 (0.90 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
+| ecommerce | 120 (120) | 23 | 1.000 (0.970 to 1.000) | 1.00 (0.94 to 1.00) | 1.00 (0.94 to 1.00) | 1.00 (0.94 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
+| hospital_admin | 120 (120) | 22 | 1.000 (0.970 to 1.000) | 1.00 (0.91 to 1.00) | 1.00 (0.91 to 1.00) | 1.00 (0.91 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
+| voice_agent | 120 (120) | 22 | 1.000 (0.970 to 1.000) | 1.00 (0.92 to 1.00) | 1.00 (0.92 to 1.00) | 1.00 (0.92 to 1.00) | nvidia/nemotron-3.5-super-vl:free 120 |
 
 **The cascade at each industry's expected wrong share**, with and without the judge (the sample weighted to the test split's mix, then to the prior). The classifier's side is provisional until it is retrained on this corpus.
 

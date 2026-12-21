@@ -36,9 +36,13 @@
       "expected_wrong_share": 0.045,
       "judge": {
         "accuracy": 0.9833333333333333,
+        "accuracy_counts": [
+          118,
+          120
+        ],
         "accuracy_interval": [
           0.9411,
-          1.0
+          0.998
         ],
         "confusion": {
           "success": {
@@ -50,39 +54,51 @@
             "wrong": 51
           }
         },
+        "interval": "clopper-pearson",
         "items": 120,
         "success": {
+          "counts": {
+            "actual": 69,
+            "called": 67,
+            "right": 67
+          },
           "f1": 0.9852941176470589,
           "intervals": {
             "f1": [
-              0.9444,
-              1.0
+              0.9222,
+              0.9982
             ],
             "precision": [
-              1.0,
+              0.9464,
               1.0
             ],
             "recall": [
-              0.8947,
-              1.0
+              0.8992,
+              0.9965
             ]
           },
           "precision": 1.0,
           "recall": 0.9710144927536232
         },
+        "templates": 24,
         "wrong": {
+          "counts": {
+            "actual": 51,
+            "called": 53,
+            "right": 51
+          },
           "f1": 0.9807692307692307,
           "intervals": {
             "f1": [
-              0.9268,
-              1.0
+              0.8992,
+              0.9977
             ],
             "precision": [
-              0.8636,
-              1.0
+              0.8702,
+              0.9954
             ],
             "recall": [
-              1.0,
+              0.9302,
               1.0
             ]
           },
@@ -135,8 +151,12 @@
       "expected_wrong_share": 0.073,
       "judge": {
         "accuracy": 1.0,
+        "accuracy_counts": [
+          120,
+          120
+        ],
         "accuracy_interval": [
-          1.0,
+          0.9697,
           1.0
         ],
         "confusion": {
@@ -149,39 +169,51 @@
             "wrong": 60
           }
         },
+        "interval": "clopper-pearson",
         "items": 120,
         "success": {
+          "counts": {
+            "actual": 60,
+            "called": 60,
+            "right": 60
+          },
           "f1": 1.0,
           "intervals": {
             "f1": [
-              1.0,
+              0.9404,
               1.0
             ],
             "precision": [
-              1.0,
+              0.9404,
               1.0
             ],
             "recall": [
-              1.0,
+              0.9404,
               1.0
             ]
           },
           "precision": 1.0,
           "recall": 1.0
         },
+        "templates": 23,
         "wrong": {
+          "counts": {
+            "actual": 60,
+            "called": 60,
+            "right": 60
+          },
           "f1": 1.0,
           "intervals": {
             "f1": [
-              1.0,
+              0.9404,
               1.0
             ],
             "precision": [
-              1.0,
+              0.9404,
               1.0
             ],
             "recall": [
-              1.0,
+              0.9404,
               1.0
             ]
           },
@@ -234,8 +266,12 @@
       "expected_wrong_share": 0.012,
       "judge": {
         "accuracy": 1.0,
+        "accuracy_counts": [
+          120,
+          120
+        ],
         "accuracy_interval": [
-          1.0,
+          0.9697,
           1.0
         ],
         "confusion": {
@@ -248,39 +284,51 @@
             "wrong": 37
           }
         },
+        "interval": "clopper-pearson",
         "items": 120,
         "success": {
+          "counts": {
+            "actual": 83,
+            "called": 83,
+            "right": 83
+          },
           "f1": 1.0,
           "intervals": {
             "f1": [
-              1.0,
+              0.9565,
               1.0
             ],
             "precision": [
-              1.0,
+              0.9565,
               1.0
             ],
             "recall": [
-              1.0,
+              0.9565,
               1.0
             ]
           },
           "precision": 1.0,
           "recall": 1.0
         },
+        "templates": 22,
         "wrong": {
+          "counts": {
+            "actual": 37,
+            "called": 37,
+            "right": 37
+          },
           "f1": 1.0,
           "intervals": {
             "f1": [
-              1.0,
+              0.9051,
               1.0
             ],
             "precision": [
-              1.0,
+              0.9051,
               1.0
             ],
             "recall": [
-              1.0,
+              0.9051,
               1.0
             ]
           },
@@ -333,8 +381,12 @@
       "expected_wrong_share": 0.023,
       "judge": {
         "accuracy": 1.0,
+        "accuracy_counts": [
+          120,
+          120
+        ],
         "accuracy_interval": [
-          1.0,
+          0.9697,
           1.0
         ],
         "confusion": {
@@ -347,39 +399,51 @@
             "wrong": 45
           }
         },
+        "interval": "clopper-pearson",
         "items": 120,
         "success": {
+          "counts": {
+            "actual": 75,
+            "called": 75,
+            "right": 75
+          },
           "f1": 1.0,
           "intervals": {
             "f1": [
-              1.0,
+              0.952,
               1.0
             ],
             "precision": [
-              1.0,
+              0.952,
               1.0
             ],
             "recall": [
-              1.0,
+              0.952,
               1.0
             ]
           },
           "precision": 1.0,
           "recall": 1.0
         },
+        "templates": 22,
         "wrong": {
+          "counts": {
+            "actual": 45,
+            "called": 45,
+            "right": 45
+          },
           "f1": 1.0,
           "intervals": {
             "f1": [
-              1.0,
+              0.9213,
               1.0
             ],
             "precision": [
-              1.0,
+              0.9213,
               1.0
             ],
             "recall": [
-              1.0,
+              0.9213,
               1.0
             ]
           },

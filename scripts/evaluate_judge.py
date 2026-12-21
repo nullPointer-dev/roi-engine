@@ -5,7 +5,9 @@ The sample is `models/judge_sample.json` (scripts/judge_data.py): 120 items per 
 industry, stratified by journey and true label. Writes `models/judge_metrics.json`:
 
 - **The judge alone**, against each item's true label: accuracy, and precision, recall
-  and F1 by class, with 95% cluster-bootstrap intervals over reply templates; per
+  and F1 by class, with exact 95% intervals on items (Clopper-Pearson; F1's from the
+  bounds on precision and recall), and the number of reply templates the sample covers
+  (items from one template are correlated, so the intervals are optimistic); per
   industry, and per answering model.
 - **Agreement with the classifier's leaning**, overall and in its uncertain band, and
   the judge's accuracy where the two agree.
@@ -37,37 +39,57 @@ import numpy as np
 
 from judge_data import TestSplit, load_sample, test_splits
 from roi_api.services.judge import PROMPT_VERSION, Answer, read_cache
-from roi_engine.ml.evaluation import bootstrap, decisions, leanings, per_class
+from roi_engine.ml.evaluation import decisions, leanings, per_class
 from roi_engine.ml.model import costs_of, load, make_rows
 from train import encoder
 
-BOOTSTRAP = 1000
+
+def exact(k: int, n: int) -> list[float] | None:
+    """The 95% Clopper-Pearson interval for k successes in n items: exact, so it stays
+    honest at 120 of 120 (0.970 to 1.000), where a bootstrap collapses to a point."""
+    if n <= 0:
+        return None
+    from scipy.stats import beta
+
+    lo = 0.0 if k == 0 else float(beta.ppf(0.025, k, n - k + 1))
+    hi = 1.0 if k == n else float(beta.ppf(0.975, k + 1, n - k))
+    return [round(lo, 4), round(hi, 4)]
 
 
-def _interval(stat: Any, groups: list[str]) -> list[float] | None:
-    got = bootstrap(stat, groups, n=BOOTSTRAP)
-    return [round(got[0], 4), round(got[1], 4)] if got else None
+def _f1(p: float, r: float) -> float:
+    return 0.0 if p + r == 0 else 2 * p * r / (p + r)
 
 
 def judge_alone(y: Any, jy: Any, groups: list[str]) -> dict[str, Any]:
-    def acc(ix: Any) -> float | None:
-        return float((y[ix] == jy[ix]).mean()) if len(ix) else None
-
-    def cls(name: str, metric: str) -> Any:
-        return lambda ix: per_class(y[ix], jy[ix])[name][metric] if len(ix) else None
-
+    """Accuracy, and precision, recall and F1 by class, each with an exact interval on
+    items (Clopper-Pearson). F1's interval comes from the bounds on precision and recall.
+    Items from one reply template are correlated, so these intervals are optimistic; the
+    number of templates the sample covers is reported with them."""
+    n = len(y)
+    right = int((y == jy).sum())
     out: dict[str, Any] = {
-        "items": len(y),
-        "accuracy": acc(np.arange(len(y))),
-        "accuracy_interval": _interval(acc, groups),
+        "items": n,
+        "templates": len(set(groups)),
+        "interval": "clopper-pearson",
+        "accuracy": right / n if n else None,
+        "accuracy_counts": [right, n],
+        "accuracy_interval": exact(right, n),
     }
     classes = per_class(y, jy)
-    for name in ("success", "wrong"):
+    for name, label in (("success", 0), ("wrong", 1)):
+        tp = int(((jy == label) & (y == label)).sum())
+        called = int((jy == label).sum())
+        actual = int((y == label).sum())
+        p_iv, r_iv = exact(tp, called), exact(tp, actual)
+        f1_iv = (
+            [round(_f1(p_iv[0], r_iv[0]), 4), round(_f1(p_iv[1], r_iv[1]), 4)]
+            if p_iv and r_iv
+            else None
+        )
         out[name] = {
             **{k: classes[name][k] for k in ("precision", "recall", "f1")},
-            "intervals": {
-                m: _interval(cls(name, m), groups) for m in ("precision", "recall", "f1")
-            },
+            "counts": {"right": tp, "called": called, "actual": actual},
+            "intervals": {"precision": p_iv, "recall": r_iv, "f1": f1_iv},
         }
     out["confusion"] = classes["confusion"]
     return out
