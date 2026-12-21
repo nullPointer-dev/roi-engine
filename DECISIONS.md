@@ -814,3 +814,44 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **`make demo`** starts the stack with the key, the seeded data and the judge cache, at `LIVE_RATE` 0.3 a second per industry, so live judging fits in a day's budget. The first time, it snapshots the freshly seeded database (`roi seed --fresh`, then `pg_dump`).
 - **`make demo-reset`** restores that snapshot in seconds for a retake, keeping bought verdicts.
 - **`make demo-check`** reports the API's health and model version, whether the verdicts are applied, the judge requests left today (from `/key`, not a model request) and whether live judging is on.
+
+## Part B, 21 Dec: fixes from the audit and the site test
+
+**A known verdict is always applied, never asked again.** Restoring a snapshot taken before a verdict was bought put its transaction back in the band, while the verdict stayed in `judge_verdicts`. The worker skipped known keys, so the transaction waited forever, and "Ask the judge now" answered "already known".
+- **Now:** a waiting transaction whose verdict is in the batch cache or the database is re-scored with it at once, with no request: in the worker, in Ask now, and at start-up for any left waiting (`WARM_START`, in the background).
+- **Trade-off:** a scan of every waiting result at start-up, a few thousand rows, against a demo that never shows a known verdict as waiting.
+
+**The snapshot carries the fingerprint of the files it was built from** (`data/demo-snapshot.json`, from `roi fingerprint`).
+- **Why:** the seed fingerprint lived in the database, so it travelled inside the snapshot. After a judge-day run, `make demo` reseeded but kept the old snapshot, every reset restored old data, and the API reseeded for minutes on start.
+- **Now:** `make demo` takes a new snapshot when the image's files differ from the snapshot's, `make demo-reset` refuses a stale one, and demo-check says whether the snapshot and the stack are current.
+- **Trade-off:** one more file beside the dump.
+
+**Failures cannot burn the budget.** Every attempt counts against the day, failed or not, and a failing batch was sent again at every 15-second flush.
+- **Limits:** two attempts per item, then a person (logged). After any failure, a backoff of 60 s, doubling to 10 minutes, reset by a success. A 402, or a 429 when `/key` shows none left (BatchAsker's rule), stops asking for the UTC day.
+- **Other changes:** the timeout is 60 s, since one item took 8.6 s and a batch of five can pass 30 s. `/judge/status` and Review report the failures of the last hour. The client turns a connection that breaks mid-answer into an `LLMError`, so Ask now cannot return a 500.
+- **Ask now:** it is a person's click, so it skips the backoff and the attempt cap, but not the day's stop, the reserve or the hourly cap.
+- **Trade-off:** a model that recovers within a minute waits for the backoff.
+
+**"Ask the judge now" shows only where it can work.**
+- **Hidden** where the transaction's config version has no judge (the receipt's `judge_available`).
+- **Disabled, with the reason,** when `/judge/status` says asking is blocked (`ask_blocked`). A backoff does not block it, because the click skips the backoff.
+
+**The band's reason names the wait.**
+- **No judge:** "this config version has no judge, so it waits for a person".
+- **Judge configured:** "the judge has not answered it yet".
+- **Review** counts what only a person can settle (`without_judge`). For chatbot, that is September's and October's band under v1 and v2.
+- **The seed's code version is bumped,** so the reasons are rewritten at the next reseed.
+
+**Review's rounding.** Accuracy and the automatic shares are shown to one decimal, and "100%" only when the count is n of n. 0.9984 printed as 100% before. A zero judge cost reads "₹0.00 (free models)".
+
+**The page caches are warmed at start-up, after known verdicts are applied.**
+- **Why:** a cold chatbot Overview took about 10 s. Like-for-like comparison re-prices the previous month, and the stored re-pricing is unpickled on first use, or scored again when the window changed. Applying verdicts changes it, hence the order.
+- **How:** the warm-up makes Overview's and Compare's requests through the API itself, for each industry's default period and the month before. `/health` reports it, and demo-check waits for it and prints the slowest request.
+- **Trade-off:** a minute of background work after each start.
+
+**Copy, the idle sweep and the budget check.**
+- **The comparison window is named:** a month to date is compared with the same days of the month before, and now says so ("compared with 1 to 15 November").
+- **Provenance:** live provenance carries its date.
+- **The leaning:** a waiting result reads as a leaning with its chance of wrong, not "Decided by the ML classifier, confidence 0.45".
+- **The idle sweep:** a transaction closed by the idle sweep joins live judging like any other.
+- **The budget check:** `make llm-status` no longer spends a request (`make llm-probe` does), so checking the budget never costs any.
