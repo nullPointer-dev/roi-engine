@@ -1,5 +1,5 @@
 # Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
-.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check llm-status llm-probe summarise-week judge-day evaluate-judge
+.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check screenshots llm-status llm-probe summarise-week judge-day evaluate-judge
 
 FRONTEND := $(wildcard frontend/package.json)
 
@@ -73,6 +73,11 @@ demo-reset:
 
 demo-check:
 	uv run python scripts/demo_check.py
+
+# The README's screenshots: every tab at 1280x800 and Overview at 390 px, captured with
+# Playwright (a capture tool, not tests) from the keyless self-contained image.
+screenshots:
+	sh scripts/screenshots.sh
 
 # The scripts that read .env (the network LLM scripts); the API container also gets the
 # key from it at run time, through docker compose. ARGS passes options through.
