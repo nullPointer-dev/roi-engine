@@ -1,0 +1,105 @@
+# Field service (appliance repairs and installs), the demo's "New industry from YAML":
+# paste this file on Config, publish it, pick it in the top bar and turn on Live mode.
+# No code change, and no judge block: its outcomes are decided by rules alone, so live
+# mode for it spends no judge requests. A technician sent back to a job already visited
+# is a revisit loop (sequence loop detection on `step`).
+version: 1
+effective_from: 2026-09-01
+extends: [_shared/llm_pricing@v7]
+label: Field service
+labels:
+  repairs: Repairs
+  installs: Installs
+  technicians: Technicians
+  dispatch: Dispatch
+  platform: Platform
+  ai_only: AI only
+  ai_then_human: "AI, then a person"
+  human_only: A person only
+currency: INR
+locale: en-IN
+timezone: Asia/Kolkata
+fx: {USD: 84.0}
+signals:
+  merge: {step: last, stage: last, ai_booked: last}
+  loop_detection: {method: sequence, source: step}
+lifecycle:
+  terminal_when: {field: stage, op: in, value: [fixed, cancelled]}
+  close_after_idle: 2h
+derive:
+  journey:
+    - {value: repairs, when: {field: transaction_type, op: eq, value: repair_visit}}
+    - {value: installs, when: {field: transaction_type, op: eq, value: installation}}
+  team:
+    - {value: technicians, when: {field: technician_minutes, op: gt, value: 0}}
+    - {value: dispatch, when: {field: dispatch_minutes, op: gt, value: 0}}
+handling_mode:
+  - {mode: human_only, when: {field: ai_booked, op: eq, value: false}}
+  - {mode: ai_only, when: {all: [{field: ai_booked, op: eq, value: true}, {not: {field: dispatch_minutes, op: gt, value: 0}}]}}
+  - {mode: ai_then_human, when: {field: ai_booked, op: eq, value: true}}
+transaction_types: [repair_visit, installation]
+channels: [app, phone]
+outcomes:
+  custom_labels: {revisit: looped}
+classification:
+  rules:
+    - {id: system_error, outcome: errored, when: {field: system_error, op: eq, value: true}}
+    - {id: revisits, outcome: revisit, when: {field: step_repeats, op: gte, value: 1}, reason: "a technician went back to a job already visited"}
+    - {id: no_show, outcome: no_answer, when: {any: [{field: idle_closed, op: eq, value: true}, {field: stage, op: eq, value: cancelled}]}}
+    - {id: wrong_part, outcome: wrong, when: {field: wrong_part, op: eq, value: true}}
+    - {id: fixed, outcome: success, when: {field: stage, op: eq, value: fixed}}
+  fallback: {outcome: no_answer}
+cost_drivers:
+  - {name: technician_time, label: Technician time, category: labour, type: per_unit, signal: technician_minutes, rate: 9, owner_team: technicians}
+  - {name: dispatch_time, label: Dispatch time, category: labour, type: per_unit, signal: dispatch_minutes, rate: 6, owner_team: dispatch}
+  - {name: field_platform, label: Field platform, category: infra, type: fixed, amount: 14, owner_team: platform}
+value_rules:
+  - {id: repair_fixed, type: repair_visit, outcome: success, value: 1400}
+  - {id: install_done, type: installation, outcome: success, value: 2200}
+  - {id: revisit, outcome: revisit, value: -900}
+  - {id: wrong_part, outcome: wrong, value: -1200}
+  - {id: errored, outcome: errored, value: -300}
+  - {id: no_show, outcome: no_answer, value: -600}
+aggregation: {team_value_split: cost_share}
+comparison: {baseline_outcome: errored}
+simulation:
+  daily_volume: 120
+  weekend_factor: 0.5
+  hours: [8, 20]
+  gap_minutes: [1, 5]
+  channels: {app: 0.7, phone: 0.3}
+  terminal_signals: {stage: fixed}
+  types:
+    repair_visit:
+      share: 0.7
+      recipes:
+        fixed_first_time:
+          outcome: success
+          weight: 70
+          steps: [booked, visit]
+          signals: {ai_booked: true, technician_minutes: {normal: [55, 15], round: 0, min: 20}}
+        revisit:
+          outcome: revisit
+          weight: 14
+          steps: [booked, visit, visit]
+          signals: {ai_booked: true, technician_minutes: {normal: [100, 20], round: 0, min: 40}, dispatch_minutes: 6}
+        wrong_part:
+          outcome: wrong
+          weight: 8
+          steps: [booked, visit]
+          signals: {ai_booked: false, technician_minutes: 40, dispatch_minutes: 8, wrong_part: true}
+        no_show: {outcome: no_answer, weight: 6, steps: [booked], signals: {ai_booked: true, stage: cancelled}}
+        error: {outcome: errored, weight: 2, steps: [booked], signals: {system_error: true, ai_booked: true}}
+    installation:
+      share: 0.3
+      recipes:
+        installed:
+          outcome: success
+          weight: 85
+          steps: [booked, visit]
+          signals: {ai_booked: false, technician_minutes: {normal: [120, 25], round: 0, min: 60}, dispatch_minutes: 10}
+        revisit:
+          outcome: revisit
+          weight: 15
+          steps: [booked, visit, visit]
+          signals: {ai_booked: false, technician_minutes: {normal: [180, 30], round: 0}, dispatch_minutes: 12}

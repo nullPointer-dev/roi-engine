@@ -129,3 +129,24 @@ def test_the_demo_clock_stamps_live_transactions_on_the_seeded_last_day(client: 
             date(2026, 12, 14),
             date(2026, 12, 15),
         )  # the last day, in the industry's own timezone
+
+
+def test_the_demo_example_industry_publishes_from_yaml_and_streams_without_a_judge(
+    client: TestClient,
+):
+    """examples/new_industry.yaml is what the demo pastes on Config: it must publish as is,
+    have no judge (so Live mode for it spends no judge requests), and stream."""
+    from tests.conftest import ROOT
+
+    text = (ROOT / "examples" / "new_industry.yaml").read_text()
+    assert "judge" not in text.split("simulation:")[0].replace("no judge", "")
+    client.app.state.live.rate = 50
+    created = client.post("/configs", json={"name": "field_service", "yaml": text})
+    assert created.status_code == 201, created.text
+    assert client.post("/configs/field_service/publish", json={"version": 1}).status_code == 200
+    got = [d for name, d in events(client, "field_service", 6) if name == "transaction"]
+    assert len(got) == 6
+    for t in got:
+        assert t["method"] in {"rule", "fallback"} and t["currency"] == "INR"
+        receipt = client.get(f"/transactions/{t['transaction_id']}").json()
+        assert receipt["judge_available"] is False
