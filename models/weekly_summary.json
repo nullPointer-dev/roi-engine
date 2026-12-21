@@ -33,6 +33,17 @@
    "at": "2026-12-21T07:00:02+00:00",
    "prompt_version": "weekly-1"
   },
+  "5891a63f44adc83f": {
+   "industry": "chatbot",
+   "week_from": "2026-12-07",
+   "week_to": "2026-12-13",
+   "text": "In the week of 7 to 13 December, Support chatbot scored 2,686 transactions for a net return of ₹39,693 at 97.6% ROI on ₹40,662 of cost to serve, down 18.0% on the week before. Penalties came to ₹47,770. The biggest fix: hand refund chats to a person after two repeats, worth about ₹28,468 on the week's transactions.",
+   "written_by": "figures",
+   "model": null,
+   "note": "no model asked",
+   "at": "2026-12-21T07:38:17+00:00",
+   "prompt_version": "weekly-1"
+  },
   "766eb2ffc39b564e": {
    "industry": "professional_services",
    "week_from": "2026-12-07",

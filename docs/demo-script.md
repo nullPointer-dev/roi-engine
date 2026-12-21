@@ -25,7 +25,7 @@ The local stack (Postgres, the API, the dashboard) with the demo data, the judge
 - Point at the badge, "Bills reconciled: … of cost".
 - "Fix these first": the refund loops, with their saving.
 - The daily net return, with the 22 November anomaly marked.
-- The week in a paragraph, written by a free model from the API's figures with every number checked.
+- The week in a paragraph, from the API's figures, with every number checked. A free model wrote it; when its figures change (as chatbot's did after the last judge run), the template rewrites it until the model is asked again.
 
 **1:05 to 1:40: Flows and Compare: where the money goes.**
 - Flows: the Sankey from channel to journey to outcome. Refunds send cost straight into loops.
