@@ -12,6 +12,7 @@
 @layer theme, base, components, utilities;
 @import "./coral.css";
 @import "./app.css";
+@import "./ledger.css";
 @import "@fontsource/geist-mono/400.css";
 @import "tailwindcss/utilities.css" layer(utilities);
 

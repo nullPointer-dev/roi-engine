@@ -478,6 +478,9 @@ class Receipt(TransactionRowOut):
     still waiting, its leaning, not a decision."""
     trail: TrailOut | None = None
     """How the outcome was decided, step by step."""
+    behaviour: dict[str, Any] = Field(default_factory=dict)
+    """What the person did after the reply (rephrased, escalated, negative, recontacted),
+    read through the config's own signal names (classification.ml.features.behaviour)."""
     exchange: ExchangeOut | None = None
     """What was asked and what came back, when the config names the fields."""
     judge_available: bool = False

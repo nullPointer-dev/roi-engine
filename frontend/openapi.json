@@ -3036,6 +3036,11 @@
       },
       "Receipt": {
         "properties": {
+          "behaviour": {
+            "additionalProperties": true,
+            "title": "Behaviour",
+            "type": "object"
+          },
           "channel": {
             "anyOf": [
               {

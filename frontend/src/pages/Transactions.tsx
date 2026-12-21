@@ -1,34 +1,34 @@
 /**
- * Transactions (design/Coral-Transactions.dc.html): every scored transaction with
- * its ROI, filtered like every aggregate (so any figure drills down here), and the
- * receipt for the chosen one. Filters and the chosen transaction live in the URL.
+ * Transactions (design/Coral-Transactions-v2.dc.html, design/ledger.css): a full-width
+ * ledger of every scored transaction, filtered like every aggregate (so any figure drills
+ * down here), each receipt opening in place under its row. Filters, the order and the
+ * open transaction live in the URL.
  */
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import type { S } from "../api/client";
-import { useDimensions, useTransactions } from "../api/queries";
-import { SelectField } from "../components/controls";
-import { Swatch, Tag } from "../components/marks";
-import { ScrollX } from "../components/ScrollX";
+import { useDimensions, useReceipt, useTransactions } from "../api/queries";
+import { Seg, SelectField } from "../components/controls";
+import { Swatch } from "../components/marks";
 import { PageHead } from "../components/PageHead";
-import { Panel } from "../components/Panel";
-import { Receipt } from "../components/Receipt";
+import { ReceiptInPlace } from "../components/Receipt";
 import { EmptyState, Region, SkeletonRows } from "../components/states";
 import { dayLabel, isDay } from "../lib/dates";
 import { count, money, NO_SCALE, percent } from "../lib/format";
 import { compact, useGlobal } from "../lib/global";
-import { label, methodLabel, OUTCOMES, outcomeMark } from "../lib/labels";
+import { label, OUTCOMES, outcomeMark } from "../lib/labels";
+import { barOf, pathFor, scaleOf } from "../lib/ledger";
 
-const PAGE = 10;
+const PAGE = 20;
+/** The ledger's orders, by the list API's sort keys. */
+const SORTS = [
+  { value: "-ts", label: "Newest", title: "Newest first" },
+  { value: "net", label: "Biggest losses", title: "Biggest losses first" },
+  { value: "-net", label: "Biggest returns", title: "Biggest returns first" },
+] as const;
+type Sort = (typeof SORTS)[number]["value"];
+
 /** One transaction's figures are shown exactly, never in a compact unit. */
 const exact = { scale: NO_SCALE };
 
@@ -114,7 +114,8 @@ export function TransactionsPage() {
     q: get("q"),
   });
   const scope = g.scope(filters);
-  const filterKey = JSON.stringify(scope);
+  const sort: Sort = SORTS.find((o) => o.value === get("sort"))?.value ?? "-ts";
+  const filterKey = JSON.stringify({ ...scope, sort });
 
   // Pages are an offset cursor; keep the cursors we have seen so Previous works.
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -129,7 +130,12 @@ export function TransactionsPage() {
     setPage(0);
     setRecheck(true);
   }
-  const list = useTransactions({ ...scope, limit: PAGE, cursor: cursors[page] ?? undefined });
+  const list = useTransactions({
+    ...scope,
+    sort,
+    limit: PAGE,
+    cursor: cursors[page] ?? undefined,
+  });
   const dims = useDimensions(g.scope());
 
   const selected = get("txn");
@@ -171,8 +177,6 @@ export function TransactionsPage() {
       );
     }
   }, [selected, only, setParams]);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const lastOpen = useRef<string | null>(null);
   const close = useCallback(() => {
     const was = selected;
     setParams((prev) => {
@@ -186,11 +190,6 @@ export function TransactionsPage() {
     );
   }, [selected, setParams]);
   useEffect(() => {
-    // focus moves to the receipt when it opens, or swaps to another row
-    if (selected && selected !== lastOpen.current) heading.current?.focus();
-    lastOpen.current = selected || null;
-  }, [selected]);
-  useEffect(() => {
     if (!selected) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
@@ -198,7 +197,25 @@ export function TransactionsPage() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [selected, close]);
-  const chosen = list.data?.items.find((r) => r.transaction_id === selected);
+  const toggle = (id: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (next.get("txn") === id) next.delete("txn");
+      else next.set("txn", id);
+      return next;
+    });
+  // A deep link to a transaction this page doesn't list: it is shown pinned first.
+  const offPage = Boolean(
+    selected && settled && !settled.some((r) => r.transaction_id === selected),
+  );
+  const pinned = useReceipt(offPage ? selected : null, undefined);
+  const toNewest = () =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("txn");
+      next.delete("sort");
+      return next;
+    });
 
   const set = (key: string, value: string) =>
     setParams((prev) => {
@@ -245,23 +262,41 @@ export function TransactionsPage() {
     ...Object.entries(STATUS_CHOICES).map(([value, name]) => ({ value, label: name })),
   ];
 
+  const title = SORTS.find((o) => o.value === sort)?.title ?? "Newest first";
+  const pin = offPage && pinned.data ? pinned.data : null;
   return (
     <main className="page">
       <PageHead
         title="Transactions"
-        sub="Every transaction, scored. Choose one to read its receipt: why it ended the way it did, and where each amount went."
+        sub="Every transaction, scored. Open one and its receipt unfolds in place: where the money went, how the outcome was decided and what was said."
+        tools={<Search value={get("q")} onChange={(v) => set("q", v)} />}
       />
-      <div className="grid">
-        <Panel
-          id="list"
-          className="span-12"
-          title="Newest first"
-          note={
-            list.data &&
-            `${count(list.data.items.length, g.money.locale)} of ${count(list.data.total, g.money.locale)} ${list.data.total === 1 ? "transaction" : "transactions"}`
-          }
-          tools={<Search value={get("q")} onChange={(v) => set("q", v)} />}
-        >
+      <section className="panel" aria-labelledby="lg-h">
+        <div className="panel__head">
+          <div>
+            <h2 id="lg-h">{title}</h2>
+            {list.data && (
+              <p className="note">
+                {`${count(list.data.items.length, g.money.locale)} of ${count(list.data.total, g.money.locale)} ${list.data.total === 1 ? "transaction" : "transactions"}`}
+              </p>
+            )}
+          </div>
+          <Seg
+            label="Order"
+            options={SORTS.map((o) => ({ value: o.value, label: o.label }))}
+            value={sort}
+            onChange={(v) =>
+              setParams((prev) => {
+                const next = new URLSearchParams(prev);
+                if (v === "-ts") next.delete("sort");
+                else next.set("sort", v);
+                next.delete("txn");
+                return next;
+              })
+            }
+          />
+        </div>
+        <div className="lg__tools">
           <div className="tools" role="group" aria-label="Filter transactions">
             <SelectField
               label="Journey"
@@ -292,113 +327,111 @@ export function TransactionsPage() {
               onChange={(v) => set("outcome", v)}
             />
           </div>
-          {(extras.length > 0 || hiddenOutcome) && (
-            <p className="note">
-              {alsoFiltered(
-                [
-                  ...(hiddenOutcome ? [`ended as ${label(hiddenOutcome, g.labels)}`] : []),
-                  ...extras
-                    .filter((k) => k !== "from" && k !== "to")
-                    .map((k) => {
-                      const v = get(k);
-                      const shown = k === "week" ? dayLabel(v, g.money.locale) : label(v, g.labels);
-                      return `${EXTRA_NAMES[k]} ${shown}`;
-                    }),
-                ],
-                datePhrase(get("from"), get("to"), g.money.locale),
-              )}{" "}
-              <button className="rowbtn" type="button" onClick={clearExtra}>
-                Clear these
-              </button>
-            </p>
-          )}
-          <Region
-            query={list}
-            what="Transactions"
-            skeleton={<SkeletonRows columns={9} rows={PAGE} />}
-            isEmpty={(p) => p.items.length === 0}
-            empty={
-              <EmptyState
-                title="No transactions match these filters"
-                action={
-                  <button className="btn" type="button" onClick={clear}>
-                    Clear filters
-                  </button>
-                }
-              >
-                Nothing in this period matches every filter. Widen the period or clear a filter.
-              </EmptyState>
-            }
-          >
-            {(p) => (
-              <>
-                <Table rows={p.items} selected={selected} onPick={(id) => set("txn", id)} />
-                <div className="panel__head">
-                  <p className="note">
-                    Page {count(page + 1, g.money.locale)} of{" "}
-                    {count(Math.max(1, Math.ceil(p.total / PAGE)), g.money.locale)}
-                  </p>
-                  <div className="tools">
-                    <button
-                      className="btn"
-                      type="button"
-                      disabled={page === 0}
-                      onClick={() => setPage(page - 1)}
-                    >
-                      Previous
-                    </button>
-                    <button
-                      className="btn"
-                      type="button"
-                      disabled={!p.next_cursor}
-                      onClick={() => {
-                        setCursors((c) => [...c.slice(0, page + 1), p.next_cursor]);
-                        setPage(page + 1);
-                      }}
-                    >
-                      Next
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          </Region>
-        </Panel>
-        {selected && (
-          <Dock>
-            <Receipt
-              id={chosen ? chosen.transaction_id : selected}
-              tenant={chosen?.tenant}
-              onClose={close}
-              headingRef={heading}
-            />
-          </Dock>
+          <p className="lg__key">
+            <span>
+              <span className="key-g" />
+              Value
+            </span>
+            <span>
+              <span className="key-p" />
+              Penalty
+            </span>
+            <span>
+              <span className="key-c" />
+              Cost to serve
+            </span>
+            <span>
+              <span className="key-t" />
+              Net return
+            </span>
+          </p>
+        </div>
+        {(extras.length > 0 || hiddenOutcome) && (
+          <p className="note">
+            {alsoFiltered(
+              [
+                ...(hiddenOutcome ? [`ended as ${label(hiddenOutcome, g.labels)}`] : []),
+                ...extras
+                  .filter((k) => k !== "from" && k !== "to")
+                  .map((k) => {
+                    const v = get(k);
+                    const shown = k === "week" ? dayLabel(v, g.money.locale) : label(v, g.labels);
+                    return `${EXTRA_NAMES[k]} ${shown}`;
+                  }),
+              ],
+              datePhrase(get("from"), get("to"), g.money.locale),
+            )}{" "}
+            <button className="rowbtn" type="button" onClick={clearExtra}>
+              Clear these
+            </button>
+          </p>
         )}
-      </div>
+        {pin && (
+          <div className="lg__banner">
+            <p>{`Opened from a link: ${pin.transaction_id} with the transactions just before and after it.`}</p>
+            <button className="btn" type="button" onClick={toNewest}>
+              Back to newest
+            </button>
+          </div>
+        )}
+        <Region
+          query={list}
+          what="Transactions"
+          skeleton={<SkeletonRows columns={9} rows={8} />}
+          isEmpty={(p) => p.items.length === 0 && !pin}
+          empty={
+            <EmptyState
+              title="No transactions match these filters"
+              action={
+                <button className="btn" type="button" onClick={clear}>
+                  Clear filters
+                </button>
+              }
+            >
+              Nothing in this period matches every filter. Widen the period or clear a filter.
+            </EmptyState>
+          }
+        >
+          {(p) => (
+            <>
+              <Ledger
+                rows={pin ? [pin, ...p.items] : p.items}
+                selected={selected}
+                onToggle={toggle}
+                onClose={close}
+              />
+              <div className="panel__head">
+                <p className="note">
+                  Page {count(page + 1, g.money.locale)} of{" "}
+                  {count(Math.max(1, Math.ceil(p.total / PAGE)), g.money.locale)}
+                </p>
+                <div className="tools">
+                  <button
+                    className="btn"
+                    type="button"
+                    disabled={page === 0}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    className="btn"
+                    type="button"
+                    disabled={!p.next_cursor}
+                    onClick={() => {
+                      setCursors((c) => [...c.slice(0, page + 1), p.next_cursor]);
+                      setPage(page + 1);
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </Region>
+      </section>
     </main>
-  );
-}
-
-/** The receipt's dock: from 1024 px a panel on the right, under the top bar (it follows
- * the bar's bottom edge as the page scrolls) and the full remaining height, with its own
- * scroll; below that, in the page after the table. Not modal: the table stays usable. */
-function Dock({ children }: { children: ReactNode }) {
-  const [top, setTop] = useState(0);
-  useEffect(() => {
-    const bar = document.querySelector(".topbar");
-    const place = () => setTop(Math.max(0, bar?.getBoundingClientRect().bottom ?? 0));
-    place();
-    window.addEventListener("scroll", place, { passive: true });
-    window.addEventListener("resize", place);
-    return () => {
-      window.removeEventListener("scroll", place);
-      window.removeEventListener("resize", place);
-    };
-  }, []);
-  return (
-    <div className="dock-wrap" style={{ "--dock-top": `${top}px` } as CSSProperties}>
-      {children}
-    </div>
   );
 }
 
@@ -429,84 +462,121 @@ function Search({ value, onChange }: { value: string; onChange: (v: string) => v
   );
 }
 
-function Table({
+/** The ledger: one full-width list. Each row is a button that opens its receipt in place,
+ * under the row in the same slip; one is open at a time. */
+function Ledger({
   rows,
   selected,
-  onPick,
+  onToggle,
+  onClose,
 }: {
   rows: S["TransactionRowOut"][];
   selected: string;
-  onPick: (id: string) => void;
+  onToggle: (id: string) => void;
+  onClose: () => void;
 }) {
   const g = useGlobal();
   const m = g.money;
-  const heads = useMemo(
-    () => [
-      ["Transaction", "13%", ""],
-      ["Journey", "19%", ""],
-      ["Channel", "10%", ""],
-      ["Ended as", "15%", ""],
-      ["Decided by", "10%", ""],
-      ["Cost", "8%", "r"],
-      ["Value", "9%", "r"],
-      ["Net", "8%", "r"],
-      ["ROI", "8%", "r"],
-    ],
-    [],
-  );
+  const scale = useMemo(() => scaleOf(rows), [rows]);
+  const time = new Intl.DateTimeFormat(m.locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: g.timezone,
+  });
   return (
-    <ScrollX>
-      <table className="tbl" style={{ minWidth: 760 }}>
-        <thead>
-          <tr>
-            {heads.map(([h, w, c]) => (
-              <th key={h} scope="col" className={c} style={{ width: w }}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const on = r.transaction_id === selected;
-            return (
-              <tr
-                key={`${r.tenant}/${r.transaction_id}`}
-                className={on ? "is-selected" : undefined}
+    <div>
+      <div className="lg__cols" aria-hidden="true">
+        <span>Time</span>
+        <span>Transaction</span>
+        <span>Journey, channel</span>
+        <span>Ended as</span>
+        <span>Decided by</span>
+        <span>Worth, cost and net</span>
+        <span className="r">Net</span>
+        <span className="r">ROI</span>
+        <span />
+      </div>
+      <ol className="lg__rows">
+        {rows.map((r) => {
+          const open = r.transaction_id === selected;
+          const id = r.transaction_id;
+          const path = pathFor(r.method, r.status);
+          const bar = barOf(r.outcome_value, r.net_value, scale);
+          const ended = r.status === OPEN ? "Still open" : label(r.outcome, g.labels);
+          const net = money(r.net_value, m, { ...exact, sign: true });
+          const t = time.format(new Date(r.ts));
+          const pc = (v: number) => `${v.toFixed(3)}%`;
+          return (
+            <li key={`${r.tenant}/${id}`} className={open ? "slip is-open" : "slip"}>
+              <button
+                className="lrow"
+                type="button"
+                aria-expanded={open}
+                aria-controls={`rcpt-${id}`}
+                aria-label={`${id}, ${t}, ${label(r.journey, g.labels)} on ${label(r.channel, g.labels)}, ${ended.toLowerCase()}, ${path.label.toLowerCase()}, net ${net}`}
+                data-txn={id}
+                onClick={() => onToggle(id)}
               >
-                <td>
-                  <button
-                    className="rowbtn"
-                    type="button"
-                    aria-pressed={on}
-                    data-txn={r.transaction_id}
-                    onClick={() => onPick(r.transaction_id)}
-                  >
-                    {r.transaction_id}
-                  </button>
-                </td>
-                <td>{label(r.journey, g.labels)}</td>
-                <td>{label(r.channel, g.labels)}</td>
-                <td>
+                <span className="lrow__t">{t}</span>
+                <span className="lrow__id">{id}</span>
+                <span className="lrow__j">
+                  {label(r.journey, g.labels)}
+                  <span className="lrow__ch">{label(r.channel, g.labels)}</span>
+                </span>
+                <span className="lrow__o">
                   <Swatch mark={r.status === OPEN ? "m-ctx" : outcomeMark(r.outcome)} />
-                  {r.status === OPEN ? "Still open" : label(r.custom_label ?? r.outcome, g.labels)}
-                  {r.status === NEEDS_REVIEW && (
-                    <>
-                      {" "}
-                      <Tag>Review</Tag>
-                    </>
+                  {ended}
+                  {r.custom_label && r.status !== OPEN && (
+                    <span className="lrow__sub">{label(r.custom_label, g.labels)}</span>
                   )}
-                </td>
-                <td>{methodLabel(r.method)}</td>
-                <td className="r fig">{money(r.cost_to_serve, m, exact)}</td>
-                <td className="r fig">{money(r.outcome_value, m, { ...exact, sign: true })}</td>
-                <td className="r fig">{money(r.net_value, m, { ...exact, sign: true })}</td>
-                <td className="r fig">{percent(r.roi, m.locale, { sign: true }) || "n/a"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </ScrollX>
+                </span>
+                <span className="path">
+                  <span className="path__track">
+                    {path.nodes.map((n, i) => (
+                      <span key={i} className={`path__n ${n}`} />
+                    ))}
+                  </span>
+                  <span className="path__l">{path.label}</span>
+                </span>
+                <span className="mbar">
+                  <span className="mbar__zero" style={{ left: pc(bar.zero) }} />
+                  <span
+                    className={`mbar__g ${bar.gCls}`}
+                    style={{ left: pc(bar.gLeft), width: pc(bar.gWidth) }}
+                  />
+                  <span
+                    className="mbar__c"
+                    style={{ left: pc(bar.cLeft), width: pc(bar.cWidth) }}
+                  />
+                  <span className="mbar__tick" style={{ left: pc(bar.tick) }} />
+                </span>
+                <span className="lrow__net r">{net}</span>
+                <span className="lrow__roi r">
+                  {percent(r.roi, m.locale, { sign: true }) || "n/a"}
+                </span>
+                <svg
+                  className="chev"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 6l4 4 4-4"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              {open && <ReceiptInPlace id={id} tenant={r.tenant} onClose={onClose} />}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }

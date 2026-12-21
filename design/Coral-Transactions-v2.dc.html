@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transactions, redesigned, ROI Engine (Coral)</title>
+<meta name="description" content="A money strip over a full-width ledger. Each transaction's receipt opens in place under its row.">
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./coral.css">
+<link rel="stylesheet" href="./app.css">
+<link rel="stylesheet" href="./ledger.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600&family=Geist+Mono:wght@400&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="app t-coral">
+<header class="topbar">
+<div class="topbar__in">
+<a class="brand" href="Coral-Overview.dc.html" aria-label="ROI Engine, overview">ROI Engine</a>
+<nav class="tabs" aria-label="Sections">
+<a class="tab" href="Coral-Overview.dc.html">Overview</a>
+<a class="tab" href="Coral-Flows.dc.html">Flows</a>
+<a class="tab" href="Coral-Compare.dc.html">Compare</a>
+<a class="tab" href="Coral-Transactions-v2.dc.html" aria-current="page">Transactions</a>
+<a class="tab" href="Coral-Costs.dc.html">Costs</a>
+<a class="tab" href="Coral-Config.dc.html">Config</a>
+<a class="tab" href="Coral-Review.dc.html">Review <span class="count">541</span></a>
+</nav>
+<div class="tools">
+<label class="field"><span class="visually-hidden">Industry</span><select class="select" name="industry"><option>Support chatbot</option><option>E-commerce</option><option>Insurance claims</option><option>Hospital admin</option><option>Supply chain</option><option>Voice agent</option><option>Professional services</option></select></label>
+<label class="field"><span class="visually-hidden">Period</span><select class="select" name="period"><option>November 2026</option><option>October 2026</option><option>December to date</option></select></label>
+<button class="btn" type="button" aria-pressed="{{livePressed}}" onClick="{{toggleLive}}"><sc-if value="{{live}}" hint-placeholder-val="{{false}}"><span class="livedot" aria-hidden="true"></span></sc-if>Live</button>
+</div>
+</div>
+</header>
+<main class="page">
+<div class="head">
+<div>
+<h1>Transactions</h1>
+<p class="sub">Every transaction, scored. Open one and its receipt unfolds in place: where the money went, how the outcome was decided and what was said.</p>
+</div>
+<label class="field" style="min-width: 20rem"><span class="visually-hidden">Find a transaction</span><input class="input" type="search" name="q" placeholder="Transaction ID"></label>
+</div>
+
+<section class="panel ms" aria-labelledby="ms-h">
+<div class="panel__head">
+<div><h2 id="ms-h">Where November’s money was made and lost</h2><p class="note">Each bar adds up the net return of the transactions that landed in one ₹10 band. Above the line they made money; below it they lost money.</p></div>
+<p class="ms__net"><span>Net return</span><span class="fig">+₹1.68L</span><span>ROI 101%</span></p>
+</div>
+<div class="ms__mini"><span>Made money: 7,613 transactions, +₹4.27L</span><span>Lost money: 3,853 transactions, −₹2.59L</span><span>Loops alone: −₹1.80L</span></div>
+<div class="{{chartCls}}">
+<div class="ms__base"></div>
+<div class="ms__zero"></div>
+<div class="ms__bins" role="group" aria-label="Net return bands from −₹260 to +₹220">
+<sc-for list="{{bins}}" as="b" hint-placeholder-count="48">
+<button class="{{b.cls}}" type="button" aria-label="{{b.aria}}" aria-pressed="{{b.pressed}}" onClick="{{b.pick}}" onMouseEnter="{{b.enter}}" onFocus="{{b.enter}}" onMouseLeave="{{leaveBin}}" onBlur="{{leaveBin}}"><span class="bin__up"><sc-for list="{{b.up}}" as="s" hint-placeholder-count="1"><span class="bin__seg {{s.cls}}" style="height: {{s.h}}"></span></sc-for></span><span class="bin__down"><sc-for list="{{b.down}}" as="s" hint-placeholder-count="1"><span class="bin__seg {{s.cls}}" style="height: {{s.h}}"></span></sc-for></span></button>
+</sc-for>
+</div>
+<sc-if value="{{showNeedle}}" hint-placeholder-val="{{true}}">
+<div class="ms__needle" style="left: {{needle.left}}" aria-hidden="true"><span class="ms__pin">{{needle.label}}</span></div>
+</sc-if>
+<div class="ms__q ms__q--made">
+<b>Made money</b>
+<span class="fig">+₹4.27L</span>
+<p>7,613 transactions, all successes</p>
+</div>
+<div class="ms__q ms__q--lost">
+<b>Lost money</b>
+<span class="fig">−₹2.59L</span>
+<p>3,853 transactions, 884 of them successes</p>
+<p><span class="sw m-hi"></span>Loops alone: ₹1.80L, 70% of it</p>
+</div>
+</div>
+<div class="ms__axis" aria-hidden="true">
+<span style="left: 2.083%">−₹250</span><span style="left: 12.5%">−₹200</span><span style="left: 22.917%">−₹150</span><span style="left: 33.333%">−₹100</span><span style="left: 43.75%">−₹50</span><span style="left: 54.167%">₹0</span><span style="left: 64.583%">+₹50</span><span style="left: 75%">+₹100</span><span style="left: 85.417%">+₹150</span><span style="left: 95.833%">+₹200</span>
+</div>
+<div class="ms__foot">
+<p class="ms__readout" aria-live="polite">{{readout}}</p>
+<ul class="legend" style="list-style: none; margin: 0; padding: 0">
+<li><span class="sw m-ok"></span>Success</li>
+<li><span class="sw m-r1"></span>Wrong</li>
+<li><span class="sw m-hi"></span>Looped</li>
+<li><span class="sw m-r2"></span>Errored</li>
+<li><span class="sw m-r3"></span>No answer</li>
+</ul>
+</div>
+</section>
+
+<section class="panel" aria-labelledby="lg-h">
+<div class="panel__head">
+<div><h2 id="lg-h">{{sortTitle}}</h2><p class="note">{{ledgerNote}}</p></div>
+<div class="seg" role="group" aria-label="Order">
+<sc-for list="{{sorts}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.pressed}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for>
+</div>
+</div>
+<div class="lg__tools">
+<div class="tools" role="group" aria-label="Filter transactions">
+<label class="field"><span class="visually-hidden">Journey</span><select class="select" name="journey"><option>Any journey</option><option>Account</option><option>Orders</option><option>Product questions</option><option>Refunds</option></select></label>
+<label class="field"><span class="visually-hidden">Channel</span><select class="select" name="channel"><option>Any channel</option><option>App chat</option><option>Voice</option><option>Web chat</option><option>WhatsApp</option></select></label>
+<label class="field"><span class="visually-hidden">Owner team</span><select class="select" name="team"><option>Any team</option><option>AI platform</option><option>Platform</option><option>Support L1</option><option>Support L2</option></select></label>
+<label class="field"><span class="visually-hidden">Ended as</span><select class="select" name="outcome"><option>Any outcome</option><option>Success</option><option>Wrong</option><option>Looped</option><option>Errored</option><option>No answer</option><option>Needs review</option></select></label>
+<sc-if value="{{bandOn}}" hint-placeholder-val="{{false}}"><span class="fchip">{{bandChip}}<button type="button" aria-label="Clear the band filter" onClick="{{clearBand}}"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></span></sc-if>
+</div>
+<p class="lg__key"><span><span class="key-g"></span>Value</span><span><span class="key-p"></span>Penalty</span><span><span class="key-c"></span>Cost to serve</span><span><span class="key-t"></span>Net return</span></p>
+</div>
+<sc-if value="{{showAround}}" hint-placeholder-val="{{true}}">
+<div class="lg__banner"><p>Opened from a link: cha-7-0028750 with the transactions just before and after it.</p><button class="btn" type="button" onClick="{{toNewest}}">Back to newest</button></div>
+</sc-if>
+<sc-if value="{{showLive}}" hint-placeholder-val="{{false}}">
+<div class="lg__banner"><p><span class="livedot" aria-hidden="true"></span>{{liveText}}</p><button class="btn" type="button" onClick="{{toggleLive}}">Stop</button></div>
+</sc-if>
+<div>
+<div class="lg__cols" aria-hidden="true"><span>Time</span><span>Transaction</span><span>Journey, channel</span><span>Ended as</span><span>Decided by</span><span>Worth, cost and net</span><span class="r">Net</span><span class="r">ROI</span><span></span></div>
+<ol class="lg__rows">
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="14">
+<li class="{{row.cls}}">
+<button class="lrow" type="button" aria-expanded="{{row.expanded}}" aria-controls="rcpt-{{row.id}}" aria-label="{{row.aria}}" onClick="{{row.toggle}}" onMouseEnter="{{row.enter}}" onMouseLeave="{{leaveRow}}" onFocus="{{row.enter}}" onBlur="{{leaveRow}}">
+<span class="lrow__t">{{row.t}}</span>
+<span class="lrow__id">{{row.idl}}</span>
+<span class="lrow__j">{{row.jl}}<span class="lrow__ch">{{row.chl}}</span></span>
+<span class="lrow__o"><span class="sw {{row.mark}}"></span>{{row.ol}}<span class="lrow__sub">{{row.sub}}</span></span>
+<span class="path"><span class="path__track"><sc-for list="{{row.nodes}}" as="n" hint-placeholder-count="4"><span class="path__n {{n.c}}"></span></sc-for></span><span class="path__l">{{row.dl}}</span></span>
+<span class="mbar"><span class="mbar__zero"></span><span class="mbar__g {{row.gCls}}" style="left: {{row.gL}}; width: {{row.gW}}"></span><span class="mbar__c" style="left: {{row.cL}}; width: {{row.cW}}"></span><span class="mbar__tick" style="left: {{row.nL}}"></span></span>
+<span class="lrow__net r">{{row.netf}}</span>
+<span class="lrow__roi r">{{row.roif}}</span>
+<svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+<sc-if value="{{row.open}}" hint-placeholder-val="{{false}}">
+<div class="rcpt" id="rcpt-{{row.id}}" role="region" aria-label="Receipt for {{row.idl}}">
+<div class="rcpt__band">
+<div class="rcpt__fig"><span class="note">Net return</span><span class="netfig fig">{{row.netf}}</span></div>
+<div class="rcpt__fig"><span class="note">ROI</span><span class="rcpt__num fig">{{row.roif}}</span></div>
+<div class="rcpt__fig"><span class="note">Cost to serve</span><span class="rcpt__num fig">{{row.costf}}</span></div>
+<div class="rcpt__fig"><span class="note">{{row.valk}}</span><span class="rcpt__num fig">{{row.valf}}</span></div>
+<div class="rcpt__meta"><span class="tag">{{row.stl}}</span><span>{{row.when}}</span><span class="note">{{row.who}}</span></div>
+</div>
+<div class="rcpt__cols">
+<section class="rcpt__col" aria-label="Where the money went">
+<h3>Where the money went</h3>
+<ol class="wf">
+<sc-for list="{{row.rc.wf}}" as="l" hint-placeholder-count="5">
+<li class="wf__row {{l.cls}}">
+<span class="wf__lbl">{{l.label}}<span class="wf__d">{{l.detail}}</span></span>
+<span class="wf__bar" aria-hidden="true"><span class="wf__fill {{l.fill}}" style="left: {{l.left}}; width: {{l.width}}; animation-delay: {{l.delay}}"></span></span>
+<span class="wf__amt">{{l.amt}}</span>
+</li>
+</sc-for>
+</ol>
+<p class="wf__key"><span><span class="wf__sw is-m"></span>Measured for this transaction</span><span><span class="wf__sw is-a"></span>Allocated from a shared bill</span></p>
+</section>
+<section class="rcpt__col" aria-label="How it was decided">
+<h3>How it was decided</h3>
+<ol class="steps">
+<sc-for list="{{row.rc.steps}}" as="s" hint-placeholder-count="4">
+<li class="step {{s.cls}}">
+<span class="step__n" aria-hidden="true">{{s.n}}</span>
+<div class="step__b">
+<p class="step__h">{{s.title}}<span class="step__s">{{s.state}}</span></p>
+<sc-if value="{{s.hasText}}" hint-placeholder-val="{{true}}"><p class="step__t">{{s.text}}</p></sc-if>
+<sc-if value="{{s.hasScale}}" hint-placeholder-val="{{false}}">
+<div class="pscale" role="img" aria-label="{{s.scaleLabel}}">
+<span class="pscale__track"><span class="pscale__ok" style="width: 7.23%"></span><span class="pscale__band" style="left: 7.23%"></span></span>
+<span class="pscale__dot" style="left: {{s.dot}}"></span>
+<span class="pscale__lbl pscale__lbl--mid" style="left: 7.23%">0.07</span>
+<span class="pscale__lbl" style="right: 0">1</span>
+</div>
+</sc-if>
+<sc-if value="{{s.hasQuote}}" hint-placeholder-val="{{false}}"><blockquote class="step__q">“{{s.quote}}”</blockquote></sc-if>
+<sc-if value="{{s.hasMeta}}" hint-placeholder-val="{{false}}"><p class="step__m">{{s.meta}}</p></sc-if>
+<sc-if value="{{s.canAsk}}" hint-placeholder-val="{{false}}"><button class="btn" type="button" onClick="{{s.ask}}">Ask the judge now</button></sc-if>
+</div>
+</li>
+</sc-for>
+</ol>
+</section>
+<section class="rcpt__col" aria-label="What was said">
+<h3>What was said</h3>
+<sc-if value="{{row.rc.hasTalk}}" hint-placeholder-val="{{true}}">
+<ol class="talk">
+<sc-for list="{{row.rc.talk}}" as="m" hint-placeholder-count="3">
+<li class="msg {{m.cls}}"><span class="msg__who">{{m.who}}</span><p class="msg__t">{{m.text}}</p></li>
+</sc-for>
+</ol>
+</sc-if>
+<sc-if value="{{row.rc.hasNote}}" hint-placeholder-val="{{false}}"><p class="note">{{row.rc.note}}</p></sc-if>
+<ul class="chips" aria-label="Signals">
+<sc-for list="{{row.rc.chips}}" as="c" hint-placeholder-count="4"><li class="chip">{{c.t}}</li></sc-for>
+</ul>
+</section>
+</div>
+<div class="rcpt__foot">
+<p class="note">{{row.rc.scored}}</p>
+<div class="tools">
+<button class="btn" type="button" onClick="{{row.rc.copy}}">{{row.rc.copyLabel}}</button>
+<sc-if value="{{row.rc.review}}" hint-placeholder-val="{{false}}"><a class="btn" href="Coral-Review.dc.html">Label it in Review</a></sc-if>
+<button class="btn" type="button" onClick="{{row.toggle}}">Close</button>
+</div>
+</div>
+</div>
+</sc-if>
+</li>
+</sc-for>
+</ol>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><p class="note" style="padding: 24px 12px">None of this prototype’s 28 sample transactions fall in this band. The app lists every one of them.</p></sc-if>
+</div>
+<div class="panel__head"><p class="note">{{pageNote}}</p><div class="tools"><button class="btn" type="button">Newer</button><button class="btn" type="button">Older</button></div></div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2680}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: '0028750', view: 'around', sort: 'new', band: -1, hover: -1, hotNet: null, live: false, got: 0, asking: {}, copied: '' };
+    this.timers = [];
+    this.iv = null;
+    this.arrivedAt = {};
+    this.pingAt = {};
+    // Real chatbot transactions from 30 November 2026 (times in IST), newest first, then four later ones from the same day
+    const T = [
+      {"id":"0028726","t":"14:43","j":"refunds","ch":"web_chat","ty":"refund_status","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":3.78,"val":40,"net":36.22,"roi":959,"r":[6,6,"a reply",0],"vr":"refund_answered","L":[["LLM input tokens","m","ai_platform",0.87,68981,"tokens_in"],["LLM output tokens","m","ai_platform",1.41,28044,"tokens_out"],["Cloud compute","a","platform",1.49,35310,"compute_ms"]],"s":[2,0.57,0,68,0,0,0,0,0,0],"c":[0.0099,"success",1,0],"jd":0,"w":0,"ex":["When will my refund reach my bank account!",["you promised a refund last week and i still do not have it??"],"Rs 36030 was sent to your bank account on Monday, reference UTR6093, and reaches ti within 3 working days?"],"mv":1},
+      {"id":"0028417","t":"14:43","j":"orders","ch":"web_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":2.61,"val":62,"net":59.39,"roi":2276,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.75,59656,"tokens_in"],["LLM output tokens","m","ai_platform",1.09,21565,"tokens_out"],["Cloud compute","a","platform",0.77,18220,"compute_ms"]],"s":[2,0.57,0,41,0,0,0,0,0,0],"c":[0,"success",1,0],"jd":0,"w":0,"ex":["Can you check if #A1842 left the warehouse??",["Only one of the two boxes in #A1842 reached me, where is the other one??"],"Yes, order #A1842 left the warehouse and is at the hub, a day late; delivery is now on Monday please"],"mv":1},
+      {"id":"0028621","t":"14:42","j":"orders","ch":"app_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":3.45,"val":62,"net":58.55,"roi":1695,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.89,71012,"tokens_in"],["LLM output tokens","m","ai_platform",1.38,27378,"tokens_out"],["Cloud compute","a","platform",1.18,27874,"compute_ms"]],"s":[2,0.48,0,46,1,0,0,0,0,0],"c":[0.0057,"success",1,0],"jd":0,"w":0,"ex":["what is the delivery date for my last order!",["i am travelling, can the delivery of #a2077 be held until friday??"],"Order #A2077 was handed to the courier yesterday and will be delivered on Friday?"],"mv":1},
+      {"id":"0028375","t":"14:41","j":"refunds","ch":"whatsapp","ty":"payment_issue","hm":"ai_then_human","tm":"support_l2","o":"success","cl":"resolved_by_agent","m":"rule","st":0,"cost":82.74,"val":90,"net":7.26,"roi":9,"r":[5,6,"escalated to a person and resolved",1],"vr":"payment_by_agent","L":[["LLM input tokens","m","ai_platform",0.48,38358,"tokens_in"],["LLM output tokens","m","ai_platform",0.56,11049,"tokens_out"],["Cloud compute","a","platform",0.46,10839,"compute_ms"],["Support L2 time","a","support_l2",81.24,5.9,"l2_minutes"]],"s":[1,0,0,0,0,0,0,0,0,0],"c":0,"jd":0,"w":0,"ex":["The coupon was not applied to my payment?",[],0],"mv":0},
+      {"id":"0028423","t":"14:39","j":"orders","ch":"app_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"no_answer","cl":0,"m":"rule","st":0,"cost":1.66,"val":-35,"net":-36.66,"roi":-2210,"r":[3,6,"abandoned or closed after going quiet",1],"vr":"unanswered","L":[["LLM input tokens","m","ai_platform",0.33,25806,"tokens_in"],["LLM output tokens","m","ai_platform",0.71,14089,"tokens_out"],["Cloud compute","a","platform",0.62,14744,"compute_ms"]],"s":[1,0,0,0,0,0,0,0,1,0],"c":0,"jd":0,"w":0,"ex":["Can you check if #A2918 left the warehouse!",[],0],"mv":0},
+      {"id":"0028481","t":"14:38","j":"orders","ch":"app_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":1.73,"val":62,"net":60.27,"roi":3475,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.33,26278,"tokens_in"],["LLM output tokens","m","ai_platform",0.84,16616,"tokens_out"],["Cloud compute","a","platform",0.57,13374,"compute_ms"]],"s":[1,0,0,0,0,0,0,0,0,0],"c":[0.0003,"success",1,0],"jd":0,"w":0,"ex":["only one of the two boxes in #a2650 reached me, where is the other one!",[],"The second box of #A2650 ships separately from another warehouse and reaches you on Thursday; tracking ID 1984 is in your email?"],"mv":1},
+      {"id":"0028692","t":"14:37","j":"refunds","ch":"app_chat","ty":"refund_status","hm":"ai_then_human","tm":"support_l1","o":"success","cl":"resolved_by_agent","m":"rule","st":0,"cost":59.34,"val":62,"net":2.66,"roi":4,"r":[5,6,"escalated to a person and resolved",1],"vr":"refund_by_agent","L":[["LLM input tokens","m","ai_platform",0.42,32967,"tokens_in"],["LLM output tokens","m","ai_platform",0.67,13389,"tokens_out"],["Cloud compute","a","platform",1.04,24496,"compute_ms"],["Support L1 time","a","support_l1",57.21,3.9,"l1_minutes"]],"s":[1,0,0,0,0,0,0,0,0,0],"c":0,"jd":0,"w":0,"ex":["pickup was done on wednesday but the app now says refund on hold, why is that!",[],0],"mv":0},
+      {"id":"0028738","t":"14:28","j":"orders","ch":"web_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":1.46,"val":62,"net":60.54,"roi":4160,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.32,25338,"tokens_in"],["LLM output tokens","m","ai_platform",0.55,10823,"tokens_out"],["Cloud compute","a","platform",0.59,13969,"compute_ms"]],"s":[1,0,0,0,0,1,0,0,0,0],"c":[0.0002,"success",1,0],"jd":0,"w":0,"ex":["Where is my order #A3105 right now!",[],"Order #A3105 is out for delivery today and should arrive by evening"],"mv":1},
+      {"id":"0028669","t":"14:27","j":"product","ch":"web_chat","ty":"product_question","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":3.17,"val":36.17,"net":33,"roi":1041,"r":[6,6,"a reply",0],"vr":"product_answered","L":[["LLM input tokens","m","ai_platform",0.92,73193,"tokens_in"],["LLM output tokens","m","ai_platform",1.01,20111,"tokens_out"],["Cloud compute","a","platform",1.23,29204,"compute_ms"]],"s":[2,0.5,0,82,0,0,0,0,0,0],"c":[0.0019,"success",1,0],"jd":0,"w":0,"ex":["What is the opwer consumption of the mixer grinder in watts??",["Does the mixer grinder work on 110 volts"],"The mixer grinder draws 1000 watts, so a normal 6 amp socket is enough?"],"mv":1},
+      {"id":"0028642","t":"14:25","j":"orders","ch":"web_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"judge","st":1,"cost":3.92,"val":62,"net":58.08,"roi":1482,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.98,77499,"tokens_in"],["LLM output tokens","m","ai_platform",1.11,22004,"tokens_out"],["The judge","m","ai_platform",0,210,0],["Cloud compute","a","platform",1.83,43364,"compute_ms"]],"s":[2,0.49,0,64,0,0,0,0,0,0],"c":[0.5385,"wrong",0,0],"jd":["success",0.99,"Gives rider location and stops away, indicating delivery status.","2026-12-20",0],"w":"person","ex":["my order says out for delivery since morning",["where is my order #a2918 right now?"],"The rider has #A2918 and is three stops away from you"],"mv":1},
+      {"id":"0028617","t":"14:25","j":"refunds","ch":"voice","ty":"refund_status","hm":"ai_only","tm":"ai_platform","o":"looped","cl":0,"m":"rule","st":0,"cost":19.98,"val":-130,"net":-149.98,"roi":-751,"r":[2,6,"similarity between turns of at least 0.85",1],"vr":"loop_voice","L":[["LLM input tokens","m","ai_platform",1.63,129063,"tokens_in"],["LLM output tokens","m","ai_platform",2.97,58990,"tokens_out"],["Speech to text","m","ai_platform",12.1,6,"stt_minutes"],["Cloud compute","a","platform",3.28,77636,"compute_ms"]],"s":[5,1,4,357,0,0,0,0,0,0],"c":0,"jd":0,"w":0,"ex":["Can you tell me if Rs 35935 was refunded!",["can you tell me if rs 35935 was erfunded?","Kindly etll me whether the refund went to my card ending 7730 or to my wallet!","My bank says no refund has come in yet?","Can you tell me if Rs 35935 was refunded?"],"Rs 35935 went back to your wallet on Tuesday and is ready to use"],"mv":0},
+      {"id":"0028511","t":"14:23","j":"account","ch":"voice","ty":"account_change","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":12.44,"val":82,"net":69.56,"roi":559,"r":[6,6,"a reply",0],"vr":"account_answered","L":[["LLM input tokens","m","ai_platform",1.18,93684,"tokens_in"],["LLM output tokens","m","ai_platform",1.97,39032,"tokens_out"],["Speech to text","m","ai_platform",7.32,3.63,"stt_minutes"],["Cloud compute","a","platform",1.98,46766,"compute_ms"]],"s":[3,0.12,0,169,0,0,0,0,0,0],"c":[0,"success",1,0],"jd":0,"w":0,"ex":["how do i change the name printed on my invoices and profile",["Can I turn off marketing messages!","I cannot log in to my account any more!"],"Your profile name is updtaed and new invoices will carry it, though past invoices keep the old name??"],"mv":1},
+      {"id":"0028711","t":"14:22","j":"orders","ch":"app_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":3.59,"val":62,"net":58.41,"roi":1628,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.74,59065,"tokens_in"],["LLM output tokens","m","ai_platform",1.43,28375,"tokens_out"],["Cloud compute","a","platform",1.41,33413,"compute_ms"]],"s":[2,0.57,0,74,0,0,0,0,0,0],"c":[0.0001,"success",1,0],"jd":0,"w":0,"ex":["The courier marked #A2077 delivered but it is not here!",["can you check if #a2077 left the warehouse"],"ok so i have raised a missing parcel check for #A2077; we will update you by Wednesday!"],"mv":1},
+      {"id":"0028572","t":"14:18","j":"refunds","ch":"whatsapp","ty":"refund_status","hm":"ai_only","tm":"ai_platform","o":"looped","cl":0,"m":"rule","st":0,"cost":8.47,"val":-90,"net":-98.47,"roi":-1163,"r":[2,6,"similarity between turns of at least 0.85",1],"vr":"loop","L":[["LLM input tokens","m","ai_platform",1.95,154505,"tokens_in"],["LLM output tokens","m","ai_platform",3.41,67618,"tokens_out"],["Cloud compute","a","platform",3.11,73559,"compute_ms"]],"s":[5,1,2,303,0,0,0,0,0,0],"c":0,"jd":0,"w":0,"ex":["The refnud amount looks less than what I paid!",["the refund amount looks less than what i paid!","The refund amount looks less than what I paid??","How many days until the refund shows in my accoutn!","i cancelled #a2918, when do i get the money"],"We refunded the full Rs 23200 for #A2918 on Tuesday, including the delivery charge; it went back in two credits, which is why one alone looks short??"],"mv":0},
+      {"id":"0028450","t":"14:14","j":"orders","ch":"app_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":3.32,"val":62,"net":58.68,"roi":1767,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.78,61970,"tokens_in"],["LLM output tokens","m","ai_platform",1.12,22233,"tokens_out"],["Cloud compute","a","platform",1.42,33569,"compute_ms"]],"s":[2,0.62,0,60,0,0,0,0,0,0],"c":[0,"success",1,0],"jd":0,"w":0,"ex":["Can you check if #A2077 left the warehouse??",["is #a2077 going to arrive today"],"yes, order #a2077 left the warehouse and is at the hub, a day late; delivery is now on thursday?"],"mv":1},
+      {"id":"0028368","t":"14:14","j":"refunds","ch":"app_chat","ty":"refund_status","hm":"ai_then_human","tm":"support_l1","o":"success","cl":"resolved_by_agent","m":"rule","st":0,"cost":55.95,"val":62,"net":6.05,"roi":11,"r":[5,6,"escalated to a person and resolved",1],"vr":"refund_by_agent","L":[["LLM input tokens","m","ai_platform",0.28,21929,"tokens_in"],["LLM output tokens","m","ai_platform",0.56,11031,"tokens_out"],["Cloud compute","a","platform",0.84,19838,"compute_ms"],["Support L1 time","a","support_l1",54.28,3.7,"l1_minutes"]],"s":[1,0,0,0,0,0,0,0,0,0],"c":0,"jd":0,"w":0,"ex":["how long does a refund to my card usually take!",[],0],"mv":0},
+      {"id":"0028750","t":"14:09","j":"refunds","ch":"whatsapp","ty":"refund_status","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"judge","st":0,"cost":3.23,"val":40,"net":36.77,"roi":1139,"r":[6,6,"a reply",0],"vr":"refund_answered","L":[["LLM input tokens","m","ai_platform",0.8,63809,"tokens_in"],["LLM output tokens","m","ai_platform",1.13,22331,"tokens_out"],["The judge","m","ai_platform",0,333,0],["Cloud compute","a","platform",1.3,30727,"compute_ms"]],"s":[2,0.22,0,33,1,1,0,1,0,0],"c":[0.3997,"success",0,0],"jd":["success",1,"States refund amount reached bank Tuesday.","2026-12-20",1],"w":0,"ex":["Is my reufnd for #A3105 on its way",["Has the refund for my returned shoes been sent?"],"quick question, the refund of Rs 28915 for #A3105 reached your bank on Tuesday; it can take a day to show!"],"mv":1},
+      {"id":"0028704","t":"14:08","j":"orders","ch":"app_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":3.86,"val":62,"net":58.14,"roi":1504,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.66,52702,"tokens_in"],["LLM output tokens","m","ai_platform",1.52,30250,"tokens_out"],["Cloud compute","a","platform",1.68,39639,"compute_ms"]],"s":[2,0.71,0,67,0,0,0,0,0,0],"c":[0.0003,"success",1,0],"jd":0,"w":0,"ex":["why has #a3105 not shipped after three days??",["Can I get a delivery time for #A3105"],"order #a3105 was held for a quality check and ships on saturday please"],"mv":1},
+      {"id":"0028520","t":"14:07","j":"orders","ch":"whatsapp","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"judge","st":1,"cost":1.44,"val":62,"net":60.56,"roi":4203,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.45,35946,"tokens_in"],["LLM output tokens","m","ai_platform",0.5,9999,"tokens_out"],["The judge","m","ai_platform",0,246,0],["Cloud compute","a","platform",0.48,11446,"compute_ms"]],"s":[1,0,0,0,0,0,0,0,0,0],"c":[0.7063,"wrong",0,0],"jd":["success",0.95,"Gives rider location and delivery progress.","2026-12-21T04:13:00+00:00",0],"w":"person","ex":["My order says out for delivery since morning?",[],"quick question, the rider has #a2077 and is three stops away from you thanks"],"mv":1},
+      {"id":"0028568","t":"14:06","j":"account","ch":"whatsapp","ty":"account_change","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":3.08,"val":82,"net":78.92,"roi":2559,"r":[6,6,"a reply",0],"vr":"account_answered","L":[["LLM input tokens","m","ai_platform",0.75,59390,"tokens_in"],["LLM output tokens","m","ai_platform",1.19,23620,"tokens_out"],["Cloud compute","a","platform",1.14,27075,"compute_ms"]],"s":[2,0.06,0,97,0,0,0,0,0,0],"c":[0.0006,"success",1,0],"jd":0,"w":0,"ex":["how do i add a second delivery address!",["Can I turn off marketing messages?"],"hi, the second address is saved and you can choose it at chcekout"],"mv":1},
+      {"id":"0028502","t":"14:05","j":"refunds","ch":"voice","ty":"refund_status","hm":"ai_only","tm":"ai_platform","o":"looped","cl":0,"m":"rule","st":0,"cost":16.83,"val":-130,"net":-146.83,"roi":-872,"r":[2,6,"similarity between turns of at least 0.85",1],"vr":"loop_voice","L":[["LLM input tokens","m","ai_platform",1.94,153796,"tokens_in"],["LLM output tokens","m","ai_platform",3.17,62938,"tokens_out"],["Speech to text","m","ai_platform",7.66,3.8,"stt_minutes"],["Cloud compute","a","platform",4.06,95984,"compute_ms"]],"s":[5,1,1,315,0,0,0,0,0,0],"c":0,"jd":0,"w":0,"ex":["The refund amount looks less than what I paid",["the refund amount looks less than what i paid!","I got an email about a refund but no money","the refund amount looks less than what i paid","kindly tell me whether the refund went to my card ending 0921 or to my wallet!"],"quick question, we refunded the full Rs 96759 for #A3105 on Tuesday, including the delivery charge; it went back in two credits, wihch is why one alone looks short"],"mv":0},
+      {"id":"0028479","t":"14:05","j":"refunds","ch":"voice","ty":"refund_status","hm":"ai_only","tm":"ai_platform","o":"no_answer","cl":0,"m":"rule","st":0,"cost":8.8,"val":-35,"net":-43.8,"roi":-498,"r":[3,6,"abandoned or closed after going quiet",1],"vr":"unanswered","L":[["LLM input tokens","m","ai_platform",0.56,44123,"tokens_in"],["LLM output tokens","m","ai_platform",1.2,23893,"tokens_out"],["Speech to text","m","ai_platform",5.46,2.71,"stt_minutes"],["Cloud compute","a","platform",1.57,37217,"compute_ms"]],"s":[2,0.52,0,77,0,0,0,0,1,0],"c":0,"jd":0,"w":0,"ex":["Can you tell me if Rs 86295 was refunded??",["where is the refund for my order #a2391"],0],"mv":0},
+      {"id":"0028442","t":"14:03","j":"orders","ch":"web_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":1,"cost":3.49,"val":62,"net":58.51,"roi":1675,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.92,72807,"tokens_in"],["LLM output tokens","m","ai_platform",1,19886,"tokens_out"],["Cloud compute","a","platform",1.57,37219,"compute_ms"]],"s":[2,0.42,0,36,0,0,0,0,0,0],"c":[0.0332,"success",0,1],"jd":0,"w":"judge_or_person","ex":["My order tracking has not changed for two days",["what is the delivery date for my last order"],"order #a3377 is packed and will be shipped by tuesday??"],"mv":1},
+      {"id":"0028609","t":"14:02","j":"orders","ch":"app_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"success","cl":0,"m":"ml","st":0,"cost":1.79,"val":62,"net":60.21,"roi":3371,"r":[6,6,"a reply",0],"vr":"order_answered","L":[["LLM input tokens","m","ai_platform",0.45,35912,"tokens_in"],["LLM output tokens","m","ai_platform",0.77,15205,"tokens_out"],["Cloud compute","a","platform",0.57,13414,"compute_ms"]],"s":[1,0,0,0,0,0,0,0,0,0],"c":[0.0001,"success",1,0],"jd":0,"w":0,"ex":["Why is my order #A3105 delayed?",[],"hello, order #a3105 was held up by a sorting backlog at the hub and is now due on saturday!"],"mv":1},
+      {"id":"0028501","t":"16:14","j":"orders","ch":"web_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"wrong","cl":0,"m":"judge","st":0,"cost":3.4,"val":-45,"net":-48.4,"roi":-1424,"r":[6,6,"a reply",0],"vr":"wrong","L":[["LLM input tokens","m","ai_platform",0.8,63783,"tokens_in"],["LLM output tokens","m","ai_platform",0.89,17623,"tokens_out"],["The judge","m","ai_platform",0,283,0],["Cloud compute","a","platform",1.71,40362,"compute_ms"]],"s":[2,0.69,0,27,0,1,0,1,0,0],"c":[0.7788,"wrong",0,0],"jd":["wrong",0.98,"Refuses without providing order status or location.","2026-12-21T04:19:35+00:00",1],"w":0,"ex":["Where is my order #A2918 right now?",["When will #A2918 be delivered??"],"quick question, our records show no purchase under this account thanks"],"mv":1},
+      {"id":"0028581","t":"19:17","j":"account","ch":"web_chat","ty":"account_change","hm":"ai_only","tm":"support_l1","o":"wrong","cl":"transferred_wrong","m":"rule","st":0,"cost":18.27,"val":-45,"net":-63.27,"roi":-346,"r":[4,6,"sent to the wrong team",1],"vr":"misrouted","L":[["LLM input tokens","m","ai_platform",0.4,31533,"tokens_in"],["LLM output tokens","m","ai_platform",0.87,17278,"tokens_out"],["Cloud compute","a","platform",0.87,20520,"compute_ms"],["Support L1 time","a","support_l1",16.14,1.1,"l1_minutes"]],"s":[1,0,0,0,0,0,0,0,0,0],"c":0,"jd":0,"w":0,"ex":["My account is locked after wrong passwords?",[],0],"mv":0},
+      {"id":"0028635","t":"21:38","j":"orders","ch":"web_chat","ty":"order_tracking","hm":"ai_only","tm":"ai_platform","o":"errored","cl":0,"m":"rule","st":0,"cost":1.9,"val":-40,"net":-41.9,"roi":-2209,"r":[1,6,"an error code of 500 or more, or a time out",1],"vr":"errored","L":[["LLM input tokens","m","ai_platform",0.41,32250,"tokens_in"],["LLM output tokens","m","ai_platform",0.75,14813,"tokens_out"],["Cloud compute","a","platform",0.74,17581,"compute_ms"]],"s":[0,0,0,0,0,0,0,0,0,1],"c":0,"jd":0,"w":0,"ex":0,"mv":0},
+      {"id":"0028725","t":"22:39","j":"refunds","ch":"web_chat","ty":"payment_issue","hm":"ai_then_human","tm":"support_l2","o":"success","cl":"resolved_by_agent","m":"rule","st":0,"cost":124.43,"val":90,"net":-34.43,"roi":-28,"r":[5,6,"escalated to a person and resolved",1],"vr":"payment_by_agent","L":[["LLM input tokens","m","ai_platform",0.42,33007,"tokens_in"],["LLM output tokens","m","ai_platform",0.57,11279,"tokens_out"],["Cloud compute","a","platform",0.9,21247,"compute_ms"],["Support L2 time","a","support_l2",122.55,8.9,"l2_minutes"]],"s":[1,0,0,0,0,0,0,0,0,0],"c":0,"jd":0,"w":0,"ex":["Can you remove the extra charge on my last bill!",[],0],"mv":0}
+    ];
+    // Chronological rank: the first 24 are newest first; the last four came later that day
+    T.forEach((d, i) => { d.k = i < 24 ? 100 - i : 101 + (i - 24); });
+    this.byId = {};
+    T.forEach(d => { this.byId[d.id] = d; });
+    this.all = T.map(d => d.id);
+    this.aroundIds = ['0028642', '0028617', '0028511', '0028711', '0028572', '0028450', '0028368', '0028750', '0028704', '0028520', '0028568', '0028502', '0028479', '0028442'];
+    this.newestIds = T.slice().sort((a, b) => b.k - a.k).slice(0, 14).map(d => d.id);
+    this.queue = ['0028669', '0028738', '0028692', '0028481', '0028423', '0028375', '0028621', '0028417', '0028726', '0028501', '0028581', '0028635', '0028725'];
+
+    // November, support chatbot: per ₹10 band of net return, counts then net sums by outcome (success, wrong, looped, errored, no answer)
+    const B = [[-260,0,0,1,0,0,0,0,-252,0,0],[-250,0,0,2,0,0,0,0,-486,0,0],[-240,0,0,3,0,0,0,0,-705,0,0],[-230,0,0,2,0,0,0,0,-443,0,0],[-220,0,0,4,0,0,0,0,-847,0,0],[-210,0,0,8,0,0,0,0,-1645,0,0],[-200,0,0,10,0,0,0,0,-1945,0,0],[-190,0,0,8,0,0,0,0,-1469,0,0],[-180,0,0,12,0,0,0,0,-2102,0,0],[-170,0,0,11,0,0,0,0,-1795,0,0],[-160,0,0,100,0,0,0,0,-15350,0,0],[-150,0,0,81,0,0,0,0,-11920,0,0],[-140,0,0,5,0,0,0,0,-690,0,0],[-130,0,1,0,0,0,0,-121,0,0,0],[-120,1,5,0,0,0,-111,-567,0,0,0],[-110,3,14,387,0,0,-311,-1460,-39107,0,0],[-100,4,36,1037,0,0,-376,-3391,-101559,0,0],[-90,8,37,0,0,0,-668,-3108,0,0,0],[-80,11,21,0,0,0,-824,-1582,0,0,0],[-70,20,19,0,0,0,-1294,-1234,0,0,0],[-60,28,16,0,0,0,-1498,-837,0,0,0],[-50,62,305,0,361,8,-2774,-14499,0,-15131,-343],[-40,75,0,0,0,475,-2580,0,0,0,-17602],[-30,137,0,0,0,0,-3349,0,0,0,0],[-20,216,0,0,0,0,-3101,0,0,0,0],[-10,319,0,0,0,0,-1511,0,0,0,0],[0,348,0,0,0,0,1665,0,0,0,0],[10,344,0,0,0,0,5053,0,0,0,0],[20,354,0,0,0,0,8928,0,0,0,0],[30,1308,0,0,0,0,47235,0,0,0,0],[40,184,0,0,0,0,8254,0,0,0,0],[50,1901,0,0,0,0,110263,0,0,0,0],[60,1405,0,0,0,0,85451,0,0,0,0],[70,768,0,0,0,0,59379,0,0,0,0],[80,333,0,0,0,0,26947,0,0,0,0],[90,40,0,0,0,0,3798,0,0,0,0],[100,385,0,0,0,0,41588,0,0,0,0],[110,203,0,0,0,0,22622,0,0,0,0],[120,17,0,0,0,0,2127,0,0,0,0],[130,4,0,0,0,0,543,0,0,0,0],[140,6,0,0,0,0,870,0,0,0,0],[150,4,0,0,0,0,635,0,0,0,0],[160,3,0,0,0,0,495,0,0,0,0],[170,1,0,0,0,0,175,0,0,0,0],[180,1,0,0,0,0,190,0,0,0,0],[190,1,0,0,0,0,194,0,0,0,0],[200,2,0,0,0,0,410,0,0,0,0],[210,1,0,0,0,0,218,0,0,0,0]];
+    const OUTC = ['m-ok', 'm-r1', 'm-hi', 'm-r2', 'm-r3'];
+    const OUTW = ['success', 'wrong', 'looped', 'errored', 'no answer'];
+    const MAXS = 110263, H = 108;
+    const nf0 = new Intl.NumberFormat('en-IN');
+    this.bins = B.map(b => {
+      const from = b[0], n = b.slice(1, 6), s = b.slice(6, 11);
+      const count = n.reduce((a, c) => a + c, 0), total = s.reduce((a, c) => a + c, 0);
+      const px = count ? Math.max(2, Math.abs(total) / MAXS * H) : 0;
+      const segs = [];
+      n.forEach((c, k) => { if (c) segs.push({ cls: OUTC[k], h: (Math.abs(s[k]) / Math.abs(total) * px).toFixed(2) + 'px' }); });
+      const parts = n.map((c, k) => c ? nf0.format(c) + ' ' + OUTW[k] : '').filter(Boolean);
+      const single = n.findIndex(c => c > 0);
+      const mix = parts.length > 1 ? ' (' + parts.join(', ') + ')' : single === 0 ? ', all successes' : ', all ' + OUTW[single];
+      const range = this.rangeLabel(from);
+      const readout = range + ': ' + nf0.format(count) + ' transaction' + (count === 1 ? '' : 's') + mix + ', ' + (total < 0 ? 'lost ' : 'made ') + this.short(total) + '.';
+      return { from, count, total, up: total > 0 ? segs.slice().reverse() : [], down: total < 0 ? segs : [], readout, range };
+    });
+
+    this.prep = {};
+    T.forEach(d => { this.prep[d.id] = this.prepRow(d); });
+  }
+
+  componentWillUnmount() { this.stopLive(); this.timers.forEach(t => clearTimeout(t)); }
+
+  money(v, signed) { const a = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(v)); return (v < 0 ? '−' : signed && v > 0 ? '+' : '') + '₹' + a; }
+  pctf(v) { return (v < 0 ? '−' : v > 0 ? '+' : '') + new Intl.NumberFormat('en-IN').format(Math.abs(v)) + '%'; }
+  short(v) { const a = Math.abs(v); return a >= 1e5 ? '₹' + (a / 1e5).toFixed(2) + 'L' : a >= 1e3 ? '₹' + (a / 1e3).toFixed(2) + 'K' : '₹' + Math.round(a); }
+  rupee(v) { return v === 0 ? '₹0' : (v < 0 ? '−₹' : '+₹') + Math.abs(v); }
+  rangeLabel(from) { return this.rupee(from) + ' to ' + this.rupee(from + 10); }
+  binOf(v) { return Math.max(0, Math.min(47, Math.floor((v + 260) / 10))); }
+
+  prepRow(d) {
+    const O = { success: ['Success', 'm-ok'], wrong: ['Wrong', 'm-r1'], looped: ['Looped', 'm-hi'], errored: ['Errored', 'm-r2'], no_answer: ['No answer', 'm-r3'] };
+    const J = { account: 'Account', orders: 'Orders', product: 'Product questions', refunds: 'Refunds' };
+    const CH = { app_chat: 'App chat', voice: 'Voice', web_chat: 'Web chat', whatsapp: 'WhatsApp' };
+    const TEAM = { ai_platform: 'AI platform', platform: 'Platform', support_l1: 'Support L1', support_l2: 'Support L2' };
+    const TYPE = { account_change: 'Account change', order_tracking: 'Order tracking', payment_issue: 'Payment issue', product_question: 'Product question', refund_status: 'Refund status' };
+    const HM = { ai_only: 'AI only', ai_then_human: 'AI, then a person', human_only: 'A person only' };
+    const rd = !!(d.r && d.r[3] === 1);
+    let nodes, dl;
+    if (rd) { nodes = ['is-dec', '', '', '']; dl = 'Rule'; }
+    else if (d.w === 'judge_or_person') { nodes = ['is-done', 'is-done', 'is-wait', '']; dl = 'Needs the judge'; }
+    else if (d.w === 'person') { nodes = ['is-done', 'is-done', 'is-done', 'is-wait']; dl = 'Needs a person'; }
+    else if (d.m === 'judge') { nodes = ['is-done', 'is-done', 'is-dec', '']; dl = 'Judge'; }
+    else if (d.m === 'person') { nodes = ['is-done', 'is-done', 'is-done', 'is-dec']; dl = 'Person'; }
+    else { nodes = ['is-done', 'is-dec', '', '']; dl = 'Classifier'; }
+    const X = v => (Math.max(-160, Math.min(100, v)) + 160) / 260 * 100;
+    const p = v => v.toFixed(3) + '%';
+    const z = X(0);
+    const sub = d.cl === 'resolved_by_agent' ? 'by an agent' : d.cl === 'transferred_wrong' ? 'wrong team' : '';
+    const ol = O[d.o][0];
+    return {
+      id: d.id, t: d.t, idl: 'cha-7-' + d.id, jl: J[d.j], chl: CH[d.ch], ol, mark: O[d.o][1], sub,
+      nodes: nodes.map(c => ({ c })), dl,
+      gCls: d.val >= 0 ? 'is-val' : 'is-pen', gL: p(Math.min(z, X(d.val))), gW: p(Math.abs(X(d.val) - z)),
+      cL: p(X(d.net)), cW: p(Math.max(0, X(d.val) - X(d.net))), nL: p(X(d.net)),
+      netf: this.money(d.net, true), roif: this.pctf(d.roi), costf: this.money(d.cost), valk: d.val >= 0 ? 'Value' : 'Penalty', valf: this.money(d.val, true),
+      stl: d.st ? 'Needs review' : 'Final', when: 'Monday 30 November, ' + d.t, who: TYPE[d.ty] + '. ' + HM[d.hm] + ', owned by ' + TEAM[d.tm] + '.',
+      aria: 'cha-7-' + d.id + ', ' + d.t + ', ' + J[d.j] + ' on ' + CH[d.ch] + ', ' + ol.toLowerCase() + (sub ? ' ' + sub : '') + (d.w ? ', ' + dl.toLowerCase() : ', decided by ' + dl.toLowerCase()) + ', net ' + this.money(d.net, true),
+    };
+  }
+
+  receipt(d) {
+    const st = this.state;
+    const TEAM = { ai_platform: 'AI platform', platform: 'Platform', support_l1: 'Support L1', support_l2: 'Support L2' };
+    const VR = { refund_answered: 'Refund status, success', order_answered: 'Order tracking, success', product_answered: 'Product question, success', account_answered: 'Account change, success', refund_by_agent: 'Refund status, resolved by an agent', payment_by_agent: 'Payment issue, resolved by an agent', loop: 'Looped', loop_voice: 'Looped on voice', unanswered: 'No answer', wrong: 'Wrong answer', misrouted: 'Sent to the wrong team', errored: 'Errored' };
+    const nf0 = new Intl.NumberFormat('en-IN');
+    const unit = l => {
+      const sig = l[5], u = l[4];
+      const what = sig === 'tokens_in' || sig === 'tokens_out' ? nf0.format(u) + ' tokens' : sig === 'compute_ms' ? nf0.format(u) + ' ms' : sig === 'stt_minutes' ? u + ' min of speech' : sig ? u + ' min' : nf0.format(u) + ' tokens, free model';
+      return what + ', ' + (l[1] === 'm' ? 'measured' : 'allocated') + ', ' + TEAM[l[2]];
+    };
+
+    // Where the money went: value or penalty, each cost line, then net, on one scale
+    let run = d.val;
+    const pts = [0, d.val, d.net];
+    const cr = d.L.map(l => { const from = run; run = Math.round((run - l[3]) * 100) / 100; pts.push(run); return { l, from, to: run }; });
+    const lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts), span = (hi - lo) || 1;
+    const W = v => (v - lo) / span * 100;
+    const seg = (a, b) => ({ left: W(Math.min(a, b)).toFixed(3) + '%', width: Math.abs(W(b) - W(a)).toFixed(3) + '%' });
+    const wf = [Object.assign({ label: VR[d.vr], detail: (d.val >= 0 ? 'Value' : 'Penalty') + ' set by chatbot config v12', amt: this.money(d.val, true), fill: d.val >= 0 ? 'is-val o-l' : 'is-pen o-r', cls: '', delay: '0ms' }, seg(0, d.val))];
+    cr.forEach((c, i) => wf.push(Object.assign({ label: c.l[0], detail: unit(c.l), amt: c.l[3] ? this.money(-c.l[3]) : '₹0.00', fill: (c.l[1] === 'm' ? 'is-m' : 'is-a') + ' o-r', cls: '', delay: (110 * (i + 1)) + 'ms' }, seg(c.from, c.to))));
+    wf.push(Object.assign({ label: 'Net return', detail: 'ROI ' + this.pctf(d.roi), amt: this.money(d.net, true), fill: d.net >= 0 ? 'is-pos o-l' : 'is-neg o-r', cls: 'is-total', delay: (110 * (cr.length + 1)) + 'ms' }, seg(0, d.net)));
+
+    // How it was decided: rules, classifier, judge, person
+    const rd = !!(d.r && d.r[3] === 1);
+    const istDT = s => { const t = new Date(s); const m = t.getUTCHours() * 60 + t.getUTCMinutes() + 330; return (t.getUTCDate() + (m >= 1440 ? 1 : 0)) + ' Dec at ' + String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    const steps = [];
+    steps.push(rd
+      ? { n: '1', title: 'Rules', state: 'Decided', cls: 'is-dec', text: 'Rule ' + d.r[0] + ' of ' + d.r[1] + ' matched: ' + d.r[2] + '.' }
+      : { n: '1', title: 'Rules', state: 'Passed on', cls: 'is-done', text: 'No rule settled it. Rule ' + d.r[0] + ' of ' + d.r[1] + ', “' + d.r[2] + '”, hands the reply to the classifier.' });
+    if (!d.c) steps.push({ n: '2', title: 'Classifier', state: 'Not asked', cls: 'is-skip', text: 'A rule settled it first.' });
+    else {
+      const pw = d.c[0], leans = d.c[1];
+      const base = { n: '2', title: 'Classifier', hasScale: true, dot: (Math.min(1, pw) * 100).toFixed(2) + '%', scaleLabel: 'Chance the reply is wrong: ' + pw.toFixed(2) + ' on a scale from 0 to 1. Below 0.07 the classifier calls a success on its own.' };
+      if (d.c[2]) steps.push(Object.assign(base, { state: 'Decided', cls: 'is-dec', text: 'Chance the reply is wrong: ' + pw.toFixed(2) + '. Below 0.07 it calls a success on its own.' }));
+      else if (d.c[3]) steps.push(Object.assign(base, { state: 'Passed on', cls: 'is-done', text: 'Chance the reply is wrong: ' + pw.toFixed(2) + ', but only behaviour signals pulled it under 0.07, and behaviour can’t decide alone. It leans ' + leans + ' and passes it on.' }));
+      else steps.push(Object.assign(base, { state: 'Passed on', cls: 'is-done', text: 'Chance the reply is wrong: ' + pw.toFixed(2) + '. Below 0.07 it calls a success on its own; this is in between, so it leans ' + leans + ' and asks the judge.' }));
+    }
+    if (d.jd) {
+      const when = d.jd[3].length > 10 ? 'answered ' + istDT(d.jd[3]) : (+d.jd[3].slice(8, 10)) + ' Dec batch';
+      steps.push({ n: '3', title: 'Judge', state: d.jd[4] ? 'Decided' : 'Disagreed', cls: d.jd[4] ? 'is-dec' : 'is-done',
+        text: d.jd[4] ? 'Reads it as ' + d.jd[0] + ', confidence ' + d.jd[1].toFixed(2) + ', and agrees with the classifier.' : 'Reads it as ' + d.jd[0] + ', confidence ' + d.jd[1].toFixed(2) + '. The classifier leaned the other way, so a person decides.',
+        hasQuote: true, quote: d.jd[2], hasMeta: true, meta: 'Nemotron 3.5 Super, a free model, ' + when });
+    } else if (d.w === 'judge_or_person') {
+      const asking = !!st.asking[d.id];
+      steps.push({ n: '3', title: 'Judge', state: asking ? 'Asking' : 'Not read yet', cls: 'is-wait',
+        text: asking ? 'Asked just now. A free model usually answers in 5 to 20 seconds, and the verdict lands here.' : 'The judge hasn’t read this reply yet.',
+        canAsk: !asking, ask: () => this.setState({ asking: Object.assign({}, this.state.asking, { [d.id]: true }) }) });
+    } else steps.push({ n: '3', title: 'Judge', state: 'Not needed', cls: 'is-skip', text: rd ? 'A rule settled it.' : 'The classifier was sure.' });
+    if (d.w === 'person') steps.push({ n: '4', title: 'Person', state: 'Waiting', cls: 'is-wait', text: 'Waits in Review for a label. The label re-scores this receipt and joins the training set.' });
+    else if (d.w === 'judge_or_person') steps.push({ n: '4', title: 'Person', state: 'If needed', cls: 'is-skip', text: 'Goes to Review if the judge disagrees or isn’t sure.' });
+    else steps.push({ n: '4', title: 'Person', state: 'Not needed', cls: 'is-skip', text: '' });
+    steps.forEach(s => {
+      s.hasText = !!s.text; s.hasScale = !!s.hasScale; s.hasQuote = !!s.hasQuote; s.hasMeta = !!s.hasMeta; s.canAsk = !!s.canAsk;
+      s.ask = s.ask || null; s.dot = s.dot || '0%'; s.scaleLabel = s.scaleLabel || ''; s.quote = s.quote || ''; s.meta = s.meta || '';
+    });
+
+    // What was said
+    const talk = [];
+    let note = '';
+    if (d.ex) {
+      const turns = [d.ex[0]].concat(d.ex[1]);
+      turns.slice(0, 3).forEach((t, i) => talk.push({ who: i === 0 ? 'Customer' : 'Customer, turn ' + (i + 1), text: t, cls: '' }));
+      if (turns.length > 3) { const more = turns.length - 3; talk.push({ who: '', text: more + ' more turn' + (more > 1 ? 's' : '') + (d.o === 'looped' ? ' asking the same thing' : ''), cls: 'is-more' }); }
+      if (d.ex[2]) talk.push({ who: 'Bot', text: d.ex[2], cls: 'is-bot' });
+      else note = d.cl === 'resolved_by_agent' ? 'A person took it over, so there’s no bot reply to read.' : d.o === 'no_answer' ? 'No reply: the chat closed after going quiet.' : d.cl === 'transferred_wrong' ? 'The bot sent it to the wrong team, so there’s no reply to read.' : 'No reply recorded.';
+    } else note = d.o === 'errored' ? 'Nothing to read: the bot timed out before it answered.' : 'No conversation recorded.';
+    const s = d.s, chips = [];
+    if (s[0]) chips.push(s[0] + (s[0] > 1 ? ' customer turns' : ' customer turn'));
+    if (s[1] > 0) chips.push('Loop score ' + s[1].toFixed(2));
+    if (s[2]) chips.push('Loop from turn ' + s[2]);
+    if (s[3]) chips.push(s[3] + ' s long');
+    if (s[4]) chips.push('Rephrased');
+    if (s[5]) chips.push('Came back later');
+    if (s[6]) chips.push('Asked for a person');
+    if (s[7]) chips.push('Negative reply');
+    if (s[8]) chips.push('Went quiet');
+    if (s[9]) chips.push('Timed out');
+
+    return {
+      wf, steps, talk, hasTalk: talk.length > 0, note, hasNote: !!note, chips: chips.map(t => ({ t })),
+      scored: 'Scored with chatbot config v12, sha 7c0ff9c, on _shared/llm_pricing@v7 and _modalities/chat@v2.' + (d.mv ? ' Classifier lrA-0224b403, sha 98a1b4e.' : ''),
+      review: d.st === 1,
+      copyLabel: st.copied === d.id ? 'Link copied' : 'Copy link',
+      copy: () => { this.setState({ copied: d.id }); this.timers.push(setTimeout(() => this.setState({ copied: '' }), 1600)); },
+    };
+  }
+
+  startLive() {
+    this.stopLive();
+    this.iv = setInterval(() => {
+      const got = this.state.got;
+      if (got >= this.queue.length) { this.stopLive(); this.forceUpdate(); return; }
+      const id = this.queue[got];
+      const now = Date.now();
+      this.arrivedAt[id] = now;
+      this.pingAt[this.binOf(this.byId[id].net)] = now;
+      this.setState({ got: got + 1 });
+      this.timers.push(setTimeout(() => this.forceUpdate(), 2500));
+    }, 2600);
+  }
+
+  stopLive() { if (this.iv) { clearInterval(this.iv); this.iv = null; } }
+
+  renderVals() {
+    const st = this.state;
+    const now = Date.now();
+    const nf0 = new Intl.NumberFormat('en-IN');
+    const bandOn = st.band >= 0;
+    let ids;
+    if (bandOn) { const b = this.bins[st.band]; ids = this.all.filter(id => { const n = this.byId[id].net; return n >= b.from && n < b.from + 10; }); }
+    else if (st.view === 'around') ids = this.aroundIds.slice();
+    else ids = this.newestIds.slice();
+    if (st.live && !bandOn) { const got = this.queue.slice(0, st.got); ids = got.concat(ids.filter(id => got.indexOf(id) < 0)); }
+    if (st.sort === 'loss') ids.sort((a, b) => this.byId[a].net - this.byId[b].net);
+    else if (st.sort === 'gain') ids.sort((a, b) => this.byId[b].net - this.byId[a].net);
+    else ids.sort((a, b) => this.byId[b].k - this.byId[a].k);
+
+    const rows = ids.map(id => {
+      const d = this.byId[id], open = id === st.sel;
+      const fresh = this.arrivedAt[id] && now - this.arrivedAt[id] < 2400;
+      return Object.assign({}, this.prep[id], {
+        cls: 'slip' + (open ? ' is-open' : '') + (fresh ? ' is-new' : ''),
+        open, expanded: open ? 'true' : 'false',
+        toggle: () => this.setState({ sel: this.state.sel === id ? '' : id }),
+        enter: () => this.setState({ hotNet: d.net }),
+        rc: open ? this.receipt(d) : {},
+      });
+    });
+
+    const hotBin = st.hotNet === null ? -1 : this.binOf(st.hotNet);
+    const bins = this.bins.map((b, i) => ({
+      up: b.up, down: b.down,
+      cls: 'bin' + (i === st.band ? ' is-on' : '') + (i === hotBin ? ' is-hot' : '') + (this.pingAt[i] && now - this.pingAt[i] < 1300 ? ' is-ping' : ''),
+      pressed: i === st.band ? 'true' : 'false',
+      aria: b.readout + (i === st.band ? ' Listed in the ledger.' : ' Press to list them.'),
+      pick: () => this.setState({ band: this.state.band === i ? -1 : i, hover: -1 }),
+      enter: () => this.setState({ hover: i }),
+    }));
+
+    const selD = st.sel ? this.byId[st.sel] : null;
+    const showNeedle = !!selD && rows.some(r => r.open);
+    const needle = selD ? { left: ((Math.max(-260, Math.min(220, selD.net)) + 260) / 480 * 100).toFixed(3) + '%', label: 'cha-7-' + selD.id + ', ' + this.money(selD.net, true) } : { left: '0%', label: '' };
+    const readout = st.hover >= 0 ? this.bins[st.hover].readout : bandOn ? this.bins[st.band].readout : 'Point at a band to read it. Click one to list its transactions in the ledger below.';
+
+    let ledgerNote, pageNote;
+    if (bandOn) { const b = this.bins[st.band]; ledgerNote = 'Net ' + b.range + ': ' + nf0.format(b.count) + ' in November, ' + ids.length + ' of them in this prototype’s sample'; pageNote = 'Showing ' + ids.length + ' of ' + nf0.format(b.count); }
+    else if (st.live) { ledgerNote = st.got ? st.got + ' new since Live went on' : 'Waiting for the next transaction'; pageNote = 'Live: the newest stay on top'; }
+    else if (st.view === 'around') { ledgerNote = '14 transactions around cha-7-0028750, 14:03 to 14:25 on 30 November'; pageNote = 'Showing 14 around one transaction'; }
+    else { ledgerNote = '1 to 14 of 11,466 transactions'; pageNote = 'Page 1 of 819'; }
+
+    const sortTitles = { new: 'Newest first', loss: 'Biggest losses first', gain: 'Biggest returns first' };
+    const sorts = [['new', 'Newest'], ['loss', 'Biggest losses'], ['gain', 'Biggest returns']].map(o => ({ label: o[1], pressed: st.sort === o[0] ? 'true' : 'false', pick: () => this.setState({ sort: o[0] }) }));
+
+    return {
+      live: st.live, livePressed: st.live ? 'true' : 'false',
+      toggleLive: () => { if (this.state.live) { this.stopLive(); this.setState({ live: false }); } else { this.setState({ live: true, band: -1 }); this.startLive(); } },
+      chartCls: 'ms__chart' + (bandOn ? ' is-filtered' : ''),
+      bins, needle, showNeedle, readout,
+      leaveBin: () => this.setState({ hover: -1 }),
+      leaveRow: () => this.setState({ hotNet: null }),
+      sortTitle: sortTitles[st.sort], ledgerNote, pageNote, sorts,
+      bandOn, bandChip: bandOn ? 'Net ' + this.bins[st.band].range : '', clearBand: () => this.setState({ band: -1 }),
+      showAround: !bandOn && !st.live && st.view === 'around', toNewest: () => this.setState({ view: 'newest' }),
+      showLive: st.live && !bandOn,
+      liveText: st.got >= this.queue.length ? 'Caught up: every new transaction is on the ledger.' : 'Live. New transactions land on top as they are scored.',
+      rows, empty: rows.length === 0,
+    };
+  }
+}
+</script>
+</body>
+</html>

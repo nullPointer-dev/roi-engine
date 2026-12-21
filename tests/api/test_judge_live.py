@@ -666,3 +666,11 @@ def test_the_key_count_lag_is_taken_off_so_the_reserve_holds(client: TestClient,
     status = client.get("/judge/status").json()
     assert (status["remaining"], status["key_remaining"], status["key_lag"]) == (3, 9, 6)
     assert "reserve" in status["stopped"]
+
+
+def test_the_receipt_reads_behaviour_through_the_configs_signal_names(client: TestClient):
+    e = events(1)[0]
+    e["signals"]["rephrased"] = True
+    client.post("/transactions/batch", json=[e])
+    b = receipt(client, "j0")["behaviour"]
+    assert b.get("rephrased") is True  # chatbot maps rephrased to its `rephrased` signal

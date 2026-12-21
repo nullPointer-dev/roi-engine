@@ -198,39 +198,8 @@
 .receipt__fig { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
 .receipt__fig--end { align-items: flex-end; text-align: right; margin-inline-start: auto; }
 .receipt__net .netfig { font-size: var(--text-2xl); }
-/* The receipt in a dock: from 1024 px a panel on the right under the top bar, the full
-   remaining height and its own scroll, over the full-width table but not modal; below
-   that, in the page after the table. */
-.dock-wrap { grid-column: 1 / -1; min-width: 0; }
-.receipt__top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-md); }
-.receipt__top .tools { flex: none; }
-/* the heading takes focus when the receipt opens (a target, not a control): no ring */
-.receipt__top h2:focus { outline: none; }
-.btn--icon { min-width: var(--ctl-h); padding-inline: 0; font-size: var(--text-lg); line-height: 1; }
-@media (min-width: 64rem) {
-  .dock-wrap { position: fixed; top: var(--dock-top, 0px); right: 0; bottom: 0; width: min(640px, 50vw); z-index: 20; }
-  .dock-wrap > .receipt { height: 100%; overflow-y: auto; border-radius: 0; border-left: var(--rule-hair) solid var(--color-rule-2); padding-top: 0; }
-  .receipt__top { position: sticky; top: 0; z-index: 1; background: var(--surface-panel); padding-block: var(--space-md) var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); }
-}
-@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
-  .dock-wrap { animation: dock-in var(--dur-micro) var(--ease-out); }
-}
-@keyframes dock-in { from { transform: translateX(var(--space-md)); opacity: 0; } }
-.receipt__sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); margin: 0; padding-block: var(--space-sm); border-block: var(--total-rule) solid var(--color-total-rule); }
-.receipt__sum > div { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
-.receipt__sum dd { margin: 0; overflow-wrap: anywhere; }
-.receipt__sum dd.netfig { font-size: var(--text-xl); }
-.kv--two { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; column-gap: var(--space-lg); }
 .kv--three { grid-template-columns: repeat(3, minmax(0, 1fr) auto); column-gap: var(--space-lg); }
-.receipt__said { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-md); }
-.receipt__said > div { display: flex; flex-direction: column; gap: var(--space-2xs); min-width: 0; }
-.receipt__signals summary { cursor: pointer; }
-.receipt__signals summary h3 { display: inline; }
-.receipt__signals[open] summary { margin-bottom: var(--space-sm); }
-@media (max-width: 40rem) {
-  .receipt__sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kv--two, .kv--three { grid-template-columns: minmax(0, 1fr) auto; }
-}
+@media (max-width: 40rem) { .kv--three { grid-template-columns: minmax(0, 1fr) auto; } }
 .trail { margin: 0; padding-inline-start: var(--space-lg); display: grid; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2); max-width: 65ch; }
 .trail li { padding-inline-start: var(--space-2xs); }
 .said { margin: 0; padding: var(--space-2xs) var(--space-sm); border-inline-start: var(--rule-hair) solid var(--color-rule-2); font-size: var(--text-sm); color: var(--color-ink); white-space: pre-wrap; overflow-wrap: anywhere; }

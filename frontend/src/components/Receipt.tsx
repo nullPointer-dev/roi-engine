@@ -1,11 +1,12 @@
 /**
- * The receipt: one transaction set as a statement. Net return and ROI, why it
- * ended the way it did, each cost line with its provenance and owner team, the
- * value rule that priced it, its signals, and the config version and hash.
+ * The receipt, opened in place under its row in the ledger: the money band, then where
+ * the money went (a waterfall from the value or penalty down to net return), how the
+ * outcome was decided (rules, classifier, judge, person) and what was said, then the
+ * config and hash it was scored with.
  */
 import type { S } from "../api/client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type Ref } from "react";
+import { useState } from "react";
 
 import { post } from "../api/client";
 import { useJudgeStatus, useReceipt } from "../api/queries";
@@ -21,70 +22,13 @@ import {
   label,
   type Labels,
   methodPhrase,
-  outcomeMark,
 } from "../lib/labels";
-import { Swatch, Tag } from "./marks";
-import { Statement } from "./Statement";
-import { EmptyState, Region, SkeletonBlock } from "./states";
+import { Tag } from "./marks";
+import { Link } from "react-router";
+import { waterfall } from "../lib/ledger";
+import { Region, SkeletonBlock } from "./states";
 
 const exact = { scale: NO_SCALE };
-
-export function Receipt({
-  id,
-  tenant,
-  onClose,
-  headingRef,
-}: {
-  id: string | null;
-  tenant: string | undefined;
-  onClose?: () => void;
-  headingRef?: Ref<HTMLHeadingElement>;
-}) {
-  const receipt = useReceipt(id, tenant);
-  // One aside throughout, so assistive tech keeps its place while the receipt loads.
-  return (
-    <aside className="panel receipt dock" aria-labelledby="receipt">
-      <div className="receipt__top">
-        <div>
-          <h2 id="receipt" ref={headingRef} tabIndex={-1}>
-            Receipt
-          </h2>
-          {id && <p className="receipt__id">{id}</p>}
-          {receipt.data && <Stamp r={receipt.data} />}
-        </div>
-        <div className="tools">
-          {receipt.data && <Tag>{humanise(receipt.data.status)}</Tag>}
-          {onClose && (
-            <button
-              className="btn btn--icon"
-              type="button"
-              aria-label="Close the receipt"
-              onClick={onClose}
-            >
-              ×
-            </button>
-          )}
-        </div>
-      </div>
-      {id && receipt.data ? (
-        <Body r={receipt.data} />
-      ) : id ? (
-        <Region query={receipt} what="The receipt" skeleton={<SkeletonBlock lines={10} />}>
-          {() => null}
-        </Region>
-      ) : (
-        <EmptyState title="Choose a transaction">
-          Its receipt shows why it ended the way it did and where each amount went.
-        </EmptyState>
-      )}
-    </aside>
-  );
-}
-
-function Stamp({ r }: { r: S["Receipt"] }) {
-  const g = useGlobal();
-  return <p className="note">{instantLabel(r.ts, r.locale, g.timezone)}</p>;
-}
 
 function why(r: S["Receipt"]): string {
   const closed =
@@ -123,281 +67,6 @@ function signalValue(v: unknown, locale: string): string | null {
   }
   if (typeof v === "string" && v.length <= 40) return v;
   return null; // lists and long text stay out of the receipt
-}
-
-function Body({ r }: { r: S["Receipt"] }) {
-  const g = useGlobal();
-  const open = r.status === "open";
-  const m = { currency: r.currency, locale: r.locale };
-  const signals = Object.entries(r.signals)
-    .map(([k, v]) => [k, signalValue(v, m.locale)] as const)
-    .filter((e): e is readonly [string, string] => e[1] !== null);
-  const extends_ = r.lineage.slice(0, -1);
-  const earlier = r.history.filter((h) => h.seq !== Math.max(...r.history.map((x) => x.seq)));
-  const ended = open
-    ? "Still open"
-    : r.custom_label
-      ? `${label(r.custom_label, g.labels)}, counted as ${inline(label(r.outcome, g.labels))}`
-      : label(r.outcome, g.labels);
-
-  return (
-    <>
-      <dl className="receipt__sum">
-        <div>
-          <dt className="note">Ended as</dt>
-          <dd>
-            <Swatch mark={open ? "m-ctx" : outcomeMark(r.outcome)} />
-            {ended}
-          </dd>
-        </div>
-        <div>
-          <dt className="note">Net return</dt>
-          <dd className="netfig fig">{money(r.net_value, m, { ...exact, sign: true })}</dd>
-        </div>
-        <div>
-          <dt className="note">ROI</dt>
-          <dd className="netfig fig">{percent(r.roi, m.locale, { sign: true }) || "n/a"}</dd>
-        </div>
-        <div>
-          <dt className="note">Cost to serve</dt>
-          <dd className="netfig fig">{money(r.cost_to_serve, m, exact)}</dd>
-        </div>
-      </dl>
-      <dl className="kv kv--two">
-        <dt>Type</dt>
-        <dd>{label(r.transaction_type, g.labels)}</dd>
-        <dt>Journey</dt>
-        <dd>{label(r.journey, g.labels)}</dd>
-        <dt>Channel</dt>
-        <dd>{label(r.channel, g.labels)}</dd>
-        <dt>Primary team</dt>
-        <dd>{label(r.primary_team, g.labels)}</dd>
-        <dt>Handled by</dt>
-        <dd>{label(r.handling_mode, g.labels)}</dd>
-      </dl>
-      <div>
-        <h3>Why it ended this way</h3>
-        <p className="prose">{why(r)}</p>
-        {r.trail && <Trail r={r} />}
-        <p className="note">{decidedBy(r, m.locale, g.labels)}</p>
-        {r.judge && !r.trail?.judge && (
-          <p className="note">{provenance(r.judge, m.locale, g.timezone)}</p>
-        )}
-        {r.status === "needs_review" && r.method === "ml" && r.judge_available && (
-          <AskJudge id={r.transaction_id} tenant={r.tenant} />
-        )}
-      </div>
-      {r.exchange && <Exchange x={r.exchange} />}
-      <div>
-        <h3>Cost to serve</h3>
-        <Statement
-          lines={r.cost_lines.map((l, i) => ({
-            key: `${l.driver}-${i}`,
-            label: l.driver === "judge" ? "The judge" : (l.label ?? humanise(l.driver)),
-            // one muted line: what it measured and at what rate, its source, its owner
-            detail: [
-              l.driver === "judge"
-                ? `${count(l.units ?? 0, m.locale)} tokens${l.amount === 0 ? " on a free model" : ""}`
-                : l.units != null && l.rate != null
-                  ? unitsText(l.units, l.rate, l.signal, {
-                      currency: l.original_currency ?? m.currency,
-                      locale: m.locale,
-                    })
-                  : null,
-              `${humanise(l.category).toLowerCase()}, ${l.provenance}`,
-              l.owner_team ? `owned by ${label(l.owner_team, g.labels)}` : null,
-            ]
-              .filter(Boolean)
-              .join("; "),
-            figure: money(l.amount, m, exact),
-          }))}
-          foot={[
-            { key: "cost", label: "Cost to serve", figure: money(r.cost_to_serve, m, exact) },
-            {
-              key: "value",
-              label: "Value or penalty",
-              detail: open
-                ? "None until it closes"
-                : r.value_rule
-                  ? describeValueRule(r.value_rule, g.labels)
-                  : "No value rule matched",
-              figure: money(r.outcome_value, m, { ...exact, sign: true }),
-            },
-            {
-              key: "net",
-              label: "Net return",
-              figure: money(r.net_value, m, { ...exact, sign: true }),
-            },
-          ]}
-        />
-      </div>
-      {r.waste > 0 && (
-        <p className="callout">Waste: {money(r.waste, m, exact)} spent after the loop began.</p>
-      )}
-      {r.missing_signals.length > 0 && (
-        <p className="callout">Missing signals, counted as zero: {r.missing_signals.join(", ")}.</p>
-      )}
-      {signals.length > 0 && (
-        <details className="receipt__signals">
-          <summary>
-            <h3>{`Signals (${count(signals.length, m.locale)})`}</h3>
-          </summary>
-          <dl className="kv kv--three">
-            {signals.map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="fig">{k}</dt>
-                <dd className="fig">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
-      {earlier.length > 0 && (
-        <div>
-          <h3>Earlier results</h3>
-          <dl className="kv">
-            {earlier.map((h) => (
-              <div key={h.seq} className="contents">
-                <dt>
-                  {humanise(h.trigger)}: {inline(label(h.outcome, g.labels))}, v{h.config_version}
-                </dt>
-                <dd className="fig">{money(h.net_value, m, { ...exact, sign: true })}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-      <p className="note">
-        Scored with {r.config_name} config v{r.config_version}, sha {r.config_hash.slice(0, 7)}
-        {extends_.length > 0 && `, extending ${extends_.join(" and ")}`}
-      </p>
-    </>
-  );
-}
-
-/** How it was decided after the rule: the classifier, the judge, a person. */
-function Trail({ r }: { r: S["Receipt"] }) {
-  const g = useGlobal();
-  const loc = r.locale;
-  const t = r.trail!;
-  const c = t.classifier;
-  // two decimals, or three when the chance and a threshold would print the same at two
-  // ("0.07 ... below 0.07 ... in between" says nothing)
-  // p and its thresholds get two decimals, or more when two of them would print the same
-  // ("0.07 ... below 0.07" says nothing); confidences always get two
-  const digits = c ? distinctDigits([c.p_wrong, c.lo, c.hi, c.guard?.line], loc) : 2;
-  const fig = (v: number) =>
-    new Intl.NumberFormat(loc, {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    }).format(v);
-  const two = (v: number) =>
-    new Intl.NumberFormat(loc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
-  const out = (o: string) => label(o, g.labels).toLowerCase();
-  const steps: { key: string; text: string; detail?: string }[] = [];
-  if (c) {
-    const share =
-      c.share != null ? `, at ${percent(c.share, loc, { digits: 1 })} of replies wrong` : "";
-    const edges =
-      c.lo != null && c.hi != null && !c.guard
-        ? c.automatic_wrong
-          ? ` It calls a reply a success below ${fig(c.lo)} and wrong from ${fig(c.hi)}.`
-          : ` It calls a reply a success below ${fig(c.lo)} and never calls wrong on its own.`
-        : "";
-    const gd = c.guard;
-    const then = gd
-      ? // the guard blocked the call: behaviour alone pulled the score across a line
-        ` ${fig(c.p_wrong)} is ${gd.crossed === "success" ? "below" : "above"} its ${fig(gd.line)} ${gd.crossed} line, but only because of how the customer behaved afterwards. Read on its own, the text is less sure, and behaviour never decides alone, so it passes it on, leaning ${out(gd.leans)} (${two(gd.text_side)}).`
-      : c.decided
-        ? ` So it decided: ${out(r.outcome)}.`
-        : ` That is in between, so it leans ${out(c.leans)} and passes it on.`;
-    const model = c.model_version
-      ? `Model ${c.model_version}${c.model_hash ? `, sha ${c.model_hash.slice(0, 7)}` : ""}${c.thresholds_known ? "" : "; its thresholds are not the current model’s"}.`
-      : undefined;
-    steps.push({
-      key: "classifier",
-      text: `The classifier puts the chance of wrong at ${fig(c.p_wrong)}${share}.${edges}${then}`,
-      detail: model,
-    });
-  }
-  const j = t.judge;
-  if (j) {
-    const verdict = `The judge reads it as ${out(j.label)} (confidence ${two(j.confidence)}): ${j.reason.replace(/\.$/, "")}.`;
-    const then = j.agreed
-      ? " It agrees with the classifier, so it decided."
-      : " It disagrees with the classifier, so a person decides.";
-    steps.push({
-      key: "judge",
-      text: verdict + then,
-      detail: provenance(
-        { model: j.model, at: j.at, live: j.live, latency_s: j.latency_s },
-        loc,
-        g.timezone,
-      ),
-    });
-  }
-  const p = t.person;
-  if (p) {
-    const who = p.author ? `A person (${p.author})` : "A person";
-    const when = instantLabel(p.at, loc, g.timezone);
-    steps.push({
-      key: "person",
-      text: `${who} labelled it ${out(p.label)} on ${when}${p.reason ? `: ${p.reason.replace(/\.$/, "")}` : ""}.`,
-    });
-  } else if (t.waiting_for) {
-    steps.push({
-      key: "waiting",
-      text:
-        t.waiting_for === "person"
-          ? !r.judge_available && !j
-            ? `It waits for a person: ${r.config_name} v${r.config_version} has no judge.`
-            : "It waits for a person."
-          : "It waits for the judge, then a person if they disagree.",
-    });
-  }
-  if (t.fallback)
-    steps.push({ key: "fallback", text: "Nothing else could decide it, so the fallback applied." });
-  if (steps.length === 0) return null;
-  return (
-    <ol className="trail" aria-label="How it was decided">
-      {steps.map((s) => (
-        <li key={s.key}>
-          {s.text}
-          {s.detail && (
-            <>
-              {" "}
-              <span className="note">{s.detail}</span>
-            </>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** What was asked and what came back, under the config's own field names. */
-function Exchange({ x }: { x: S["ExchangeOut"] }) {
-  return (
-    <div className="receipt__said">
-      {x.request && (
-        <div>
-          <h3>
-            What was asked{" "}
-            {x.request_field && <span className="said__field">({x.request_field})</span>}
-          </h3>
-          <p className="said">{x.request}</p>
-        </div>
-      )}
-      {x.reply && (
-        <div>
-          <h3>
-            What came back {x.reply_field && <span className="said__field">({x.reply_field})</span>}
-          </h3>
-          <p className="said">{x.reply}</p>
-        </div>
-      )}
-    </div>
-  );
 }
 
 /** Who decided, and how sure; a result still waiting is a leaning, not a decision. */
@@ -486,5 +155,513 @@ function AskJudge({ id, tenant }: { id: string; tenant: string }) {
         </p>
       )}
     </div>
+  );
+}
+
+const two = (v: number, locale: string) =>
+  new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+
+export function ReceiptInPlace({
+  id,
+  tenant,
+  onClose,
+}: {
+  id: string;
+  tenant: string | undefined;
+  onClose: () => void;
+}) {
+  const receipt = useReceipt(id, tenant);
+  return (
+    <div className="rcpt" id={`rcpt-${id}`} role="region" aria-label={`Receipt for ${id}`}>
+      <Region query={receipt} what="The receipt" skeleton={<SkeletonBlock lines={8} />}>
+        {(r) => <Slip r={r} onClose={onClose} />}
+      </Region>
+    </div>
+  );
+}
+
+function Slip({ r, onClose }: { r: S["Receipt"]; onClose: () => void }) {
+  const g = useGlobal();
+  const m = { currency: r.currency, locale: r.locale };
+  const extends_ = r.lineage.slice(0, -1);
+  const model = r.model_version
+    ? ` Classifier ${r.model_version}${r.model_hash ? `, sha ${r.model_hash.slice(0, 7)}` : ""}.`
+    : "";
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(window.location.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+  return (
+    <>
+      <div className="rcpt__band">
+        <div className="rcpt__fig">
+          <span className="note">Net return</span>
+          <span className="netfig fig">{money(r.net_value, m, { ...exact, sign: true })}</span>
+        </div>
+        <div className="rcpt__fig">
+          <span className="note">ROI</span>
+          <span className="rcpt__num fig">{percent(r.roi, m.locale, { sign: true }) || "n/a"}</span>
+        </div>
+        <div className="rcpt__fig">
+          <span className="note">Cost to serve</span>
+          <span className="rcpt__num fig">{money(r.cost_to_serve, m, exact)}</span>
+        </div>
+        <div className="rcpt__fig">
+          <span className="note">{r.outcome_value >= 0 ? "Value" : "Penalty"}</span>
+          <span className="rcpt__num fig">
+            {money(r.outcome_value, m, { ...exact, sign: true })}
+          </span>
+        </div>
+        <div className="rcpt__meta">
+          <Tag>{humanise(r.status)}</Tag>
+          <span>{instantLabel(r.ts, m.locale, g.timezone)}</span>
+          <span className="note">
+            {`${label(r.transaction_type, g.labels)}. ${label(r.handling_mode, g.labels)}, owned by ${label(r.primary_team, g.labels)}.`}
+          </span>
+        </div>
+      </div>
+      <div className="rcpt__cols">
+        <MoneyWent r={r} />
+        <section className="rcpt__col" aria-label="How it was decided">
+          <h3>How it was decided</h3>
+          <Steps r={r} />
+        </section>
+        <Said r={r} />
+      </div>
+      <div className="rcpt__foot">
+        <p className="note">
+          Scored with {r.config_name} config v{r.config_version}, sha {r.config_hash.slice(0, 7)}
+          {extends_.length > 0 && `, on ${extends_.join(" and ")}`}.{model}
+        </p>
+        <div className="tools">
+          <button className="btn" type="button" onClick={copy}>
+            {copied ? "Link copied" : "Copy link"}
+          </button>
+          {r.status === "needs_review" && (
+            <Link className="btn" to={g.linkTo("/review")}>
+              Label it in Review
+            </Link>
+          )}
+          <button className="btn" type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Where the money went: the value or penalty, each cost taken off, down to net return. */
+function MoneyWent({ r }: { r: S["Receipt"] }) {
+  const g = useGlobal();
+  const m = { currency: r.currency, locale: r.locale };
+  const w = waterfall(
+    r.outcome_value,
+    r.cost_lines.map((l) => ({ amount: l.amount, provenance: l.provenance })),
+    r.net_value,
+  );
+  const pct = (v: number) => `${v.toFixed(3)}%`;
+  const rows = [
+    {
+      key: "value",
+      label: r.value_rule ? describeValueRule(r.value_rule, g.labels) : "No value rule matched",
+      detail: `Set by ${r.config_name} v${r.config_version}`,
+      amount: money(r.outcome_value, m, { ...exact, sign: true }),
+      fill: r.outcome_value >= 0 ? "is-val o-l" : "is-pen o-r",
+      seg: w.value,
+      total: false,
+    },
+    ...r.cost_lines.map((l, i) => ({
+      key: `${l.driver}-${i}`,
+      label: l.driver === "judge" ? "The judge" : (l.label ?? humanise(l.driver)),
+      detail: costDetail(l, m, g.labels),
+      amount: money(-l.amount, m, exact),
+      fill: `${l.provenance === "measured" ? "is-m" : "is-a"} o-r`,
+      seg: w.costs[i]!,
+      total: false,
+    })),
+    {
+      key: "net",
+      label: "Net return",
+      detail: `ROI ${percent(r.roi, m.locale, { sign: true }) || "n/a"}`,
+      amount: money(r.net_value, m, { ...exact, sign: true }),
+      fill: r.net_value >= 0 ? "is-pos o-l" : "is-neg o-r",
+      seg: w.net,
+      total: true,
+    },
+  ];
+  return (
+    <section className="rcpt__col" aria-label="Where the money went">
+      <h3>Where the money went</h3>
+      <ol className="wf">
+        {rows.map((row, i) => (
+          <li key={row.key} className={row.total ? "wf__row is-total" : "wf__row"}>
+            <span className="wf__lbl">
+              {row.label}
+              <span className="wf__d">{row.detail}</span>
+            </span>
+            <span className="wf__bar" aria-hidden="true">
+              <span
+                className={`wf__fill ${row.fill}`}
+                style={{
+                  left: pct(row.seg.left),
+                  width: pct(row.seg.width),
+                  animationDelay: `${110 * i}ms`,
+                }}
+              />
+            </span>
+            <span className="wf__amt">{row.amount}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="wf__key">
+        <span>
+          <span className="wf__sw is-m" />
+          Measured for this transaction
+        </span>
+        <span>
+          <span className="wf__sw is-a" />
+          Allocated from a shared bill
+        </span>
+      </p>
+      {r.waste > 0 && (
+        <p className="callout">Waste: {money(r.waste, m, exact)} spent after the loop began.</p>
+      )}
+      {r.missing_signals.length > 0 && (
+        <p className="callout">Missing signals, counted as zero: {r.missing_signals.join(", ")}.</p>
+      )}
+    </section>
+  );
+}
+
+/** A cost line's detail: what it measured and at what rate, its source, its owner. */
+function costDetail(
+  l: S["CostLineOut"],
+  m: { currency: string; locale: string },
+  labels: Labels,
+): string {
+  return [
+    l.driver === "judge"
+      ? `${count(l.units ?? 0, m.locale)} tokens${l.amount === 0 ? " on a free model" : ""}`
+      : l.units != null && l.rate != null
+        ? unitsText(l.units, l.rate, l.signal, {
+            currency: l.original_currency ?? m.currency,
+            locale: m.locale,
+          })
+        : null,
+    `${humanise(l.category).toLowerCase()}, ${l.provenance}`,
+    l.owner_team ? `owned by ${label(l.owner_team, labels)}` : null,
+  ]
+    .filter(Boolean)
+    .join("; ");
+}
+
+type Step = {
+  title: string;
+  state: string;
+  cls: "is-dec" | "is-done" | "is-skip" | "is-wait";
+  text?: string;
+  scale?: S["ClassifierStep"];
+  quote?: string;
+  meta?: string;
+  ask?: boolean;
+};
+
+/** Rules, classifier, judge, person: today's sentences, one step each. */
+function stepsOf(r: S["Receipt"], labels: Labels, timeZone: string): Step[] {
+  const loc = r.locale;
+  const t = r.trail;
+  const out = (o: string) => label(o, labels).toLowerCase();
+  const c = t?.classifier ?? null;
+  const ruleDecided = !t || t.rule_decided || r.method === "rule" || r.method === "fallback";
+  const steps: Step[] = [
+    ruleDecided
+      ? { title: "Rules", state: "Decided", cls: "is-dec", text: why(r) }
+      : { title: "Rules", state: "Passed on", cls: "is-done", text: why(r) },
+  ];
+  if (!c) {
+    steps.push({
+      title: "Classifier",
+      state: "Not asked",
+      cls: "is-skip",
+      text: "A rule settled it first.",
+    });
+  } else {
+    const digits = distinctDigits([c.p_wrong, c.lo, c.hi, c.guard?.line], loc);
+    const fig = (v: number) =>
+      new Intl.NumberFormat(loc, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      }).format(v);
+    const share =
+      c.share != null ? `, at ${percent(c.share, loc, { digits: 1 })} of replies wrong` : "";
+    const edges =
+      c.lo != null && c.hi != null && !c.guard
+        ? c.automatic_wrong
+          ? ` It calls a reply a success below ${fig(c.lo)} and wrong from ${fig(c.hi)}.`
+          : ` It calls a reply a success below ${fig(c.lo)} and never calls wrong on its own.`
+        : "";
+    const gd = c.guard;
+    const then = gd
+      ? ` ${fig(c.p_wrong)} is ${gd.crossed === "success" ? "below" : "above"} its ${fig(gd.line)} ${gd.crossed} line, but only because of how the customer behaved afterwards. Read on its own, the text is less sure, and behaviour never decides alone, so it passes it on, leaning ${out(gd.leans)} (${two(gd.text_side, loc)}).`
+      : c.decided
+        ? ` So it decided: ${out(r.outcome)}.`
+        : ` That is in between, so it leans ${out(c.leans)} and passes it on.`;
+    steps.push({
+      title: "Classifier",
+      state: c.decided ? "Decided" : "Passed on",
+      cls: c.decided ? "is-dec" : "is-done",
+      text: `The classifier puts the chance of wrong at ${fig(c.p_wrong)}${share}.${edges}${then}`,
+      scale: c,
+    });
+  }
+  const j = t?.judge ?? null;
+  if (j) {
+    steps.push({
+      title: "Judge",
+      state: j.agreed ? "Decided" : "Disagreed",
+      cls: j.agreed ? "is-dec" : "is-done",
+      text: `The judge reads it as ${out(j.label)} (confidence ${two(j.confidence, loc)}). ${
+        j.agreed
+          ? "It agrees with the classifier, so it decided."
+          : "It disagrees with the classifier, so a person decides."
+      }`,
+      quote: j.reason,
+      meta: provenance(
+        { model: j.model, at: j.at, live: j.live, latency_s: j.latency_s },
+        loc,
+        timeZone,
+      ),
+    });
+  } else if (r.judge) {
+    // judged, with no trail to say more: who judged it and when
+    steps.push({
+      title: "Judge",
+      state: r.status === "needs_review" ? "Disagreed" : "Decided",
+      cls: r.status === "needs_review" ? "is-done" : "is-dec",
+      meta: provenance(r.judge, loc, timeZone),
+    });
+  } else if (
+    t?.waiting_for === "judge_or_person" ||
+    (r.status === "needs_review" && r.method === "ml" && r.judge_available)
+  ) {
+    steps.push({
+      title: "Judge",
+      state: "Waiting",
+      cls: "is-wait",
+      text: "The judge hasn’t read this reply yet.",
+      ask: r.status === "needs_review" && r.method === "ml" && r.judge_available,
+    });
+  } else {
+    steps.push({
+      title: "Judge",
+      state: "Not needed",
+      cls: "is-skip",
+      text: ruleDecided ? "A rule settled it." : "The classifier was sure.",
+    });
+  }
+  const p = t?.person ?? null;
+  if (p) {
+    const who = p.author ? `A person (${p.author})` : "A person";
+    steps.push({
+      title: "Person",
+      state: "Decided",
+      cls: "is-dec",
+      text: `${who} labelled it ${out(p.label)} on ${instantLabel(p.at, loc, timeZone)}${p.reason ? `: ${p.reason.replace(/\.$/, "")}` : ""}.`,
+    });
+  } else if (t?.waiting_for === "person") {
+    steps.push({
+      title: "Person",
+      state: "Waiting",
+      cls: "is-wait",
+      text:
+        !r.judge_available && !j
+          ? `It waits for a person: ${r.config_name} v${r.config_version} has no judge.`
+          : "It waits in Review for a label, which re-scores this receipt and joins the training set.",
+    });
+  } else if (t?.waiting_for === "judge_or_person") {
+    steps.push({
+      title: "Person",
+      state: "If needed",
+      cls: "is-skip",
+      text: "It goes to Review if the judge disagrees.",
+    });
+  } else {
+    steps.push({
+      title: "Person",
+      state: "Not needed",
+      cls: "is-skip",
+      text: t?.fallback ? "Nothing else could decide it, so the fallback applied." : undefined,
+    });
+  }
+  return steps;
+}
+
+function Steps({ r }: { r: S["Receipt"] }) {
+  const g = useGlobal();
+  const steps = stepsOf(r, g.labels, g.timezone);
+  return (
+    <>
+      <ol className="steps" aria-label="How it was decided">
+        {steps.map((s, i) => (
+          <li key={s.title} className={`step ${s.cls}`}>
+            <span className="step__n" aria-hidden="true">
+              {i + 1}
+            </span>
+            <div className="step__b">
+              <p className="step__h">
+                {s.title}
+                <span className="step__s">{s.state}</span>
+              </p>
+              {s.text && <p className="step__t">{s.text}</p>}
+              {s.scale && <PScale c={s.scale} locale={r.locale} />}
+              {s.quote && <blockquote className="step__q">“{s.quote}”</blockquote>}
+              {s.meta && <p className="step__m">{s.meta}</p>}
+              {s.ask && <AskJudge id={r.transaction_id} tenant={r.tenant} />}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="note">{decidedBy(r, r.locale, g.labels)}</p>
+    </>
+  );
+}
+
+/** The classifier's chance of wrong on 0 to 1: success below lo, the judge's band from lo,
+ * and calls of wrong from hi only when it makes them. */
+function PScale({ c, locale }: { c: S["ClassifierStep"]; locale: string }) {
+  const lo = c.lo ?? 0;
+  const hi = c.automatic_wrong && c.hi != null ? Math.min(1, c.hi) : 1;
+  const pc = (v: number) => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(2)}%`;
+  return (
+    <div
+      className="pscale"
+      role="img"
+      aria-label={`Chance the reply is wrong: ${two(c.p_wrong, locale)} on a scale from 0 to 1. Below ${two(lo, locale)} the classifier calls a success on its own.`}
+    >
+      <span className="pscale__track">
+        <span className="pscale__ok" style={{ width: pc(lo) }} />
+        <span className="pscale__band" style={{ left: pc(lo), right: `calc(100% - ${pc(hi)})` }} />
+        {hi < 1 && (
+          <span
+            className="pscale__ok"
+            style={{ left: pc(hi), width: `calc(100% - ${pc(hi)})`, background: "var(--viz-r1)" }}
+          />
+        )}
+      </span>
+      <span className="pscale__dot" style={{ left: pc(c.p_wrong) }} />
+      <span className="pscale__lbl pscale__lbl--mid" style={{ left: pc(lo) }}>
+        {two(lo, locale)}
+      </span>
+      <span className="pscale__lbl" style={{ right: 0 }}>
+        1
+      </span>
+    </div>
+  );
+}
+
+/** What was said: the customer's turns and the reply as bubbles, then what they did. */
+function Said({ r }: { r: S["Receipt"] }) {
+  const g = useGlobal();
+  const loc = r.locale;
+  const x = r.exchange;
+  const turns = x ? [x.request, ...(x.context ?? [])].filter((t): t is string => Boolean(t)) : [];
+  const more = turns.length - 3;
+  const note = x?.reply
+    ? null
+    : r.outcome === "errored"
+      ? "Nothing to read: the bot timed out before it answered."
+      : r.outcome === "no_answer"
+        ? "No reply: the chat closed after going quiet."
+        : r.handling_mode && r.handling_mode !== "ai_only"
+          ? "A person took it over, so there’s no bot reply to read."
+          : "No reply recorded.";
+  // the engine's own derived signals, and behaviour through the config's signal names
+  const sig = r.signals as Record<string, unknown>;
+  const num = (k: string) => (typeof sig[k] === "number" ? (sig[k] as number) : null);
+  const b = r.behaviour ?? {};
+  const chips = [
+    turns.length ? `${turns.length} customer ${turns.length === 1 ? "turn" : "turns"}` : null,
+    (num("loop_score") ?? 0) > 0 ? `Loop score ${two(num("loop_score")!, loc)}` : null,
+    num("loop_start") ? `Loop from turn ${num("loop_start")}` : null,
+    num("duration_s") ? `${count(Math.round(num("duration_s")!), loc)} s long` : null,
+    b.rephrased ? "Rephrased" : null,
+    b.recontacted ? "Came back later" : null,
+    b.escalated ? "Asked for a person" : null,
+    b.negative ? "Negative reply" : null,
+    sig.idle_closed ? "Went quiet" : null,
+  ].filter((c): c is string => Boolean(c));
+  const signals = Object.entries(r.signals)
+    .map(([k, v]) => [k, signalValue(v, loc)] as const)
+    .filter((e): e is readonly [string, string] => e[1] !== null);
+  const earlier = r.history.filter((h) => h.seq !== Math.max(...r.history.map((h2) => h2.seq)));
+  const m = { currency: r.currency, locale: loc };
+  return (
+    <section className="rcpt__col" aria-label="What was said">
+      <h3>What was said</h3>
+      {turns.length > 0 || x?.reply ? (
+        <ol className="talk">
+          {turns.slice(0, 3).map((t, i) => (
+            <li key={i} className="msg">
+              <span className="msg__who">{i === 0 ? "Customer" : `Customer, turn ${i + 1}`}</span>
+              <p className="msg__t">{t}</p>
+            </li>
+          ))}
+          {more > 0 && (
+            <li className="msg is-more">
+              <p className="msg__t">
+                {`${more} more ${more === 1 ? "turn" : "turns"}${r.outcome === "looped" ? " asking the same thing" : ""}`}
+              </p>
+            </li>
+          )}
+          {x?.reply && (
+            <li className="msg is-bot">
+              <span className="msg__who">Bot</span>
+              <p className="msg__t">{x.reply}</p>
+            </li>
+          )}
+        </ol>
+      ) : null}
+      {note && <p className="note">{note}</p>}
+      {chips.length > 0 && (
+        <ul className="chips" aria-label="Signals">
+          {chips.map((c) => (
+            <li key={c} className="chip">
+              {c}
+            </li>
+          ))}
+        </ul>
+      )}
+      {signals.length > 0 && (
+        <details className="receipt__signals">
+          <summary>{`All signals (${count(signals.length, loc)})`}</summary>
+          <dl className="kv kv--three">
+            {signals.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="fig">{k}</dt>
+                <dd className="fig">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+      {earlier.length > 0 && (
+        <div>
+          <h3>Earlier results</h3>
+          <dl className="kv">
+            {earlier.map((h) => (
+              <div key={h.seq} className="contents">
+                <dt>
+                  {humanise(h.trigger)}: {inline(label(h.outcome, g.labels))}, v{h.config_version}
+                </dt>
+                <dd className="fig">{money(h.net_value, m, { ...exact, sign: true })}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </section>
   );
 }

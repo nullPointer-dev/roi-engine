@@ -367,6 +367,13 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
         else None,
         p_wrong=current.p_wrong,
         trail=_trail(session, current, txn, cfg, rule),
+        behaviour={
+            kind: txn.signals.get(field)
+            for kind, field in cfg.classification.ml.features.behaviour.items()
+            if txn is not None and field in txn.signals
+        }
+        if txn is not None
+        else {},
         exchange=_exchange(cfg, txn),
         judge_available=_judge_available(cfg, txn),
         lineage=list(rc.lineage),

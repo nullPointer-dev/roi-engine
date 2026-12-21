@@ -30,7 +30,7 @@ describe("malformed URLs and the error page", () => {
       ),
     );
     const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11&from=2026-13-45");
-    expect(await screen.findByRole("button", { name: "t-1" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^t-1,/ })).toBeInTheDocument();
     await waitFor(() => expect(search(router).get("from")).toBeNull());
     expect(seen.every((q) => q.get("from") !== "2026-13-45")).toBe(true);
     expect(screen.queryByText(/Also filtered/)).not.toBeInTheDocument();

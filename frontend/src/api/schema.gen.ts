@@ -1715,6 +1715,10 @@ export interface components {
         };
         /** Receipt */
         Receipt: {
+            /** Behaviour */
+            behaviour?: {
+                [key: string]: unknown;
+            };
             /** Channel */
             channel: string | null;
             /** Closed By */
