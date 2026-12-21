@@ -566,6 +566,57 @@ class PreviousBasis(BaseModel):
     versions_as_booked: list[int]
 
 
+class BandOutcome(BaseModel):
+    count: int
+    net: float
+
+
+class BandOut(BaseModel):
+    lo: float
+    """Net return from this (inclusive)."""
+    hi: float
+    """Up to this (exclusive)."""
+    count: int
+    net: float
+    by_outcome: dict[str, BandOutcome]
+    open_low: bool = False
+    """The first band also holds the transactions below its edge."""
+    open_high: bool = False
+    """The last band also holds the transactions above its edge."""
+
+
+class BandSide(BaseModel):
+    count: int
+    net: float
+    successes: int
+
+
+class BandLeak(BaseModel):
+    outcome: str
+    net: float
+    share: float | None
+    """Of the money lost."""
+
+
+class BandsOut(BaseModel):
+    """The period's closed transactions in bands of net return: where money was made
+    (above the line) and lost (below it)."""
+
+    industry: str | None
+    currency: str
+    width: float | None
+    bands: list[BandOut]
+    made: BandSide
+    lost: BandSide
+    leak: BandLeak | None
+    net: float
+    cost: float
+    roi: float | None
+    p1: float | None
+    """1st and 99th percentiles of net return: the ledger's row bars share this scale."""
+    p99: float | None
+
+
 class SummaryOut(BaseModel):
     industry: str | None
     currency: str | None

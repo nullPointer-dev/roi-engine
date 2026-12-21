@@ -185,6 +185,234 @@
         "title": "AutomaticCalls",
         "type": "object"
       },
+      "BandLeak": {
+        "properties": {
+          "net": {
+            "title": "Net",
+            "type": "number"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          }
+        },
+        "required": [
+          "outcome",
+          "net",
+          "share"
+        ],
+        "title": "BandLeak",
+        "type": "object"
+      },
+      "BandOut": {
+        "properties": {
+          "by_outcome": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BandOutcome"
+            },
+            "title": "By Outcome",
+            "type": "object"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "hi": {
+            "title": "Hi",
+            "type": "number"
+          },
+          "lo": {
+            "title": "Lo",
+            "type": "number"
+          },
+          "net": {
+            "title": "Net",
+            "type": "number"
+          },
+          "open_high": {
+            "default": false,
+            "title": "Open High",
+            "type": "boolean"
+          },
+          "open_low": {
+            "default": false,
+            "title": "Open Low",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lo",
+          "hi",
+          "count",
+          "net",
+          "by_outcome"
+        ],
+        "title": "BandOut",
+        "type": "object"
+      },
+      "BandOutcome": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "net": {
+            "title": "Net",
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "net"
+        ],
+        "title": "BandOutcome",
+        "type": "object"
+      },
+      "BandSide": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "net": {
+            "title": "Net",
+            "type": "number"
+          },
+          "successes": {
+            "title": "Successes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "net",
+          "successes"
+        ],
+        "title": "BandSide",
+        "type": "object"
+      },
+      "BandsOut": {
+        "description": "The period's closed transactions in bands of net return: where money was made\n(above the line) and lost (below it).",
+        "properties": {
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/BandOut"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "leak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandLeak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lost": {
+            "$ref": "#/components/schemas/BandSide"
+          },
+          "made": {
+            "$ref": "#/components/schemas/BandSide"
+          },
+          "net": {
+            "title": "Net",
+            "type": "number"
+          },
+          "p1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P1"
+          },
+          "p99": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P99"
+          },
+          "roi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roi"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "industry",
+          "currency",
+          "width",
+          "bands",
+          "made",
+          "lost",
+          "leak",
+          "net",
+          "cost",
+          "roi",
+          "p1",
+          "p99"
+        ],
+        "title": "BandsOut",
+        "type": "object"
+      },
       "Body_upload_transactions_upload_post": {
         "properties": {
           "file": {
@@ -5994,6 +6222,42 @@
               "description": "Transaction id prefix.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
+            }
           }
         ],
         "responses": {
@@ -6310,6 +6574,42 @@
               ],
               "description": "Transaction id prefix.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
             }
           }
         ],
@@ -6644,6 +6944,42 @@
               ],
               "description": "Transaction id prefix.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
             }
           }
         ],
@@ -7027,6 +7363,42 @@
               ],
               "description": "Transaction id prefix.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
             }
           }
         ],
@@ -7571,6 +7943,42 @@
               "description": "Transaction id prefix.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
+            }
           }
         ],
         "responses": {
@@ -7941,6 +8349,42 @@
               "description": "Transaction id prefix.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
+            }
           }
         ],
         "responses": {
@@ -8258,6 +8702,42 @@
               "description": "Transaction id prefix.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
+            }
           }
         ],
         "responses": {
@@ -8574,6 +9054,42 @@
               ],
               "description": "Transaction id prefix.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
             }
           }
         ],
@@ -8907,6 +9423,42 @@
               ],
               "description": "Transaction id prefix.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
             }
           }
         ],
@@ -9252,6 +9804,42 @@
               "description": "Transaction id prefix.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
+            }
           }
         ],
         "responses": {
@@ -9589,6 +10177,42 @@
               "description": "Transaction id prefix.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
+            }
           }
         ],
         "responses": {
@@ -9920,6 +10544,42 @@
               ],
               "description": "Transaction id prefix.",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
             }
           }
         ],
@@ -10333,6 +10993,42 @@
               "description": "Transaction id prefix.",
               "title": "Q"
             }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
+            }
           }
         ],
         "responses": {
@@ -10400,6 +11096,371 @@
         "summary": "Ingest One",
         "tags": [
           "ingestion"
+        ]
+      }
+    },
+    "/transactions/bands": {
+      "get": {
+        "description": "The money strip: the filtered transactions (current and closed) in bands of net\nreturn, with what each band made or lost by outcome, and the totals above and below\nthe line. Declared before /transactions/{transaction_id}, which would capture it.",
+        "operationId": "transaction_bands_transactions_bands_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "max_bands",
+            "required": false,
+            "schema": {
+              "default": 44,
+              "maximum": 200,
+              "minimum": 4,
+              "title": "Max Bands",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "industry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Industry"
+            }
+          },
+          {
+            "in": "query",
+            "name": "journey",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Journey"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "description": "Has a cost line owned by this team.",
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Has a cost line owned by this team.",
+              "title": "Team"
+            }
+          },
+          {
+            "in": "query",
+            "name": "primary_team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Primary Team"
+            }
+          },
+          {
+            "in": "query",
+            "name": "transaction_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Transaction Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "custom_label",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Custom Label"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "method",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Method"
+            }
+          },
+          {
+            "in": "query",
+            "name": "handling_mode",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Handling Mode"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Modality"
+            }
+          },
+          {
+            "description": "The Monday a week starts on.",
+            "in": "query",
+            "name": "week",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The Monday a week starts on.",
+              "title": "Week"
+            }
+          },
+          {
+            "description": "YYYY-MM",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM",
+              "title": "Month"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "description": "Transaction id prefix.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Transaction id prefix.",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Net return at least this (inclusive).",
+            "in": "query",
+            "name": "net_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return at least this (inclusive).",
+              "title": "Net Min"
+            }
+          },
+          {
+            "description": "Net return below this (exclusive).",
+            "in": "query",
+            "name": "net_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Net return below this (exclusive).",
+              "title": "Net Max"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BandsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Transaction Bands",
+        "tags": [
+          "transactions"
         ]
       }
     },

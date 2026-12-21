@@ -13,6 +13,7 @@ from sqlalchemy import func, nulls_last, select
 from roi_api.db.tables import CostLineRow, LabelRow, ResultRow, TransactionRow
 from roi_api.deps import SessionDep
 from roi_api.schemas import (
+    BandsOut,
     ClassifierStep,
     CostLineOut,
     EvidenceOut,
@@ -34,6 +35,8 @@ from roi_api.schemas import (
 )
 from roi_api.services import ml, review, scoring
 from roi_api.services.aggregates import totals
+from roi_api.services.bands import Item as BandItem
+from roi_api.services.bands import bands as bands_of
 from roi_api.services.configs import DbSource
 from roi_api.services.filters import Filters, filters
 from roi_api.services.llm import is_free
@@ -394,6 +397,31 @@ def _receipt(session: SessionDep, transaction_id: str, tenant: str) -> Receipt:
             for h in history
         ],
     )
+
+
+@router.get("/transactions/bands", response_model=BandsOut)
+def transaction_bands(
+    session: SessionDep,
+    f: FiltersDep,
+    max_bands: int = Query(44, ge=4, le=200),
+) -> BandsOut:
+    """The money strip: the filtered transactions (current and closed) in bands of net
+    return, with what each band made or lost by outcome, and the totals above and below
+    the line. Declared before /transactions/{transaction_id}, which would capture it."""
+    rows = session.execute(
+        f.apply(select(ResultRow.net_value, ResultRow.outcome, ResultRow.cost_to_serve)).where(
+            ResultRow.state == "closed"
+        )
+    ).all()
+    out = bands_of([BandItem(float(n), str(o), float(c)) for n, o, c in rows], max_bands)
+    currency = "USD"
+    if f.industry:
+        from roi_api.services.configs import live_version
+
+        live = live_version(DbSource(session).published(f.industry))
+        if live is not None:
+            currency = live.config.currency
+    return BandsOut(industry=f.industry, currency=currency, **out)
 
 
 @router.get("/transactions/{transaction_id}", response_model=Receipt)

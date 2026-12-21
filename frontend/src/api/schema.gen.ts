@@ -642,6 +642,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/transactions/bands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transaction Bands
+         * @description The money strip: the filtered transactions (current and closed) in bands of net
+         *     return, with what each band made or lost by outcome, and the totals above and below
+         *     the line. Declared before /transactions/{transaction_id}, which would capture it.
+         */
+        get: operations["transaction_bands_transactions_bands_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/transactions/batch": {
         parameters: {
             query?: never;
@@ -804,6 +826,84 @@ export interface components {
              * @default held-out simulated traffic
              */
             source: string;
+        };
+        /** BandLeak */
+        BandLeak: {
+            /** Net */
+            net: number;
+            /** Outcome */
+            outcome: string;
+            /** Share */
+            share: number | null;
+        };
+        /** BandOut */
+        BandOut: {
+            /** By Outcome */
+            by_outcome: {
+                [key: string]: components["schemas"]["BandOutcome"];
+            };
+            /** Count */
+            count: number;
+            /** Hi */
+            hi: number;
+            /** Lo */
+            lo: number;
+            /** Net */
+            net: number;
+            /**
+             * Open High
+             * @default false
+             */
+            open_high: boolean;
+            /**
+             * Open Low
+             * @default false
+             */
+            open_low: boolean;
+        };
+        /** BandOutcome */
+        BandOutcome: {
+            /** Count */
+            count: number;
+            /** Net */
+            net: number;
+        };
+        /** BandSide */
+        BandSide: {
+            /** Count */
+            count: number;
+            /** Net */
+            net: number;
+            /** Successes */
+            successes: number;
+        };
+        /**
+         * BandsOut
+         * @description The period's closed transactions in bands of net return: where money was made
+         *     (above the line) and lost (below it).
+         */
+        BandsOut: {
+            /** Bands */
+            bands: components["schemas"]["BandOut"][];
+            /** Cost */
+            cost: number;
+            /** Currency */
+            currency: string;
+            /** Industry */
+            industry: string | null;
+            leak: components["schemas"]["BandLeak"] | null;
+            lost: components["schemas"]["BandSide"];
+            made: components["schemas"]["BandSide"];
+            /** Net */
+            net: number;
+            /** P1 */
+            p1: number | null;
+            /** P99 */
+            p99: number | null;
+            /** Roi */
+            roi: number | null;
+            /** Width */
+            width: number | null;
         };
         /** Body_upload_transactions_upload_post */
         Body_upload_transactions_upload_post: {
@@ -2703,6 +2803,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -2754,6 +2858,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -2827,6 +2935,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -2929,6 +3041,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3080,6 +3196,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3166,6 +3286,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3217,6 +3341,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3268,6 +3396,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3320,6 +3452,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3374,6 +3510,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3426,6 +3566,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3478,6 +3622,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3564,6 +3712,10 @@ export interface operations {
                 to?: string | null;
                 /** @description Transaction id prefix. */
                 q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
             };
             header?: never;
             path?: never;
@@ -3611,6 +3763,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transaction_bands_transactions_bands_get: {
+        parameters: {
+            query?: {
+                max_bands?: number;
+                industry?: string | null;
+                journey?: string | null;
+                channel?: string | null;
+                /** @description Has a cost line owned by this team. */
+                team?: string | null;
+                primary_team?: string | null;
+                transaction_type?: string | null;
+                outcome?: string | null;
+                custom_label?: string | null;
+                status?: string | null;
+                method?: string | null;
+                handling_mode?: string | null;
+                modality?: string | null;
+                /** @description The Monday a week starts on. */
+                week?: string | null;
+                /** @description YYYY-MM */
+                month?: string | null;
+                from?: string | null;
+                to?: string | null;
+                /** @description Transaction id prefix. */
+                q?: string | null;
+                /** @description Net return at least this (inclusive). */
+                net_min?: number | null;
+                /** @description Net return below this (exclusive). */
+                net_max?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BandsOut"];
                 };
             };
             /** @description Validation Error */

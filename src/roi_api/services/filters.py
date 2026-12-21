@@ -37,6 +37,10 @@ class Filters:
     date_from: date | None = None
     date_to: date | None = None
     q: str | None = None
+    net_min: float | None = None
+    """Net return at least this (inclusive): a band of the money strip."""
+    net_max: float | None = None
+    """Net return below this (exclusive)."""
 
     def apply[*Ts](self, query: Select[*Ts]) -> Select[*Ts]:
         query = query.where(ResultRow.is_current)
@@ -76,6 +80,10 @@ class Filters:
             query = query.where(ResultRow.day <= self.date_to.isoformat())
         if self.q:
             query = query.where(ResultRow.transaction_id.startswith(self.q, autoescape=True))
+        if self.net_min is not None:
+            query = query.where(ResultRow.net_value >= self.net_min)
+        if self.net_max is not None:
+            query = query.where(ResultRow.net_value < self.net_max)
         return query
 
     def previous(self) -> Filters | None:
@@ -133,6 +141,8 @@ def filters(
     date_from: date | None = Query(None, alias="from"),
     date_to: date | None = Query(None, alias="to"),
     q: str | None = Query(None, description="Transaction id prefix."),
+    net_min: float | None = Query(None, description="Net return at least this (inclusive)."),
+    net_max: float | None = Query(None, description="Net return below this (exclusive)."),
 ) -> Filters:
     """FastAPI dependency: the shared filter query parameters."""
     return Filters(
@@ -153,4 +163,6 @@ def filters(
         date_from=date_from,
         date_to=date_to,
         q=q,
+        net_min=net_min,
+        net_max=net_max,
     )
