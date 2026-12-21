@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { API, shellHandlers, summary, totals } from "../test/fixtures";
-import { renderApp } from "../test/render";
+import { renderApp, search } from "../test/render";
 import { server } from "../test/server";
 import { MINUS } from "../lib/format";
 
@@ -170,6 +170,38 @@ describe("config", () => {
       rescore: true,
     });
     expect(await screen.findByText(/100 transactions re-scored/)).toBeInTheDocument();
+  });
+
+  it("shows what any earlier version changed, from the list or the URL", async () => {
+    serve();
+    const asked: string[] = [];
+    server.use(
+      http.get(`${API}/configs/alpha_ops/versions`, () =>
+        HttpResponse.json([version(3), version(2), version(1)]),
+      ),
+      http.get(`${API}/configs/alpha_ops/diff`, ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        asked.push(`${q.get("a")}-${q.get("b")}`);
+        return HttpResponse.json({
+          industry: "alpha_ops",
+          a: Number(q.get("a")),
+          b: Number(q.get("b")),
+          text: "--- a\n+++ b\n@@ -1,1 +1,1 @@\n-  - {id: loop, value: -6}\n+  - {id: loop, value: -9}",
+          changes: [],
+        });
+      }),
+    );
+    const { router } = renderApp("/config?industry=alpha_ops&period=2026-11&diff=2");
+    expect(
+      await screen.findByRole("region", { name: "Changes from v1 to v2" }),
+    ).toBeInTheDocument();
+    expect(asked).toContain("1-2");
+    // from the list: what v3 changed
+    await userEvent.click(await screen.findByRole("button", { name: "Show what v3 changed" }));
+    expect(
+      await screen.findByRole("region", { name: "Changes from v2 to v3" }),
+    ).toBeInTheDocument();
+    expect(search(router).get("diff")).toBe("3");
   });
 
   it("a check that is discarded leaves the versions as they were", async () => {

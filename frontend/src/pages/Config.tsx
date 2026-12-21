@@ -5,6 +5,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { ApiError, post, type S } from "../api/client";
 import { useDiff, useSummary, useValueRules, useVersion, useVersions } from "../api/queries";
@@ -30,7 +31,28 @@ export function ConfigPage() {
     .filter((v) => v.status === "published" && live != null && v.version < live)
     .map((v) => v.version)
     .sort((a, b) => b - a)[0];
-  const [a, b] = draft ? [live, draft.version] : [previous ?? null, live];
+  // ?diff=N shows what version N changed against the version before it; otherwise the
+  // draft against live, or live against the version before
+  const [params, setParams] = useSearchParams();
+  const asked = Number(params.get("diff"));
+  const before = (n: number) =>
+    list
+      .map((v) => v.version)
+      .filter((v) => v < n)
+      .sort((x, y) => y - x)[0];
+  const chosen = list.some((v) => v.version === asked) && before(asked) != null ? asked : null;
+  const [a, b] =
+    chosen != null
+      ? [before(chosen) ?? null, chosen]
+      : draft
+        ? [live, draft.version]
+        : [previous ?? null, live];
+  const showChanges = (n: number) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("diff", String(n));
+      return next;
+    });
 
   return (
     <main className="page">
@@ -40,7 +62,7 @@ export function ConfigPage() {
         tools={<NewIndustry />}
       />
       <div className="grid">
-        <VersionsPanel query={versions} live={live} />
+        <VersionsPanel query={versions} live={live} onShow={showChanges} shown={b ?? null} />
         <DiffPanel a={a ?? null} b={b ?? null} />
         <ImpactPanel live={live} />
       </div>
@@ -51,9 +73,13 @@ export function ConfigPage() {
 function VersionsPanel({
   query,
   live,
+  onShow,
+  shown,
 }: {
   query: ReturnType<typeof useVersions>;
   live: number | null;
+  onShow: (version: number) => void;
+  shown: number | null;
 }) {
   const g = useGlobal();
   const detail = useVersion(g.industry, live);
@@ -165,6 +191,13 @@ function VersionsPanel({
                     {v.change_note ?? "No change note"}
                     {v.rolled_back_from ? `, a rollback to v${v.rolled_back_from}` : ""}
                   </span>
+                  {v.version > 1 && v.version !== shown && (
+                    <div>
+                      <button className="rowbtn" type="button" onClick={() => onShow(v.version)}>
+                        Show what v{v.version} changed
+                      </button>
+                    </div>
+                  )}
                   {!v.live && v.status === "published" && live != null && (
                     <div>
                       {confirm === v.version ? (
