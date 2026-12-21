@@ -955,3 +955,10 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **The draft bar:** clicking a price opens it. Several prices can be changed in one draft; the estimate is the sum of count x change (`fastPathMany`), Check re-scores the edited YAML, and Publish saves and publishes it with a re-score, with a rollback one click away.
 - **Versions:** `GET /configs/{industry}/versions` now gives each version's summary (the first sentence of its own `# vN:` header) and its price changes against the version before, so the timeline marks the versions that re-priced and words what changed. The diff opens on request.
 - **Trade-off:** the summary depends on the header convention; a version published from the page falls back to its change note.
+
+**Review v2: a funnel, an inbox one card at a time, ribbons** (`design/Coral-Review-v2.dc.html`, `pages-v2.css`). It replaces the who-decided stat rows and the queue table.
+- **The funnel:** rules, then the classifier (its decisions less the band still waiting), then the judge (what it read less what it disputed), then a person, with the hands between them and one bar of who settled what.
+- **The card:** what was said, the classifier's leaning on its meter (the text-only reading when the guard held it), the judge's verdict in its own words or Ask the judge now, and two big answers, each with the value or penalty it would apply. The API prices both answers with scoring's own value-rule matcher, so a formula price is right, and `at_stake` sums the swing over the whole queue, not just the page.
+- **Labelling:** an answer posts the label and says what it moved; Undo (`DELETE /review/{id}`) deletes the label and re-scores, so the item waits again. Y, N and S answer while focus is inside the card, from a listener on the card, never the page.
+- **Accuracy:** one ribbon per outcome, right against missed; the classifier's table, the per-class metrics and the confusion matrix stay, behind Show the full evaluation.
+- **Trade-off:** one card at a time is slower for a reviewer who wants to scan, so Up next lists the next four with both leanings and the swing.

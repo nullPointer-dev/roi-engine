@@ -63,10 +63,13 @@ A retake after `make demo-reset` spends 1 or 2, because the Ask-now verdict is k
 - Validate, then publish. Pick **Field service** in the top bar; it appears with no restart.
 - Turn **Live** on. Its transactions arrive and are scored with no code change. Turn Live off.
 
-**3:50 to 4:30: live judging, then Review's cascade and budget. [requests: about 1 to 2 a minute]**
+**3:50 to 4:30: live judging, then Review's funnel and one label. [requests: about 1 to 2 a minute]**
 - Pick **Support chatbot**, turn **Live** on, and stay on Overview for about 45 s. The live strip shows new transactions. When one lands in the classifier's uncertain band, it turns from "waiting" to "decided by the judge" when the verdict arrives.
 - Turn **Live** off.
-- Open **Review**: who decided November's outcomes (rules, the classifier on its own, the judge in batch runs and live, people); the requests left today; the classifier on templates it never saw, with intervals; the queue and what it holds.
+- Open **Review**. The funnel says who settled each November outcome: rules first, then the classifier where it is sure, then the LLM judge, then a person. The You stage shows what waits and how much net return rides on it.
+- Click **The judge disagreed**. The first card is `cha-7-0028141`: a kettle question answered with another order's delay. The classifier leans wrong, but the judge says it answered. Each answer button shows what it is worth.
+- Click **No, it's wrong**. The callout says how much November's net return moved, and the next card slides in. (**Undo** puts it back.)
+- Under it, one ribbon per outcome shows how often the machine is right; **Show the full evaluation** opens the classifier's held-out figures and the confusion matrix.
 
 **4:30 to 5:00: Costs, reconciled to bills.**
 - Reconciliation by cost pool: actual bills against attributed cost, with idle capacity on its own line, never spread over transactions.
