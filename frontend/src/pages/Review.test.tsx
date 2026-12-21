@@ -259,7 +259,8 @@ describe("review", () => {
         /98\.8% is decided without a person at 99\.8% accuracy, and 1\.2% goes to review/,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("₹0.00 (free models)")).toBeInTheDocument();
+    expect(screen.getByText("The judge’s own cost, free models")).toBeInTheDocument();
+    expect(screen.getByText("₹0.00")).toBeInTheDocument();
   });
 
   it("prints 100% accuracy only when the judge was right n of n times", async () => {

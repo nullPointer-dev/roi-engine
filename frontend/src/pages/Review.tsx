@@ -148,12 +148,12 @@ function WhoDecided({ query, month }: { query: MetricsQuery; month: string }) {
                       ? [{ label: "Left to the fallback", value: share("fallback") }]
                       : []),
                     {
-                      label: "The judge’s own cost",
-                      value:
-                        money(m.judge_cost, g.money, { scale: NO_SCALE }) +
-                        (m.judge_cost === 0 && (m.decided_by.judge ?? 0) > 0
-                          ? " (free models)"
-                          : ""),
+                      // "free models" in the label: the figure stays one short number
+                      label:
+                        m.judge_cost === 0 && (m.decided_by.judge ?? 0) > 0
+                          ? "The judge’s own cost, free models"
+                          : "The judge’s own cost",
+                      value: money(m.judge_cost, g.money, { scale: NO_SCALE }),
                     },
                   ]}
                 />
