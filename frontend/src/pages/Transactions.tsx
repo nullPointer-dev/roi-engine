@@ -442,7 +442,7 @@ export function TransactionsPage() {
         )}
         {pin && (
           <div className="lg__banner">
-            <p>{`Opened from a link: ${pin.transaction_id} with the transactions just before and after it.`}</p>
+            <p>{`Opened from a link: ${pin.transaction_id}, pinned above the newest transactions.`}</p>
             <button className="btn" type="button" onClick={toNewest}>
               Back to newest
             </button>
