@@ -247,6 +247,10 @@ def _ci(v: float | None, lohi: list[float] | None, fmt: Any = None) -> str:
     return f"{fmt(v)} ({fmt(lohi[0])} to {fmt(lohi[1])})" if lohi else fmt(v)
 
 
+def _and(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def judge_section(judge: dict[str, Any]) -> str:
     rows = {n: r for n, r in judge.get("industries", {}).items() if "judge" in r}
     if not rows:
@@ -293,6 +297,24 @@ def judge_section(judge: dict[str, Any]) -> str:
                 f"{money(b['misattributed_per_1000'], r['currency'])} | "
                 f"{pct(a['review'])}, {pct(b['review'])} |"
             )
+        same = [
+            n
+            for n, r in cascades.items()
+            if abs(
+                r["cascade"]["misattributed_per_1000"]
+                - r["cascade_without_judge"]["misattributed_per_1000"]
+            )
+            < 0.005
+        ]
+        if same:
+            out += [
+                "",
+                f"Money misattributed per 1,000 is the same with and without the judge in "
+                f"{_and(same)}: it counts the automatic decisions that were wrong, and the "
+                "judge's decisions on the sample added none, so the money it moved from the "
+                "band to automatic was all booked right. Its gain shows in the share decided "
+                "automatically and the share left for review.",
+            ]
     out += [
         "",
         "| Industry | Tokens per item: in | out | of which reasoning |",

@@ -477,6 +477,8 @@ industry, stratified by journey and true label):
 | hospital_admin | 1.2% | 60% | 87%, 100% | 1.00, 1.00 | ₹0, ₹0 | 13%, 0% |
 | voice_agent | 2.3% | 57% | 84%, 99% | n/a, 1.00 | ₹314, ₹314 | 16%, 1% |
 
+Money misattributed per 1,000 is the same with and without the judge in chatbot, ecommerce, hospital_admin and voice_agent: it counts the automatic decisions that were wrong, and the judge's decisions on the sample added none, so the money it moved from the band to automatic was all booked right. Its gain shows in the share decided automatically and the share left for review.
+
 | Industry | Tokens per item: in | out | of which reasoning |
 |---|---|---|---|
 | chatbot | 68 | 222 | 182 |
