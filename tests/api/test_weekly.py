@@ -87,10 +87,36 @@ def test_a_paragraph_is_kept_only_if_every_number_is_a_given_figure():
     f = facts()
     assert weekly.unknown_numbers(faithful({"industry": "Alpha ops", **f.figures}), f) == []
     assert weekly.unknown_numbers("Net return was ₹37,600, about 92% ROI.", f) == [
-        "37600",
-        "92",
+        "92%",
+        "₹37600",
     ]
     assert weekly.unknown_numbers(weekly.deterministic(f), f) == []  # the template's own
+
+
+def test_the_check_keeps_the_sign_the_unit_and_the_direction():
+    f = facts(net="\u2212₹1,469")
+    f.figures["net_change"] = "6.1%"
+    f.words["net_direction"] = "up"
+    # a loss written as a gain
+    assert weekly.unknown_numbers("Alpha ops made ₹1,469 of net return.", f) == ["₹1469"]
+    assert weekly.unknown_numbers("Alpha ops lost \u2212₹1,469 of net return.", f) == []
+    # a percentage written as a plain number, and a ROI as a plain number
+    assert weekly.unknown_numbers("Net return rose 6.1 on the week before.", f) == ["6.1"]
+    assert weekly.unknown_numbers("ROI was 92.4 this week.", f) == ["92.4"]
+    # the right figure, the wrong direction
+    assert weekly.wrong_direction("Net return fell 6.1% on the week before.", f)
+    assert weekly.wrong_direction("Net return moved 6.1% on the week before.", f)
+    assert not weekly.wrong_direction("Net return rose 6.1% on the week before.", f)
+    assert not weekly.wrong_direction(weekly.deterministic(f), f)
+    # each case falls back to the template
+    for bad in (
+        "Alpha ops made ₹1,469 of net return.",
+        "Net return rose 6.1 on the week before.",
+        "Net return was down 6.1% on the week before.",
+    ):
+        run = weekly.summarise([f], Model([bad]), FREE, {})
+        e = run.entries[f.key()]
+        assert e.written_by == "figures" and e.note == weekly.CHECK_FAILED, bad
 
 
 def test_the_model_writes_from_the_figures_and_a_made_up_number_falls_back():

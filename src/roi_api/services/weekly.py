@@ -59,7 +59,10 @@ SCHEMA = {
 
 Fetch = Callable[[str], Any]
 
-CHECK_FAILED = "the model wrote a number it was not given, so the figures' own paragraph is shown"
+CHECK_FAILED = (
+    "the model wrote a number it was not given (or a change in the wrong direction), so "
+    "the figures' own paragraph is shown"
+)
 
 
 # ---------------------------------------------------------------------- formatting
@@ -209,19 +212,57 @@ def deterministic(f: Facts) -> str:
     return " ".join(out)
 
 
-_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_TOKEN = re.compile(
+    r"(?P<sign>[\u2212\-+])?(?P<sym>[₹$€£])?(?P<num>\d[\d,]*(?:\.\d+)?)(?P<unit>%|L\b|K\b)?"
+)
+UP = frozenset({"up", "rose", "risen", "rising", "higher", "increase", "increased", "increasing"})
+DOWN = frozenset(
+    {"down", "fell", "fallen", "falling", "lower", "decrease", "decreased", "decreasing"}
+)
 
 
-def _numbers(text: str) -> set[str]:
-    return {m.group(0).replace(",", "").rstrip(".") for m in _NUMBER.finditer(text)}
+def _tokens(text: str) -> list[tuple[str, str, str, str]]:
+    """Each number with what it says: its sign (a minus is a loss), its currency symbol,
+    its digits and its unit (%, L or K). A loss and the same amount as a gain are
+    different figures, and so are "6.1" and "6.1%"."""
+    out = []
+    for m in _TOKEN.finditer(text):
+        sign = m.group("sign") or ""
+        sign = "-" if sign in ("\u2212", "-") else sign
+        num = m.group("num").replace(",", "").rstrip(".")
+        out.append((sign, m.group("sym") or "", num, m.group("unit") or ""))
+    return out
+
+
+def _show(t: tuple[str, str, str, str]) -> str:
+    sign, sym, num, unit = t
+    return f"{MINUS if sign == '-' else sign}{sym}{num}{unit}"
 
 
 def unknown_numbers(text: str, f: Facts) -> list[str]:
-    """Numbers in the paragraph that are not among the given figures (after formatting)."""
-    allowed: set[str] = set()
+    """Numbers in the paragraph that are not among the given figures as written: the
+    same sign, currency symbol, digits and unit."""
+    allowed: set[tuple[str, str, str, str]] = set()
     for v in [*f.figures.values(), *f.words.values(), f.label]:
-        allowed |= _numbers(v)
-    return sorted(n for n in _numbers(text) if n not in allowed)
+        allowed |= set(_tokens(v))
+    return sorted({_show(t) for t in _tokens(text) if t not in allowed})
+
+
+def wrong_direction(text: str, f: Facts) -> bool:
+    """When the net change is written, its sentence must say the given direction (up,
+    rose, higher, increase; or down, fell, lower, decrease) and not the other."""
+    change = f.figures.get("net_change")
+    direction = f.words.get("net_direction")
+    if not change or not direction:
+        return False
+    want, other = (UP, DOWN) if direction == "up" else (DOWN, UP)
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if change not in sentence:
+            continue
+        words = set(re.findall(r"[a-z]+", sentence.lower()))
+        if not words & want or words & other:
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------- the cache
@@ -335,9 +376,15 @@ def summarise(
                 text, model, note = _ask(client, models, f)
         if text is not None:
             bad = unknown_numbers(text, f)
-            if bad:
+            backwards = wrong_direction(text, f)
+            if bad or backwards:
                 note = CHECK_FAILED
-                run.lines.append(f"{f.industry}: numbers not among the figures: {', '.join(bad)}")
+                why = (
+                    f"numbers not among the figures: {', '.join(bad)}"
+                    if bad
+                    else "the net change written in the wrong direction"
+                )
+                run.lines.append(f"{f.industry}: {why}")
                 text, model = None, None
         if run.stopped and note == "no model asked":
             note = run.stopped
