@@ -418,7 +418,6 @@ def test_a_transaction_closed_by_the_idle_timeout_joins_live_judging(client: Tes
     from datetime import UTC, datetime, timedelta
 
     from roi_api.services.scoring import sweep_idle
-
     from tests.conftest import ROOT, latest_version
 
     make, _ = setup

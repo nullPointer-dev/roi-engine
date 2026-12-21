@@ -381,6 +381,20 @@ class TrailOut(BaseModel):
     """judge_or_person, person, or None when decided."""
 
 
+class WeeklyOut(BaseModel):
+    """The latest weekly summary for an industry."""
+
+    industry: str
+    week_from: date
+    week_to: date
+    text: str
+    written_by: str
+    """model (a free model wrote it, every number checked) or figures (the template)."""
+    model: str | None
+    note: str | None
+    """Why the template's paragraph is shown, when it is."""
+
+
 class JudgeStatusOut(BaseModel):
     """Live judging and the day's budget. The key itself is never returned."""
 

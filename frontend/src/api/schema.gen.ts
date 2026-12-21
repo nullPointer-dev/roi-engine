@@ -271,6 +271,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/insights/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Weekly
+         * @description The industry's latest weekly summary: a paragraph a free model wrote from the
+         *     API's figures, every number checked against them (or, when it was not asked or
+         *     used a number it was not given, the template's paragraph from the same figures).
+         *     None until `make summarise-week` has run.
+         */
+        get: operations["get_weekly_insights_weekly_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/judge/status": {
         parameters: {
             query?: never;
@@ -2243,6 +2266,32 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * WeeklyOut
+         * @description The latest weekly summary for an industry.
+         */
+        WeeklyOut: {
+            /** Industry */
+            industry: string;
+            /** Model */
+            model: string | null;
+            /** Note */
+            note: string | null;
+            /** Text */
+            text: string;
+            /**
+             * Week From
+             * Format: date
+             */
+            week_from: string;
+            /**
+             * Week To
+             * Format: date
+             */
+            week_to: string;
+            /** Written By */
+            written_by: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2740,6 +2789,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InsightsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_weekly_insights_weekly_get: {
+        parameters: {
+            query: {
+                industry: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyOut"] | null;
                 };
             };
             /** @description Validation Error */

@@ -4971,6 +4971,66 @@
         ],
         "title": "VersionInfo",
         "type": "object"
+      },
+      "WeeklyOut": {
+        "description": "The latest weekly summary for an industry.",
+        "properties": {
+          "industry": {
+            "title": "Industry",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "week_from": {
+            "format": "date",
+            "title": "Week From",
+            "type": "string"
+          },
+          "week_to": {
+            "format": "date",
+            "title": "Week To",
+            "type": "string"
+          },
+          "written_by": {
+            "title": "Written By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "industry",
+          "week_from",
+          "week_to",
+          "text",
+          "written_by",
+          "model",
+          "note"
+        ],
+        "title": "WeeklyOut",
+        "type": "object"
       }
     }
   },
@@ -6485,6 +6545,57 @@
           }
         },
         "summary": "Get Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/weekly": {
+      "get": {
+        "description": "The industry's latest weekly summary: a paragraph a free model wrote from the\nAPI's figures, every number checked against them (or, when it was not asked or\nused a number it was not given, the template's paragraph from the same figures).\nNone until `make summarise-week` has run.",
+        "operationId": "get_weekly_insights_weekly_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "industry",
+            "required": true,
+            "schema": {
+              "title": "Industry",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WeeklyOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Weekly Insights Weekly Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Weekly",
         "tags": [
           "insights"
         ]

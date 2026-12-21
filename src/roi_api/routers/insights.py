@@ -8,12 +8,34 @@ from fastapi import APIRouter, HTTPException, status
 
 from roi_api.deps import SessionDep
 from roi_api.routers.transactions import FiltersDep
-from roi_api.schemas import AnomalyOut, InsightsOut, ScenarioOut
+from roi_api.schemas import AnomalyOut, InsightsOut, ScenarioOut, WeeklyOut
 from roi_api.services import insights as svc
+from roi_api.services import weekly
 from roi_api.services.configs import DbSource, live_version
+from roi_api.settings import get_settings
 from roi_engine.phrasing import Phrasebook
 
 router = APIRouter(tags=["insights"])
+
+
+@router.get("/insights/weekly", response_model=WeeklyOut | None)
+def get_weekly(industry: str) -> WeeklyOut | None:
+    """The industry's latest weekly summary: a paragraph a free model wrote from the
+    API's figures, every number checked against them (or, when it was not asked or
+    used a number it was not given, the template's paragraph from the same figures).
+    None until `make summarise-week` has run."""
+    e = weekly.latest(get_settings().models_dir / weekly.CACHE_NAME, industry)
+    if e is None:
+        return None
+    return WeeklyOut(
+        industry=e.industry,
+        week_from=e.week_from,
+        week_to=e.week_to,
+        text=e.text,
+        written_by=e.written_by,
+        model=e.model,
+        note=e.note,
+    )
 
 
 @router.get("/insights", response_model=InsightsOut)
