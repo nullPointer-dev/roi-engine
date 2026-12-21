@@ -934,3 +934,10 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **The demo's new industry** is `examples/new_industry.yaml` (field service): rules only and no judge block, so streaming it spends no judge requests. It is tested to publish and stream as is.
 - **Config can show what any version changed** (`?diff=N`, or "Show what vN changed" in the version list), so the README's screenshot can show a penalty change rather than a comment-only diff.
 - **The weekly paragraphs:** today's verdicts changed chatbot's week after its paragraph was written, so the template rewrote it from the reseeded figures, with no request. The other six are the model's, and still match.
+
+**Transactions: a full-width table and the receipt in a docked panel.** At 1280x800 the receipt was a 379 px column 1,914 px tall beside a table whose ROI column was cut off: most of its height was wrapping.
+- **Now:** the table takes the full width, and every column fits. The receipt opens in a panel docked on the right from 1024 px: min(640 px, 50vw), under the top bar, the full remaining height, with its own scroll and a pinned header. Below 1024 px it stays in the page after the table.
+- **Not modal:** another row swaps it, the open row stays highlighted, and Esc or close shuts it. Focus moves to its heading and back to the row, and `?txn=` keeps it in the URL. It opens only when asked for (a row, the URL, or a Transaction ID search with one match), never over the table by itself.
+- **Inside:** a summary row (ended as, net return, ROI, cost to serve); two-column details; what was asked and what came back side by side; one row per cost line, with what it measured, its source and its owner on a muted line; signals collapsed.
+- **Result:** 640 px wide and 1,260 px of content in a 735 px scrolling panel, with the table 1,152 px wide.
+- **Trade-off:** the panel covers the table's right-hand columns while it is open; the transaction ids stay clickable on the left.
