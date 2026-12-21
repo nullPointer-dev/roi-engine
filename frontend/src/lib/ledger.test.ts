@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { at, barOf, pathFor, scaleOf, waterfall } from "./ledger";
+import { at, bandRange, barHeight, barOf, pathFor, scaleOf, waterfall } from "./ledger";
 
 describe("the decided-by path", () => {
   it("maps every method and status to its nodes and label", () => {
@@ -78,5 +78,19 @@ describe("the waterfall", () => {
     expect(w.end).toBeCloseTo(-98.47);
     expect(w.value.left + w.value.width).toBeCloseTo(100); // zero is the right edge
     expect(w.net.left).toBeCloseTo(0);
+  });
+});
+
+describe("the money strip", () => {
+  const fmt = (v: number) =>
+    `${v < 0 ? "\u2212" : v > 0 ? "+" : ""}₹${new Intl.NumberFormat("en-IN").format(Math.abs(v))}`;
+  it("names a band by its edges, with zero unsigned", () => {
+    expect(bandRange(-100, -90, fmt)).toBe("\u2212₹100 to \u2212₹90");
+    expect(bandRange(0, 10, fmt)).toBe("₹0 to +₹10");
+  });
+  it("sizes a bar by its money, at least 2 px when it holds any", () => {
+    expect(barHeight(-110263, 10, 110263)).toBe(108);
+    expect(barHeight(1, 1, 110263)).toBe(2);
+    expect(barHeight(0, 0, 110263)).toBe(0);
   });
 });

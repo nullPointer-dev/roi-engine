@@ -8,6 +8,37 @@ import { API, receipt, row, shellHandlers } from "../test/fixtures";
 import { renderApp, search } from "../test/render";
 import { server } from "../test/server";
 
+function bandsOut() {
+  const band = (lo: number, outcome: string, count: number, net: number) => ({
+    lo,
+    hi: lo + 10,
+    count,
+    net,
+    by_outcome: { [outcome]: { count, net } },
+    open_low: false,
+    open_high: false,
+  });
+  return {
+    industry: "alpha_ops",
+    currency: "INR",
+    width: 10,
+    bands: [
+      band(-100, "looped", 40, -3800),
+      band(-10, "no_answer", 5, -20),
+      band(0, "success", 0, 0),
+      band(60, "success", 90, 5600),
+    ],
+    made: { count: 90, net: 5600, successes: 90 },
+    lost: { count: 45, net: -3820, successes: 0 },
+    leak: { outcome: "looped", net: -3800, share: 0.995 },
+    net: 1780,
+    cost: 900,
+    roi: 1.98,
+    p1: -100,
+    p99: 70,
+  };
+}
+
 /** The receipt's step for one decider (Rules, Classifier, Judge, Person), as its text. */
 async function stepText(title: string): Promise<string> {
   const steps = await screen.findByRole("list", { name: "How it was decided" });
@@ -53,6 +84,7 @@ function serve(seen: URLSearchParams[] = []) {
         next_cursor: page === 1 ? "MTA=" : null,
       });
     }),
+    http.get(`${API}/transactions/bands`, () => HttpResponse.json(bandsOut())),
     http.get(`${API}/transactions/:id`, ({ params }) =>
       HttpResponse.json(receipt(String(params.id))),
     ),
@@ -186,6 +218,28 @@ describe("transactions", () => {
     await screen.findByRole("region", { name: "Receipt for t-1-1" });
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(search(router).get("txn")).toBeNull());
+  });
+
+  it("lists a band's transactions when a band of the money strip is clicked", async () => {
+    const seen: URLSearchParams[] = [];
+    serve(seen);
+    const { router } = renderApp("/transactions?industry=alpha_ops&period=2026-11");
+    const strip = await screen.findByRole("region", { name: /money was made and lost$/ });
+    expect(within(strip).getByText("Made money")).toBeInTheDocument();
+    expect(within(strip).getAllByText(/^Looped alone: /).length).toBeGreaterThan(0);
+    const loop = within(strip).getByRole("button", { name: /^−₹100 to −₹90: 40 transactions/ });
+    await userEvent.click(loop);
+    await waitFor(() => expect(search(router).get("net_min")).toBe("-100"));
+    expect(search(router).get("net_max")).toBe("-90");
+    expect(loop).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() =>
+      expect(seen.some((q) => q.get("net_min") === "-100" && q.get("net_max") === "-90")).toBe(
+        true,
+      ),
+    );
+    expect(screen.getByText("Net −₹100 to −₹90")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear the band filter" }));
+    await waitFor(() => expect(search(router).get("net_min")).toBeNull());
   });
 
   it("orders the ledger from the order control, by the list API's sort", async () => {

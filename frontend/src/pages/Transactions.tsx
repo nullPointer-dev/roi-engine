@@ -8,17 +8,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import type { S } from "../api/client";
-import { useDimensions, useReceipt, useTransactions } from "../api/queries";
+import { useBands, useDimensions, useReceipt, useTransactions } from "../api/queries";
 import { Seg, SelectField } from "../components/controls";
 import { Swatch } from "../components/marks";
 import { PageHead } from "../components/PageHead";
 import { ReceiptInPlace } from "../components/Receipt";
 import { EmptyState, Region, SkeletonRows } from "../components/states";
-import { dayLabel, isDay } from "../lib/dates";
+import { dayLabel, isDay, monthName } from "../lib/dates";
 import { count, money, NO_SCALE, percent } from "../lib/format";
 import { compact, useGlobal } from "../lib/global";
 import { label, OUTCOMES, outcomeMark } from "../lib/labels";
-import { barOf, pathFor, scaleOf } from "../lib/ledger";
+import { bandRange, barOf, pathFor, scaleOf, type Scale } from "../lib/ledger";
+import { MoneyStrip } from "../components/MoneyStrip";
 
 const PAGE = 20;
 /** The ledger's orders, by the list API's sort keys. */
@@ -112,8 +113,35 @@ export function TransactionsPage() {
     ...Object.fromEntries(BAR.map((k) => [k, get(k)])),
     ...Object.fromEntries(EXTRA.map((k) => [k, get(k)])),
     q: get("q"),
+    net_min: get("net_min"),
+    net_max: get("net_max"),
   });
   const scope = g.scope(filters);
+  // the strip: the same filters, less its own band and the search
+  const stripScope = g.scope(
+    compact({
+      ...Object.fromEntries(BAR.map((k) => [k, get(k)])),
+      ...Object.fromEntries(EXTRA.map((k) => [k, get(k)])),
+    }),
+  );
+  const strip = useBands(stripScope);
+  const band =
+    get("net_min") !== "" && get("net_max") !== ""
+      ? { lo: Number(get("net_min")), hi: Number(get("net_max")) }
+      : null;
+  const pickBand = (b: S["BandOut"] | null) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("txn");
+      if (b) {
+        next.set("net_min", String(b.lo));
+        next.set("net_max", String(b.hi));
+      } else {
+        next.delete("net_min");
+        next.delete("net_max");
+      }
+      return next;
+    });
   const sort: Sort = SORTS.find((o) => o.value === get("sort"))?.value ?? "-ts";
   const filterKey = JSON.stringify({ ...scope, sort });
 
@@ -264,6 +292,24 @@ export function TransactionsPage() {
 
   const title = SORTS.find((o) => o.value === sort)?.title ?? "Newest first";
   const pin = offPage && pinned.data ? pinned.data : null;
+  const open = selected
+    ? (settled?.find((r) => r.transaction_id === selected) ?? pin ?? null)
+    : null;
+  const bands = Array.isArray(strip.data?.bands) && strip.data.bands.length > 0 ? strip.data : null;
+  // the rows' bars share the strip's scale: from below zero (p1) to p99
+  const rowScale =
+    bands && bands.p1 != null && bands.p99 != null
+      ? {
+          lo: Math.min(0, bands.p1),
+          hi:
+            Math.max(0, bands.p99) > Math.min(0, bands.p1)
+              ? Math.max(0, bands.p99)
+              : Math.min(0, bands.p1) + 1,
+        }
+      : undefined;
+  const sm = { currency: bands?.currency ?? g.money.currency, locale: g.money.locale };
+  const whole = (v: number) =>
+    money(v, sm, { scale: NO_SCALE, sign: true }).replace(/[.,]00(?=\D*$)/, "");
   return (
     <main className="page">
       <PageHead
@@ -271,6 +317,15 @@ export function TransactionsPage() {
         sub="Every transaction, scored. Open one and its receipt unfolds in place: where the money went, how the outcome was decided and what was said."
         tools={<Search value={get("q")} onChange={(v) => set("q", v)} />}
       />
+      {bands && (
+        <MoneyStrip
+          data={bands}
+          month={g.period ? monthName(g.period, g.money.locale) : "this period"}
+          chosen={band}
+          needle={open ? { id: open.transaction_id, net: open.net_value } : null}
+          onPick={pickBand}
+        />
+      )}
       <section className="panel" aria-labelledby="lg-h">
         <div className="panel__head">
           <div>
@@ -326,6 +381,25 @@ export function TransactionsPage() {
               options={outcomeOptions}
               onChange={(v) => set("outcome", v)}
             />
+            {band && (
+              <span className="fchip">
+                {`Net ${bandRange(band.lo, band.hi, whole)}`}
+                <button
+                  type="button"
+                  aria-label="Clear the band filter"
+                  onClick={() => pickBand(null)}
+                >
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                    <path
+                      d="M3 3l6 6M9 3l-6 6"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
+              </span>
+            )}
           </div>
           <p className="lg__key">
             <span>
@@ -396,6 +470,7 @@ export function TransactionsPage() {
             <>
               <Ledger
                 rows={pin ? [pin, ...p.items] : p.items}
+                scale={rowScale}
                 selected={selected}
                 onToggle={toggle}
                 onClose={close}
@@ -466,18 +541,21 @@ function Search({ value, onChange }: { value: string; onChange: (v: string) => v
  * under the row in the same slip; one is open at a time. */
 function Ledger({
   rows,
+  scale: given,
   selected,
   onToggle,
   onClose,
 }: {
   rows: S["TransactionRowOut"][];
+  scale?: Scale;
   selected: string;
   onToggle: (id: string) => void;
   onClose: () => void;
 }) {
   const g = useGlobal();
   const m = g.money;
-  const scale = useMemo(() => scaleOf(rows), [rows]);
+  const own = useMemo(() => scaleOf(rows), [rows]);
+  const scale = given ?? own;
   const time = new Intl.DateTimeFormat(m.locale, {
     hour: "2-digit",
     minute: "2-digit",

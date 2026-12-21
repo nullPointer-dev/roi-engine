@@ -90,3 +90,16 @@ export function waterfall(value: number, lines: WfLine[], net: number) {
     end: run,
   };
 }
+
+/** A band of net return in words: "−₹100 to −₹90", "₹0 to +₹10". */
+export function bandRange(lo: number, hi: number, fmt: (v: number) => string): string {
+  const one = (v: number) => (v === 0 ? fmt(0).replace(/^[+−-]/, "") : fmt(v));
+  return `${one(lo)} to ${one(hi)}`;
+}
+
+/** A bar's height in px: its share of the biggest band's money, at least 2 px when the
+ * band holds any transactions. */
+export function barHeight(net: number, count: number, maxAbs: number, full = 108): number {
+  if (!count || !maxAbs) return 0;
+  return Math.max(2, (Math.abs(net) / maxAbs) * full);
+}

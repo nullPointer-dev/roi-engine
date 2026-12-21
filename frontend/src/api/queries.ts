@@ -103,6 +103,15 @@ export function useTransactions(params: Params) {
   });
 }
 
+export function useBands(params: Params, enabled = true) {
+  return useQuery({
+    queryKey: ["bands", params],
+    queryFn: ({ signal }) => get<S["BandsOut"]>("/transactions/bands", params, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
 export function useReceipt(id: string | null, tenant: string | undefined) {
   return useQuery({
     queryKey: ["receipt", id, tenant],
