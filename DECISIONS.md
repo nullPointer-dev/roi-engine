@@ -915,3 +915,13 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **Screenshots:** `make screenshots` captures every tab at 1280x800 and Overview at 390 px. It drives the installed Chrome through Playwright, as a capture tool only, against the keyless self-contained image (the Dockerfile's deploy stage, seeded at build time with the committed judge cache) served behind `vite preview`.
 - **The GIF:** it waits for Step 10, cut from the recording.
 - **Trade-off:** the screenshots are not checked by CI, so they are retaken by hand when the pages change.
+
+## Part B, 21 Dec: everything finishes today
+
+**The plan changed: the recording is today, not Wednesday.** The user is not available from 22 Dec. Tuesday's and Wednesday's judge runs are replaced by one run today with a second free key, so today has a fresh 50 requests: the weekly summary (7), judge-day (20), and 23 left for rehearsing and recording (20 for live judging, a reserve of 3). The key is in `.env` only, as before.
+
+**The API container resolves the outside world through public DNS.** Docker's embedded DNS forwards external lookups to the host's resolver as it was when the container was created (10.76.0.192). The laptop had since moved to another network (192.168.0.1), so every lookup timed out after 8 s and live judging stopped, until a restart picked up the new resolver. A restart would only last until the next change of network. The api service now names public resolvers (`dns:` 1.1.1.1, then 8.8.8.8, from `API_DNS_1`/`API_DNS_2`); service names such as `db` still resolve through Docker. demo-check resolves openrouter.ai inside the API container and reports it. Trade-off: the demo depends on Cloudflare's or Google's resolver being reachable, which on this network they are (0.6 s from the image).
+
+**The receipt says when the guard blocked a call.** When behaviour pulls the score across a threshold the text alone does not cross, the classifier passes the reply on and leans as the text does. The trail used to call that "in between", which was false: 0.070 is below 0.072. The guard is now kept with each result: which line was crossed, the text-only twin's probability, and its p' in traffic. The receipt says it plainly, with as many decimals (up to four) as it takes for the figures to differ. The waiting line leans by the same figure Review shows. Trade-off: a new column and a reseed for the demo data.
+
+**Flows keeps small labels apart** (nodes at least a two-line label apart, room for the last label), and **the weekly summary's direction check knows more words** (rise, gain, grew, growth, climbed; drop, decline, slipped).
