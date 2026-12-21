@@ -2027,6 +2027,22 @@
             "title": "Failed Last Hour",
             "type": "integer"
           },
+          "key_lag": {
+            "default": 0,
+            "title": "Key Lag",
+            "type": "integer"
+          },
+          "key_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Remaining"
+          },
           "key_set": {
             "title": "Key Set",
             "type": "boolean"

@@ -62,6 +62,20 @@ def dns_inside_api() -> tuple[bool, str]:
     return True, f"openrouter.ai is {got.stdout.strip()} ({took:.1f} s)"
 
 
+def requests_left(s: dict[str, Any]) -> str:
+    """The day's free requests left, with OpenRouter's own count read as an overestimate
+    while it lags (JUDGE_KEY_LAG is taken off it)."""
+    if s.get("remaining") is None:
+        return "unknown"
+    out = f"about {s['remaining']}"
+    if s.get("key_lag"):
+        out += (
+            f" (OpenRouter's /key says {s.get('key_remaining')}, an overestimate: it runs about "
+            f"{s['key_lag']} behind)"
+        )
+    return f"{out}; live judging stops at {s['reserve']} left"
+
+
 def live_state(s: dict[str, Any]) -> str:
     """off; on; or paused, with why (the reserve, the cap, a backoff, no allowance read)."""
     if not s["live"]:
@@ -160,8 +174,7 @@ def main() -> int:
     if judged == 0:
         problems.append("no transaction is decided by the judge: the cache is not applied")
     s = get(base, "/judge/status")
-    left = "unknown" if s["remaining"] is None else s["remaining"]
-    print(f"judge requests left today: {left} (live judging stops at {s['reserve']} left)")
+    print(f"judge requests left today: {requests_left(s)}")
     print(f"live judging: {live_state(s)}")
     oldest = s.get("oldest_pending_s")
     print(

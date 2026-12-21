@@ -117,6 +117,9 @@ class Status:
     oldest_pending_s: float | None
     """How long the oldest item has waited to be asked, in seconds."""
     stopped: str | None
+    key_remaining: int | None = None
+    """What OpenRouter's /key says is left (before the lag is taken off)."""
+    key_lag: int = 0
     ask_blocked: str | None = None
     """Why "Ask the judge now" cannot work now (the day's stop, the reserve, the hourly
     cap; a backoff does not block a person's click), or None."""
@@ -132,6 +135,7 @@ class LiveJudge:
         reserve: int = 3,
         max_per_hour: int = 20,
         pending_max_age: float = 1800.0,
+        key_lag: int = 0,
         allowance_ttl: float = 60.0,
         cached: Callable[[], CachedJudge] | None = None,
         on_update: Callable[[str, list[Any]], object] | None = None,
@@ -145,6 +149,9 @@ class LiveJudge:
         self.max_per_hour = max_per_hour
         self.allowance_ttl = allowance_ttl
         self.pending_max_age = pending_max_age
+        self.key_lag = key_lag
+        """OpenRouter's /key count runs behind the requests really sent (by about 6 on 21
+        Dec): this many are taken off its remaining count, so the reserve holds."""
         self.cached = cached
         self.on_update = on_update
         self.clock = clock
@@ -238,7 +245,8 @@ class LiveJudge:
         assert a is not None
         if a.remaining is None:
             return a
-        return Allowance(a.limit, a.used, a.remaining - self._since_read)
+        used = None if a.used is None else a.used + self.key_lag + self._since_read
+        return Allowance(a.limit, used, a.remaining - self.key_lag - self._since_read)
 
     def can_ask(self, *, manual: bool = False) -> bool:
         """Whether a request may go now. `manual` (Ask now, a person's click) skips the
@@ -283,6 +291,10 @@ class LiveJudge:
             live=True,
             key_set=True,
             remaining=a.remaining,
+            key_remaining=(
+                None if a.remaining is None else a.remaining + self.key_lag + self._since_read
+            ),
+            key_lag=self.key_lag,
             limit=a.limit,
             used=a.used,
             reserve=self.reserve,

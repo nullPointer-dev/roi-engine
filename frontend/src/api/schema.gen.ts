@@ -1383,6 +1383,13 @@ export interface components {
              * @default 0
              */
             failed_last_hour: number;
+            /**
+             * Key Lag
+             * @default 0
+             */
+            key_lag: number;
+            /** Key Remaining */
+            key_remaining?: number | null;
             /** Key Set */
             key_set: boolean;
             /** Limit */

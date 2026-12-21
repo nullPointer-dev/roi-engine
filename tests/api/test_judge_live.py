@@ -652,3 +652,17 @@ def test_the_receipt_carries_the_guard_when_it_blocked_a_call(client: TestClient
         "text_side": 0.77,
     }
     assert c["decided"] is False and c["leans"] == "success"
+
+
+def test_the_key_count_lag_is_taken_off_so_the_reserve_holds(client: TestClient, setup):
+    """OpenRouter's /key ran about 6 requests behind: with the lag taken off, the worker
+    stops at the real reserve, not 6 requests past it."""
+    make, _ = setup
+    fake = FakeClient(["echo", "echo"], used=41)  # /key says 9 left; really about 3
+    worker = make(fake, key_lag=6)
+    client.post("/transactions/batch", json=events(1))
+    worker.flush()
+    assert fake.bodies == []  # the real reserve
+    status = client.get("/judge/status").json()
+    assert (status["remaining"], status["key_remaining"], status["key_lag"]) == (3, 9, 6)
+    assert "reserve" in status["stopped"]

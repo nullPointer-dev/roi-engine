@@ -32,6 +32,8 @@ services:
       JUDGE_LIVE: ${JUDGE_LIVE:-1}
       JUDGE_RESERVE: ${JUDGE_RESERVE:-3}
       JUDGE_MAX_PER_HOUR: ${JUDGE_MAX_PER_HOUR:-20}
+      # requests OpenRouter's /key has not counted yet: taken off its count
+      JUDGE_KEY_LAG: ${JUDGE_KEY_LAG:-0}
       DEMO_CLOCK: ${DEMO_CLOCK:-1}
       LIVE_RATE: ${LIVE_RATE:-1.0}
       # seconds a simulator keeps running after its last viewer leaves

@@ -419,7 +419,12 @@ class JudgeStatusOut(BaseModel):
     """Whether the API asks the judge about new band items now."""
     key_set: bool
     remaining: int | None
-    """Free model requests left today, as OpenRouter counts them (shared with judge-day)."""
+    """Free model requests left today: OpenRouter's count less the requests it has not
+    counted yet (key_lag), shared with judge-day."""
+    key_remaining: int | None = None
+    """What OpenRouter's /key says is left: an overestimate while it lags."""
+    key_lag: int = 0
+    """Requests taken off /key's count because it runs behind (JUDGE_KEY_LAG)."""
     limit: int | None
     used: int | None
     reserve: int
