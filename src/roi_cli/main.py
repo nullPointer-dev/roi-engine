@@ -340,8 +340,8 @@ def fingerprint_cmd(
     ] = None,
 ) -> None:
     """The fingerprint the files on disk would give a fresh seed (the configs, the
-    model, the committed judge answers, the scale and the end date), as JSON. make demo
-    saves it beside its snapshot, so a stale snapshot is found before it is restored."""
+    model, the committed judge answers, the scale and the end date), as JSON. Compare a
+    saved one with it (--compare) to find stale data before it is used."""
     import sys
 
     from roi_api.services import fingerprint
@@ -391,7 +391,7 @@ def seed_cmd(
         bool,
         typer.Option(
             help="Wipe the demo data first (bought judge verdicts stay) and seed again: "
-            "a freshly seeded database, as make demo snapshots it."
+            "a freshly seeded database."
         ),
     ] = False,
     labelled: Annotated[Path, typer.Option(help="Where to write the labelled reply set.")] = Path(

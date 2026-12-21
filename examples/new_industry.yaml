@@ -1,4 +1,4 @@
-# Field service (appliance repairs and installs), the demo's "New industry from YAML":
+# Field service (appliance repairs and installs), an example for Config's "New industry from YAML":
 # paste this file on Config, publish it, pick it in the top bar and turn on Live mode.
 # No code change, and no judge block: its outcomes are decided by rules alone, so live
 # mode for it spends no judge requests. A technician sent back to a job already visited

@@ -14,13 +14,11 @@ Everything industry-specific lives in versioned YAML under `configs/`, so the sa
 ## Run it
 
 ```bash
-make demo          # Postgres, the API and the dashboard in docker compose, with the demo data
+docker compose up --build   # Postgres, the API and the dashboard, with the simulated data
 open http://localhost:8080
-make demo-check    # what is ready: the caches, DNS, the snapshot, the judge's budget
-make demo-reset    # back to the freshly seeded state in seconds (bought verdicts are kept)
 ```
 
-`make demo` reads an optional free OpenRouter key from `.env` (`OPENROUTER_API_KEY`, see `.env.example`) at run time, for live judging. Without one, everything else works and the judge's committed answers are still applied. Plain `docker compose up` runs the same stack without the demo's snapshot.
+Docker compose reads an optional free OpenRouter key from `.env` (`OPENROUTER_API_KEY`, see `.env.example`) at run time, for live judging. Without one, everything else works and the judge's committed answers are still applied.
 
 Without Docker (SQLite, Node 24 for the dashboard):
 

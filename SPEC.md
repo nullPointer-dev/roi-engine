@@ -346,7 +346,7 @@ CI runs ruff, mypy and pytest on every push.
 - README: the problem in 3 lines; screenshots or a GIF; a Mermaid architecture diagram; the coverage matrix from §1a with file paths added; the statement's $1 / $5 / $10 example worked through by the engine; an annotated config; how to add a new industry with only YAML; run instructions; curl examples; benchmark number; design decisions and trade-offs; next steps
 - **Next steps** to list: OpenTelemetry GenAI / LLM-gateway ingestion, Kafka streaming, ClickHouse for analytics at scale, multi-tenant auth and RBAC, approval workflow for config publishing, and estimating values/penalties from data (e.g. churn after loops, A/B tests) instead of assuming them
 - `DECISIONS.md`: a running log of each design decision and its trade-off
-- `docs/demo-script.md`: a 5-minute demo script saying what to click and what to say. It includes adding an industry live: paste its YAML on Config, publish, pick it in the top bar, turn on Live mode and watch its transactions get scored, all without touching code. If live mode was cut, upload a small CSV of that industry's events instead.
+- A 5-minute demo, first planned as a written script and delivered as a recorded walkthrough video (the script was removed once it was recorded). It includes adding an industry live: paste its YAML on Config, publish, pick it in the top bar, turn on Live mode and watch its transactions get scored, all without touching code. If live mode was cut, upload a small CSV of that industry's events instead.
 
 ## 18. How to work with me
 
@@ -354,7 +354,7 @@ CI runs ruff, mypy and pytest on every push.
 2. Build in the phases below. At the end of each phase the app runs and all tests pass.
 3. After each major module, explain in 3–4 lines what it does and why, and log it in DECISIONS.md. I must be able to defend every decision in an interview.
 4. Don't add features beyond this spec without asking.
-5. At the end: run everything end to end, fix all errors, write the demo script, and give me a `.gitignore` and the git commands to push to a new public GitHub repo.
+5. At the end: run everything end to end, fix all errors, record the walkthrough, and give me a `.gitignore` and the git commands to push to a new public GitHub repo.
 
 ## 19. Phases (priority order; if time runs short, cut from the end)
 

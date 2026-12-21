@@ -16,7 +16,7 @@ roi-engine/
 ├── frontend/Dockerfile
 ├── .github/workflows/ci.yml    # ruff, mypy, pytest+cov, eslint, tsc, vitest
 ├── README.md  DECISIONS.md
-├── docs/PLAN.md  docs/demo-script.md
+├── docs/PLAN.md
 ├── configs/                    # the ONLY place industry names live (plus demo data and tests)
 │   ├── _shared/llm_pricing/v6.yaml, v7.yaml
 │   ├── _modalities/chat/v1.yaml, v2.yaml   _modalities/voice/v1.yaml
@@ -169,7 +169,7 @@ If a phase misses its date, the cut order in Q13 is applied immediately, startin
 *Runs at the end:* all tabs except Flows work. An industry pasted on Config appears in the top bar without a restart, and its CSV upload gets scored.
 
 **Phase 5: polish**
-Flows (Sankey and biggest leaks), Live mode over SSE, Docker and CI hardening, README (Mermaid diagram, coverage matrix with paths, annotated config, screenshots), `docs/demo-script.md`, `.gitignore`, and the git commands for a public repo.
+Flows (Sankey and biggest leaks), Live mode over SSE, Docker and CI hardening, README (Mermaid diagram, coverage matrix with paths, annotated config, screenshots), a demo script, `.gitignore`, and the git commands for a public repo.
 
 *Runs at the end:* the full demo script, end to end, from a clean `docker compose up`.
 

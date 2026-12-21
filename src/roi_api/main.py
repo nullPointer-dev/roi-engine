@@ -206,7 +206,7 @@ def create_app(
             "seed": seed,
             # live simulators now running: viewers, transactions made, seconds behind
             "live": hub.running(),
-            # the start-up warm-up of the pages' caches (make demo-check waits for it)
+            # the start-up warm-up of the pages' caches: done or not, and its slowest request
             "warm": warm_status.out(),
         }
 

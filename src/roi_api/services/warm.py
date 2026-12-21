@@ -1,5 +1,5 @@
 """Warm the first page loads: after start-up, ask the API for what Overview and Compare
-show, so the first take of a demo (just after `make demo-reset`) does not wait.
+show, so the first visit after a start does not wait.
 
 A cold Overview is slow because like-for-like comparison re-prices the previous month
 at the current month's prices: the stored re-pricing is read and unpickled on first use,

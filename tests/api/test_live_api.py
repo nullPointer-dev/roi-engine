@@ -134,7 +134,7 @@ def test_the_demo_clock_stamps_live_transactions_on_the_seeded_last_day(client: 
 def test_the_demo_example_industry_publishes_from_yaml_and_streams_without_a_judge(
     client: TestClient,
 ):
-    """examples/new_industry.yaml is what the demo pastes on Config: it must publish as is,
+    """examples/new_industry.yaml is the example to paste on Config: it must publish as is,
     have no judge (so Live mode for it spends no judge requests), and stream."""
     from tests.conftest import ROOT
 

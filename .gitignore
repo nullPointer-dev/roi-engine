@@ -19,6 +19,3 @@ data/
 
 # Local notes, never committed (session handoffs)
 *.local.md
-
-# The demo snapshot (make demo), never committed
-*.dump

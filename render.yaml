@@ -1,6 +1,6 @@
 # Render Blueprint: the API and the web app, both on the free plan. A tested free-plan
 # setup, kept for reference: it is not a running site, and the deliverable is the local
-# stack (docker compose; make demo). The deploy stage it builds is also the
+# stack (docker compose up). The deploy stage it builds is also the
 # self-contained image CI and the end-to-end tests use.
 #
 # roi-engine-api   Docker, the Dockerfile's last stage ("deploy"): the demo database

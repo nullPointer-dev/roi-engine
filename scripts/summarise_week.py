@@ -4,7 +4,7 @@ checked against them.
 
 Run on the morning it is due, before judge-day (it spends at most 7 requests, one per
 industry, 20 s apart, and stops with 3 free requests left). It reads the figures from
-the running API (`make demo` first), asks the free models the configs' judge lists
+the running API (`docker compose up` first), asks the free models the configs' judge lists
 (the same ones, in order, as fallbacks), and writes `models/weekly_summary.json`, which
 is committed and read by the API for Overview. A paragraph whose numbers are not all
 among the given figures is replaced by the template's; a week already written is never
@@ -66,7 +66,7 @@ def main() -> int:
     try:
         configs = [c for c in fetch("/configs") if c.get("published")]
     except OSError as exc:
-        print(f"the API is not answering at {args.api} ({exc}): run make demo first")
+        print(f"the API is not answering at {args.api} ({exc}): run docker compose up first")
         return 1
     facts = []
     for c in configs:

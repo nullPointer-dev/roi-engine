@@ -1,5 +1,5 @@
-"""`roi fingerprint`: what a fresh seed would be built from, and whether a saved one (the
-demo snapshot's) still matches the files, so a stale snapshot is never restored."""
+"""`roi fingerprint`: what a fresh seed would be built from, and whether a saved one still
+matches the files, so stale data is found before it is used."""
 
 from __future__ import annotations
 

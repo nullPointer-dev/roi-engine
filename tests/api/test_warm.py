@@ -1,6 +1,6 @@
 """The start-up warm-up: the requests Overview and Compare make, for each industry's
 default period (the latest month with its bills, else with data) and the month before;
-/health reports when it is done and its slowest request (make demo-check waits for it)."""
+/health reports when it is done and its slowest request."""
 
 from __future__ import annotations
 
