@@ -51,7 +51,7 @@ With the judge on the band, the share decided without a person rises to 98.8% (c
 
 The judge uses only free OpenRouter models, which allow 50 requests a day (failed ones count) and 20 a minute. So:
 - **Batch runs:** the band is judged in daily batch runs of 15 items a request, most money at risk first, into a committed cache that the seed, the image and the tests read without a key.
-- **Live judging:** while the demo runs, new band items are asked live in batches of up to 5, stopping with 3 requests left and at 20 an hour, and backing off after a failure.
+- **Live judging:** while the stack runs with a key, new band items are asked live in batches of up to 5, stopping with 3 requests left and at 20 an hour, and backing off after a failure.
 - **Never a new day's leftovers:** a pending item expires after 30 minutes and when the day changes, so the next day's allowance goes to the batch runs.
 - **Where the key lives:** only in `.env`, read at run time by the local stack. It is never in an image, a log, a response, the browser or CI.
 

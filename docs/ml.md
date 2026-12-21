@@ -25,7 +25,7 @@ records both, as it records the config version and hash.
 ## Training data
 
 A labelled corpus is generated from each text industry's own templates
-(`roi_engine/ml/corpus.py`), separate from the demo data. The demo is a realistic mix,
+(`roi_engine/ml/corpus.py`), separate from the simulated data. That data is a realistic mix,
 with few wrong replies, while a classifier needs both classes in quantity.
 
 - **Size:** 3,000 examples per industry, half success and half wrong. Across the

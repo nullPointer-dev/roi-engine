@@ -1,4 +1,4 @@
-# docker compose up: Postgres, then the API, which migrates, seeds demo data (on the
+# docker compose up: Postgres, then the API, which migrates, seeds the simulated data (on the
 # first start, and again whenever the configs, the model or the judge's answers change)
 # and serves http://localhost:8000/docs, then the web app at http://localhost:8080
 # (nginx, proxying /api to the API).
@@ -7,7 +7,7 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: roi
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roi}   # local demo database only
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roi}   # local database only
       POSTGRES_DB: roi
     volumes:
       - pgdata:/var/lib/postgresql/data
