@@ -894,3 +894,24 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **Cache:** `models/weekly_summary.json`, committed. A written or rejected week is never asked again; one the model never answered is.
 - **Shown:** Overview shows the latest paragraph with who wrote it (`GET /insights/weekly`).
 - **Trade-off:** the number check is strict (a model that rounds is rejected), which favours a dull, right paragraph over a fluent, wrong one.
+
+## Part B, 21 Dec afternoon: fixes from the audit, and Step 9 as changed
+
+**When the allowance can't be read, say so and block asking.** The API container lost DNS; every `/judge/status` spent 8 s on a failed `/key` read and returned nulls, so Review said "on" and Ask now stayed enabled with 3 requests left. A failed read is now cached for the minute like a good one and logged once. The status says "can't reach OpenRouter to read today's allowance" in `stopped` and `ask_blocked`, Review shows it, and demo-check lists it as a problem. Trade-off: after the network comes back, asking waits up to a minute.
+
+**The live queue never crosses into a new day.** Sunday's leftovers went out at 08:02 on Monday, as soon as the new allowance appeared, ahead of judge-day. Items now expire after `JUDGE_PENDING_MAX_AGE` (30 minutes), and everything pending is dropped when the UTC day changes; they wait for the next batch run or a person. `/judge/status` and demo-check show what waits and for how long. Trade-off: a band item that arrives during a pause is asked by the batch run, not live.
+
+**Receipts and Review say what they hold.**
+- **A disagreement:** it reads "Booked as the judge's verdict (success, 0.95) until a person decides", not "Decided by the judge".
+- **Close figures:** the chance of wrong and the thresholds get three decimals when two would print the same.
+- **A version without a judge:** the receipt says so ("chatbot v2 has no judge").
+- **Review's queue** splits its count: not read by the judge yet, read and disagreed, no judge in its version, left to the fallback. A disagreement row shows both opinions: the judge's verdict, and the classifier's leaning with its chance of wrong.
+- **One choice:** the rows use a semicolon and a second line rather than the middle dot in the brief, which the design rules forbid.
+
+**The weekly summary's check reads signs and units.** Comparing digits alone let a loss pass as a gain, a percentage as a plain number, and a change in the wrong direction. Each number is now compared with its sign, currency symbol and unit (%, L, K), and a sentence holding the net change must use a word for the given direction and none for the other. Otherwise the template's paragraph is kept.
+
+**Step 9 as changed:**
+- **CI unchanged:** lint, unit tests, the Postgres API tests, the bench and the docker build, with no key. There is no Playwright suite and no end-to-end job.
+- **Screenshots:** `make screenshots` captures every tab at 1280x800 and Overview at 390 px. It drives the installed Chrome through Playwright, as a capture tool only, against the keyless self-contained image (the Dockerfile's deploy stage, seeded at build time with the committed judge cache) served behind `vite preview`.
+- **The GIF:** it waits for Step 10, cut from the recording.
+- **Trade-off:** the screenshots are not checked by CI, so they are retaken by hand when the pages change.
