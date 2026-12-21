@@ -1,5 +1,7 @@
 # PLAN: Transaction ROI Engine (Observe Tokens take-home)
 
+> This plan was written before any code (approved 17 Dec 2026) and is kept for the record. Where it differs from the code (for example, embeddings run on ONNX Runtime, not PyTorch), the code and the README are current.
+
 ## Context
 
 This is the SPEC §18 step 1 plan for the take-home prototype, written before any code. At the start the repo held only `SPEC.md`, `CLAUDE.md` and `design/` (theme: **Coral**). The goal is a framework that scores every transaction (outcome, attributed infra and labour cost, value or penalty, ROI), driven entirely by versioned YAML. It runs with `docker compose up` and is demoed in 5 minutes. Approved on 17 Dec 2026. Each phase ends with ruff, mypy, pytest and the app started, and waits for an OK. Every decision is logged in `DECISIONS.md`.

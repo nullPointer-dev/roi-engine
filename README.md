@@ -11,24 +11,125 @@ Everything industry-specific lives in versioned YAML under `configs/`, so the sa
 | ![Flows](docs/screenshots/2-flows.png) | ![Compare](docs/screenshots/3-compare.png) | ![Transactions and a receipt](docs/screenshots/4-transactions.png) |
 | ![Costs](docs/screenshots/5-costs.png) | ![Config](docs/screenshots/6-config.png) | ![Review](docs/screenshots/7-review.png) |
 
-## Run it
+## Run it locally
+
+### Prerequisites
+
+- **With Docker:** Git, and Docker with Compose v2. The images take about ⟨SIZE⟩ of disk.
+- **Without Docker:** Git, [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if you don't have it), and Node 24 with npm (`frontend/.nvmrc`).
+
+### A. With Docker (recommended)
+
+Postgres, the API and the dashboard start with one command:
 
 ```bash
-docker compose up --build   # Postgres, the API and the dashboard, with the simulated data
-open http://localhost:8080
+git clone https://github.com/nullPointer-dev/roi-engine.git
+cd roi-engine
+docker compose up --build
 ```
 
-Docker compose reads an optional free OpenRouter key from `.env` (`OPENROUTER_API_KEY`, see `.env.example`) at run time, for live judging. Without one, everything else works and the judge's committed answers are still applied.
+The dashboard is on http://localhost:8080, and the API and its docs are on http://localhost:8000/docs.
 
-Without Docker (SQLite, Node 24 for the dashboard):
+The first start does four things. On my laptop:
+1. **Builds the images**, with the MiniLM embedding model baked in, so nothing is downloaded at run time: ⟨BUILD⟩.
+2. **Starts Postgres**, then the API applies its migrations: a few seconds.
+3. **Seeds the simulated data:** 90 days of transactions across the seven industries (⟨COUNT⟩ of them), scored, with their monthly bills: ⟨SEED⟩.
+4. **Starts the dashboard** once the API is healthy.
+
+Later starts skip the seed, so the stack is up in ⟨RESTART⟩.
+
+To stop it, press Ctrl+C or run `docker compose down`. To start from scratch, run `docker compose down -v`: it drops the database, so the next start seeds again. `make up` and `make down` are shortcuts.
+
+### B. Without Docker
+
+Run every command from the repo root.
+
+**Database.** A SQLite file (`roi.db`) by default, so no database server is needed. To use Postgres instead, start one and export its URL before every backend command:
 
 ```bash
-make install       # uv sync --all-extras, and npm ci in frontend/
-make seed          # migrate and seed (SEED_SCALE=0.25 by default)
-make run           # the API on http://localhost:8000/docs
-make web           # the dashboard on http://localhost:5173
-make lint test bench
+docker run -d --name roi-postgres -e POSTGRES_USER=roi -e POSTGRES_PASSWORD=roi -e POSTGRES_DB=roi -p 5432:5432 postgres:17-alpine
+export DATABASE_URL=postgresql+psycopg://roi:roi@localhost:5432/roi
 ```
+
+**Backend:**
+
+```bash
+uv sync --all-extras
+uv run roi db upgrade
+uv run roi seed
+uv run uvicorn roi_api.main:app --port 8000
+```
+
+`uv sync` took ⟨SYNC⟩ and the seed ⟨BSEED⟩ on SQLite. ⟨DOWNLOAD⟩
+
+**Frontend**, in a second terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+It runs on http://localhost:5173 and proxies `/api` to http://localhost:8000 (set `API_URL` to change that).
+
+**Make shortcuts:** `make install` (both installs), `make seed` (migrate and seed), `make run` (the API, with reload) and `make web` (the dashboard).
+
+**Settings.** The API reads environment variables only, not `.env`; the defaults are in `.env.example`. Docker compose sets `DEMO_CLOCK=1`, which stamps Live mode's transactions on the last seeded day, so they show in December 2026. Export `DEMO_CLOCK=1` before starting the API to get the same.
+
+### URLs and ports
+
+| | With Docker | Without Docker |
+|---|---|---|
+| Dashboard | http://localhost:8080 | http://localhost:5173 |
+| API and its docs | http://localhost:8000/docs | http://localhost:8000/docs |
+| Database | Postgres inside compose (`db:5432`, not published on the host) | `roi.db` in the repo root, or your `DATABASE_URL` |
+
+### Optional: the LLM judge
+
+Everything works without a key: the judge's verdicts committed in `models/` are applied when the data is seeded. ⟨NOKEY⟩
+
+With a free OpenRouter key, copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`. Docker compose passes the key to the API at run time, for live judging. Only free models (ids ending in `:free`) are used.
+
+### Where to look first
+
+Pick Support chatbot and November 2026 in the top bar.
+
+- **Overview:** where the month's money was made and lost, from value created down to net return, and which fixes would save the most.
+- **Flows:** which channels and journeys the money runs through, and where it leaks.
+- **Compare:** how any two dimensions compare on net return or ROI, what each outcome costs against a baseline, and which handling mode works best.
+- **Transactions:** every transaction with its ROI; open one for its receipt.
+- **Costs:** whether attributed cost adds up to the bills, and each team's net return and ROI.
+- **Config:** what the live version defines and prices, what a price change would do, and the version history.
+- **Review:** who decided each outcome, the transactions waiting for a person, and how accurate the classifier is.
+
+### Development
+
+- `make lint`, `make test` and `make bench`: ruff, mypy and the config check; pytest and vitest; the scoring benchmark.
+- `make train` and `make evaluate`: train the classifier, then evaluate it on held-out templates (`docs/ml.md`).
+- CI runs lint, tests and the benchmark for the backend, lint, tests and the build for the frontend, the API tests again on Postgres, and `docker compose build`.
+
+### Project layout
+
+```
+src/roi_engine/   the engine: score(events, config) -> results, no web imports
+src/roi_api/      the FastAPI app: ingestion, configs, aggregates, review, live mode
+src/roi_cli/      the roi command: db, seed, score, config validate, diff, publish, rollback
+frontend/         the React dashboard
+configs/          one folder of versioned YAML per industry, plus shared libraries and modalities
+models/           the trained classifier, its metrics and the judge's committed verdicts
+schema/           the config's JSON Schema
+alembic/          database migrations
+scripts/          data generation, training, evaluation, benchmark and screenshots
+sdk/              a small Python client for sending events
+examples/         an instrumented toy chatbot and a new industry to paste on Config
+tests/            pytest: engine, API, agnosticism guards
+docs/             the plan, the approach, the ML evaluation and the screenshots
+design/           the Coral design the dashboard was built from
+```
+
+### Troubleshooting
+
+⟨TROUBLE⟩
 
 ## How it works
 
@@ -86,7 +187,7 @@ A successful add-to-cart costs $1.00 to serve ($0.40 infra + $0.60 labour). A wr
 
 ## Add an industry with only YAML
 
-`configs/professional_services/v1.yaml` was added this way, and `examples/new_industry.yaml` is the one the demo pastes. Either drop a file in `configs/<name>/v1.yaml` and run `make seed`, or paste it on Config and choose "New industry from YAML", which validates it, publishes it, and puts it in the top bar without a restart. With a `simulation:` block it streams in Live mode straight away. The annotated example config is `configs/ecommerce/v8.yaml`, which reports in USD with the statement's $1, $5 and $10; the JSON Schema is `schema/config.schema.json`.
+`configs/professional_services/v1.yaml` was added this way, and `examples/new_industry.yaml` is the one to paste on Config. Either drop a file in `configs/<name>/v1.yaml` and run `make seed`, or paste it on Config and choose "New industry from YAML", which validates it, publishes it, and puts it in the top bar without a restart. With a `simulation:` block it streams in Live mode straight away. The annotated example config is `configs/ecommerce/v8.yaml`, which reports in USD with the statement's $1, $5 and $10; the JSON Schema is `schema/config.schema.json`.
 
 ## How outcomes are decided, and how well
 
@@ -111,7 +212,8 @@ The data is simulated. Each config's `simulation:` block sets the volumes, the o
 ## How I built this
 
 - **Spec first.** `SPEC.md` maps every phrase of the problem statement to a feature and a proof (the table above), before any code.
-- **A design canvas.** The screens were designed first (`design/`) and built to its tokens and rules: one argued series per chart, sentence case, tables before cards.
+- **Plan first.** [docs/PLAN.md](docs/PLAN.md) is the plan written before any code: the folder structure, the data model, the build order and the screens.
+- **A design canvas.** The screens were designed first in the Coral theme, then built from `design/` to its tokens and rules: one argued series per chart, sentence case, tables before cards.
 - **Phased, with tests.** Engine, then API, then dashboard, then ML and agnosticism, then polish. Each phase ended with lint, tests and the stack starting cleanly; each module was one commit with its tests.
 - **A decisions log.** `DECISIONS.md` records every decision with its trade-off, including the ones that changed course.
 - **An evaluation protocol.** Templates are held out from training, the classifier's selection uses only training folds, and the reported figures carry intervals (`docs/ml.md`).
@@ -146,7 +248,7 @@ curl -s "localhost:8000/transactions?industry=chatbot&journey=refunds&outcome=lo
 
 # Send an event (it is scored immediately; re-sending it changes nothing)
 curl -s -X POST localhost:8000/transactions -H 'content-type: application/json' -d '{
-  "event_id": "demo-1", "transaction_id": "demo-1", "industry": "ecommerce",
+  "event_id": "example-1", "transaction_id": "example-1", "industry": "ecommerce",
   "transaction_type": "add_to_cart", "channel": "web", "timestamp": "2026-12-17T10:00:00Z",
   "signals": {"cart_updated": true, "cart_value": 60, "compute_ms": 250, "status": "completed"}}'
 ```
