@@ -1,5 +1,5 @@
 # Commands for the Transaction ROI Engine. The frontend needs Node 24 (frontend/.nvmrc).
-.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check screenshots llm-status llm-probe summarise-week judge-day evaluate-judge
+.PHONY: install run web seed test lint bench schema openapi train evaluate validate up down demo demo-reset demo-check screenshots gif llm-status llm-probe summarise-week judge-day evaluate-judge
 
 FRONTEND := $(wildcard frontend/package.json)
 
@@ -78,6 +78,11 @@ demo-check:
 # Playwright (a capture tool, not tests) from the keyless self-contained image.
 screenshots:
 	sh scripts/screenshots.sh
+
+# The README's GIF, cut from the recording: make gif VIDEO=rec.mp4 START=01:12 SECONDS=12
+# (at most 15 s; the width steps down until it is under 5 MB).
+gif:
+	VIDEO="$(VIDEO)" START="$(START)" SECONDS="$(SECONDS)" OUT="$(or $(OUT),docs/demo.gif)" sh scripts/gif.sh
 
 # The scripts that read .env (the network LLM scripts); the API container also gets the
 # key from it at run time, through docker compose. ARGS passes options through.
