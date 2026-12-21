@@ -866,6 +866,7 @@ On the 120-item evaluation sample in each industry, at the expected share:
 - **What the sample says:** every success the judge called on its evaluation sample was right, 67 of 67 (exact 95% interval 0.946 to 1.000, `models/judge_metrics.json`). But only 52 of chatbot's 120 sample items fall in the band, and the judge agreed with the classifier on 69% of those, so about 16 disagreements: too few to set a rule on.
 - **Some of the 266 look doubtful.** In cha-7-0028141 the customer asked for delivery by the weekend; the reply gave Tuesday; the judge read that as success ("gives delivery date Tuesday, addressing weekend delivery question").
 - **So the rule stays:** two opinions that disagree go to a person. Trusting the judge's success calls is the first thing to test once there are more labels: it would cut chatbot's disagreements waiting for a person from 340 to 74.
+- **After the second key's run (21 Dec afternoon),** the same split is 297 of 394 (the API's review queue).
 - **Trade-off:** 266 transactions wait for a person that the judge may have settled right, against booking a plausible-sounding wrong reply as a success.
 
 ## Part B, step 8: receipts, small screens and the weekly summary

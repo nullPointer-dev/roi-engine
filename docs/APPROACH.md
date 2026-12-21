@@ -60,7 +60,7 @@ Three batch runs (20 and 21 December) have judged 1,170 of the seed's 1,760 band
 ## Limitations and next steps
 
 - **The data is simulated.** Each config's `simulation:` block sets volumes, outcome mixes and deliberate incidents. Values and penalties are assumptions; the next step is to estimate them from data (churn after loops, A/B tests).
-- **The judge's disagreements.** In chatbot, 266 of the 340 transactions where the judge disagreed with the classifier are the judge's success calls. On the sample, every success it called was right (67 of 67, 0.946 to 1.000), but the sample holds only about 16 in-band disagreements, and some of the 266 look doubtful. The rule stays: a person decides. Trusting the judge's success calls is the first thing to test with more labels.
+- **The judge's disagreements.** In chatbot, 297 of the 394 transactions where the judge disagreed with the classifier are the judge's success calls (the API, after the 21 Dec runs). On the sample, every success it called was right (67 of 67, 0.946 to 1.000), but the sample holds only about 16 in-band disagreements, and some of the 266 look doubtful. The rule stays: a person decides. Trusting the judge's success calls is the first thing to test with more labels.
 - **The classifier's wrong calls** are off in chatbot and voice_agent: their nested precision check fails on templates the model never saw, so those replies wait for the judge or a person.
 - **The uncleared band** waits for a person, and so does the September and October chatbot band, scored by versions with no judge.
 - **At scale:** OpenTelemetry GenAI or LLM-gateway ingestion, Kafka, ClickHouse for analytics, multi-tenant auth and RBAC, and an approval workflow for publishing configs.
