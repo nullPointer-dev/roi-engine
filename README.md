@@ -90,7 +90,21 @@ A successful add-to-cart costs $1.00 to serve ($0.40 infra + $0.60 labour). A wr
 
 `configs/professional_services/v1.yaml` was added this way, and `examples/new_industry.yaml` is the one the demo pastes. Either drop a file in `configs/<name>/v1.yaml` and run `make seed`, or paste it on Config and choose "New industry from YAML", which validates it, publishes it, and puts it in the top bar without a restart. With a `simulation:` block it streams in Live mode straight away. The annotated example config is `configs/ecommerce/v8.yaml`, which reports in USD with the statement's $1, $5 and $10; the JSON Schema is `schema/config.schema.json`.
 
-<!-- ML-SECTION -->
+## How outcomes are decided, and how well
+
+Rules decide first, in the config's order. A reply that needs reading goes to a calibrated classifier, which gives p', its chance of wrong at the traffic's own share of wrong replies. It decides on its own only outside a band set by the industry's values and penalties, and behaviour alone never decides. The band goes to an LLM judge on free models. When the judge and the classifier disagree, a person decides. The figures below are on reply templates the models never saw, with 95% intervals; the protocol and every figure are in [docs/ml.md](docs/ml.md).
+
+| Industry | Decided by the classifier on its own | The judge's accuracy on its sample | Decided without a person, with the judge |
+|---|---|---|---|
+| chatbot | 94.5% (91.2% to 96.5%) | 0.983 (0.941 to 0.998) | 98.8% |
+| ecommerce | 88.4% (72.6% to 97.8%) | 1.000 (0.970 to 1.000) | 99.0% |
+| hospital_admin | 93.5% (81.5% to 99.3%) | 1.000 (0.970 to 1.000) | 99.9% |
+| voice_agent | 81.9% (66.0% to 93.6%) | 1.000 (0.970 to 1.000) | 98.8% |
+
+- **The classifier's wrong calls** are off in chatbot and voice_agent: on templates it never saw, too few of them were right (27% and 63%, below the 80% they need). Those replies go to the judge or a person.
+- **The judge's intervals** are exact on 120 items per industry; items from one template are correlated, so they are optimistic.
+- **The band:** three batch runs have judged 1,170 of the seed's 1,760 band items (95.1% of the money at risk); the rest waits for a person.
+- **Disagreements:** where the judge and the classifier disagree, a person still decides (`DECISIONS.md`).
 
 ## About the data
 
