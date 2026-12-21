@@ -46,6 +46,9 @@ case "${1:-up}" in
     ;;
   snapshot)
     docker compose exec -T api roi seed --fresh
+    # store every month's re-pricing at the next version's prices (like-for-like
+    # comparison), so a restored snapshot answers Overview without re-scoring a month
+    docker compose exec -T api roi precompute
     mkdir -p data
     docker compose exec -T db pg_dump -U roi -Fc roi > "$SNAP.tmp"
     docker compose exec -T api roi fingerprint > "$META.tmp"
